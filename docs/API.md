@@ -1,6 +1,6 @@
 # API v0.1
 
-Base URL: `http://localhost:8080/api`. Ngoại trừ `/health`, endpoint yêu cầu HTTP Basic. Dùng HTTPS khi đưa lên mạng. JSON UTF-8; timestamp UTC trên máy chủ. Mọi dữ liệu demo được đánh dấu mô phỏng trong hồ sơ.
+Base URL: `http://localhost:8081/api`. Ngoại trừ `/health`, endpoint yêu cầu HTTP Basic. Dùng HTTPS khi đưa lên mạng. JSON UTF-8; timestamp UTC trên máy chủ. Mọi dữ liệu demo được đánh dấu mô phỏng trong hồ sơ.
 
 | Method | Path | Kết quả |
 |---|---|---|
@@ -44,8 +44,8 @@ Ví dụ gọi từ PowerShell:
 ```powershell
 $rawCredential = [Text.Encoding]::UTF8.GetBytes('parent:demo12345')
 $headers = @{ Authorization = 'Basic ' + [Convert]::ToBase64String($rawCredential) }
-Invoke-RestMethod http://localhost:8080/api/profiles -Headers $headers
-Invoke-RestMethod http://localhost:8080/api/profiles/new/progress -Headers $headers
+Invoke-RestMethod http://localhost:8081/api/profiles -Headers $headers
+Invoke-RestMethod http://localhost:8081/api/profiles/new/progress -Headers $headers
 ```
 
 ## Lỗi

@@ -23,7 +23,7 @@ cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Lần đầu cần Internet để tải Maven/thư viện. Mặc định dùng H2 dạng file tại `backend/data/`, không cần cài MySQL. Dữ liệu giữ lại sau khi tắt server. Kiểm tra `http://localhost:8080/api/health`.
+Lần đầu cần Internet để tải Maven/thư viện. Mặc định dùng H2 dạng file tại `backend/data/`, không cần cài MySQL. Dữ liệu giữ lại sau khi tắt server. Kiểm tra `http://localhost:8081/api/health`. Cổng mặc định là **8081**; có thể đổi bằng biến môi trường `SERVER_PORT`.
 
 Tài khoản mẫu: **parent / demo12345**. Tài khoản kiểm tra cách ly: **other-parent / demo12345**, chỉ thấy hồ sơ riêng của tài khoản đó. Có thể thay mật khẩu cả hai bằng biến môi trường `DEMO_PASSWORD` trước khi khởi động. Tài khoản demo dùng Spring Security HTTP Basic với mật khẩu BCrypt trong bộ nhớ; chưa có đăng ký, khôi phục mật khẩu, JWT hay quản trị tài khoản.
 
@@ -33,9 +33,9 @@ Mở **thư mục `android`** bằng Android Studio, chọn Gradle JDK 17 hoặc
 
 Ở màn hình đăng nhập:
 
-- Máy ảo Android Studio: giữ `http://10.0.2.2:8080/api/`.
-- Điện thoại thật: cùng Wi-Fi với máy chạy backend, nhập `http://IP_MAY_TINH:8080/api/`. Cần cho phép kết nối cổng 8080 trên mạng riêng nếu Windows Firewall chặn.
-- Qua USB: chạy `adb reverse tcp:8080 tcp:8080`, sau đó dùng `http://127.0.0.1:8080/api/` trên điện thoại.
+- Máy ảo Android Studio: giữ `http://10.0.2.2:8081/api/`.
+- Điện thoại thật: cùng Wi-Fi với máy chạy backend, nhập `http://IP_MAY_TINH:8081/api/`. Cần cho phép kết nối cổng 8081 trên mạng riêng nếu Windows Firewall chặn.
+- Qua USB: chạy `adb reverse tcp:8081 tcp:8081`, sau đó dùng `http://127.0.0.1:8081/api/` trên điện thoại.
 
 Đăng nhập `parent / demo12345`, chọn hồ sơ, mở bài, trả lời đầy đủ, để người lớn xác nhận mức trợ giúp rồi gửi bài. Backend chấm và lưu trước khi ứng dụng báo hoàn thành.
 
