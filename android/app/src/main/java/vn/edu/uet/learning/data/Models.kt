@@ -1,0 +1,19 @@
+package vn.edu.uet.learning.data
+
+data class Account(val username: String, val role: String)
+data class LearnerProfile(val id: String, val name: String, val description: String, val simulated: Boolean)
+data class Question(val id: String, val version: Int, val prompt: String, val options: List<String>)
+data class Lesson(val id: String, val title: String, val skill: String, val skillLabel: String,
+    val level: String, val content: String, val questions: List<Question>)
+data class Choice(val questionId: String, val version: Int, val selectedIndex: Int)
+data class SubmitRequest(val requestId: String, val lessonId: String, val mode: String,
+    val assistance: String, val answers: List<Choice>)
+data class Feedback(val questionId: String, val correct: Boolean, val correctIndex: Int, val explanation: String)
+data class SubmitResult(val submissionId: Long, val requestId: String, val correct: Int,
+    val total: Int, val saved: Boolean, val feedback: List<Feedback>)
+data class Metric(val skill: String, val skillLabel: String, val level: String, val mode: String,
+    val validAnswers: Int, val correctAnswers: Int, val accuracy: Double)
+data class Recommendation(val type: String, val lessonId: String, val title: String,
+    val childMessage: String, val reason: String, val needsAdultConfirmation: Boolean)
+data class Progress(val completedActivities: Long, val allAnswers: Int, val assistedAnswers: Int,
+    val unknownAssistanceAnswers: Int, val metrics: List<Metric>, val recommendation: Recommendation)

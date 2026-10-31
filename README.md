@@ -1,0 +1,120 @@
+# Mây Học — Android + Spring Boot starter
+
+Bộ khung cho đề tài A4, nhóm 8, học phần Tương tác người–máy. Đây là nguyên mẫu để nhóm phát triển tiếp, chưa phải bản hoàn thiện của toàn bộ báo cáo sơ bộ.
+
+Làm việc nhóm: xem [Git và database](docs/GIT_AND_DATABASE.md) để biết cách chia sẻ mã nguồn, chạy database riêng trên mỗi máy và chuẩn bị bản demo chung.
+
+Bản bàn giao cục bộ có trong `dist/`: `may-hoc-debug.apk`, `learning-backend.jar` và `learning-analytics-source.zip`. Thư mục này không được đưa lên Git, nên bản clone không có các file đó. Nếu chỉ muốn chạy backend từ bản JAR được cung cấp, mở terminal tại thư mục dự án và chạy `java -jar dist/learning-backend.jar`. Để sửa mã nguồn và chạy lại, dùng quy trình bên dưới.
+
+## Chạy nhanh
+
+### 1. Backend
+
+Cần JDK 17 trở lên (đã kiểm tra trên JDK 22). Mở PowerShell tại thư mục này:
+
+```powershell
+.\scripts\run-backend.ps1
+```
+
+Nếu PowerShell chặn script, có thể chạy trực tiếp:
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Lần đầu cần Internet để tải Maven/thư viện. Mặc định dùng H2 dạng file tại `backend/data/`, không cần cài MySQL. Dữ liệu giữ lại sau khi tắt server. Kiểm tra `http://localhost:8080/api/health`.
+
+Tài khoản mẫu: **parent / demo12345**. Tài khoản kiểm tra cách ly: **other-parent / demo12345**, chỉ thấy hồ sơ riêng của tài khoản đó. Có thể thay mật khẩu cả hai bằng biến môi trường `DEMO_PASSWORD` trước khi khởi động. Tài khoản demo dùng Spring Security HTTP Basic với mật khẩu BCrypt trong bộ nhớ; chưa có đăng ký, khôi phục mật khẩu, JWT hay quản trị tài khoản.
+
+### 2. Android
+
+Mở **thư mục `android`** bằng Android Studio, chọn Gradle JDK 17 hoặc 21, cài Android SDK Platform 35 và Build Tools 35.0.0 nếu IDE yêu cầu, chờ Gradle Sync rồi Run trên máy ảo API 26+.
+
+Ở màn hình đăng nhập:
+
+- Máy ảo Android Studio: giữ `http://10.0.2.2:8080/api/`.
+- Điện thoại thật: cùng Wi-Fi với máy chạy backend, nhập `http://IP_MAY_TINH:8080/api/`. Cần cho phép kết nối cổng 8080 trên mạng riêng nếu Windows Firewall chặn.
+- Qua USB: chạy `adb reverse tcp:8080 tcp:8080`, sau đó dùng `http://127.0.0.1:8080/api/` trên điện thoại.
+
+Đăng nhập `parent / demo12345`, chọn hồ sơ, mở bài, trả lời đầy đủ, để người lớn xác nhận mức trợ giúp rồi gửi bài. Backend chấm và lưu trước khi ứng dụng báo hoàn thành.
+
+Chỉ bản **debug** cho phép HTTP cục bộ. Muốn phát hành phải cấu hình URL HTTPS và hạ tầng tài khoản phù hợp. Mật khẩu không được ghi vào bộ nhớ lưu trạng thái của ứng dụng.
+
+### 3. Dùng MySQL khi cần
+
+Từ thư mục dự án:
+
+```powershell
+docker compose up -d mysql
+.\scripts\run-backend.ps1 -MySql
+```
+
+MySQL mặc định: database/user `learning`, password `learning_dev`, cổng 3306 chỉ mở trên localhost. Có thể cấu hình `DB_URL`, `DB_USER`, `DB_PASSWORD` và `MYSQL_ROOT_PASSWORD`. H2 và MySQL là hai kho dữ liệu riêng; bật profile không tự chuyển dữ liệu cũ. `ddl-auto=update` chỉ là giải pháp cho bản mẫu; khi phát triển tiếp nên dùng Flyway/Liquibase.
+
+## Đã có
+
+- Android Kotlin + Jetpack Compose, giao diện tiếng Việt, vùng chạm lớn, nhãn văn bản cho các điều khiển, chế độ chữ lớn.
+- Đăng nhập người lớn; truy cập hồ sơ được backend kiểm tra theo chủ sở hữu.
+- 12 học liệu gốc ngắn, 30 câu hỏi, 3 kỹ năng × 2 mức × 2 bài; mỗi kỹ năng/mức có 5 câu khác nhau. Nội dung là **bản mẫu chưa được giáo viên rà soát**.
+- Chấm bài tại máy chủ; API học liệu không trả đáp án/giải thích trước khi nộp.
+- Gửi cả hoạt động trong một giao dịch; `requestId` UUID chống trùng, khóa theo hồ sơ để tuần tự hóa gửi đồng thời. Cùng mã với nội dung khác trả 409.
+- Phản hồi sau lưu, tiến độ, số câu có trợ giúp/chưa rõ trợ giúp và quy tắc gợi ý có giải thích.
+- 3 hồ sơ mô phỏng: Bạn Mây chưa có dữ liệu; Bạn Sóc có 5 câu sai cần củng cố; Bạn Nắng có 5 câu đúng để minh họa gợi ý mức mở rộng.
+- Đọc tiếng Việt bằng TextToSpeech của thiết bị (cần cài giọng tiếng Việt). Văn bản luôn hiển thị khi tắt tiếng; âm thanh dừng khi tạm nghỉ, chuyển nền hoặc rời bài.
+- Bản nháp, câu đã chọn và mã gửi được giữ qua SavedStateHandle khi Android tái tạo màn hình/tiến trình còn trạng thái khôi phục. Sau process death cần đăng nhập lại để mở bản nháp. Đây **chưa phải kho lưu offline bền vững** khi force-stop, xóa task hoặc xóa dữ liệu.
+
+## Quy tắc gợi ý
+
+1. Chọn lượt trả lời **đầu tiên của từng câu hỏi + phiên bản**, sau đó mới lọc cửa sổ 14 ngày và mức trợ giúp `NONE`. Không thay câu sai hoặc câu có trợ giúp đầu tiên bằng lượt làm lại tốt hơn.
+2. Nhóm riêng theo kỹ năng, mức bài và chế độ `TEXT`/`AUDIO`. Chữ lớn/TalkBack/nghe đọc không được coi là trợ giúp nội dung.
+3. Dưới 3 câu hợp lệ: chưa đủ dữ liệu; từ 3 câu và dưới 60%: củng cố; còn lại luyện tiếp.
+4. Ít nhất 5 câu và từ 80% tại mức cơ bản: đề xuất thử mức mở rộng. Giao diện yêu cầu trẻ muốn tiếp tục và người lớn xác nhận trước khi mở bài qua gợi ý. Đây là xác nhận giao diện, chưa có bản ghi đồng ý hoặc chính sách chuyển mức cưỡng chế trên backend. Danh sách bài vẫn cho phép người lớn chọn mức trực tiếp như phạm vi mẫu.
+5. Nếu nhiều nhóm đủ điều kiện, bản mẫu ưu tiên nhóm cần củng cố, sau đó nhóm có thể mở rộng, rồi nhóm luyện tiếp. Thứ tự kỹ năng xác định ổn định; chưa tối ưu lựa chọn giữa nhiều kỹ năng.
+
+`completedActivities` là số lượt hoạt động đã được lưu, kể cả làm lại; không phải số học liệu duy nhất hay tỷ lệ đúng. Các bộ đếm tổng câu trả lời gồm mọi lượt; tỷ lệ đúng phục vụ gợi ý chỉ dùng các câu đầu hợp lệ trong cửa sổ nêu trên. Lượt thiếu xác nhận trợ giúp mặc định `UNKNOWN`, không tự tính thành không trợ giúp.
+
+## Cấu trúc để làm tiếp
+
+```text
+backend/src/main/java/vn/edu/uet/learning/
+  ApiController.java          REST API
+  LearningService.java        Chấm, lưu, chống trùng, tiến độ
+  RecommendationEngine.java  Quy tắc và lời giải thích
+  SecurityConfig.java        Tài khoản demo và xác thực
+  Profile.java               Hồ sơ và chủ sở hữu
+  Submission.java, Answer.java, Repositories.java
+  Catalog.java, DemoData.java
+backend/src/main/resources/lessons.json
+backend/src/test/             Kiểm thử API và quy tắc
+android/app/src/main/java/vn/edu/uet/learning/
+  MainActivity.kt             Các màn hình Compose và nghe đọc
+  ui/LearningViewModel.kt     Trạng thái, bản nháp, gọi API, gửi lại
+  data/Api.kt, Models.kt      Kết nối và hợp đồng dữ liệu
+scripts/                     Chạy backend, kiểm thử, tạo lại học liệu
+docs/API.md                  Endpoint và ví dụ dữ liệu
+docs/NEXT_STEPS.md           Giới hạn và phân công phát triển tiếp
+```
+
+Học liệu được đọc từ JSON trên máy chủ. Sửa trực tiếp `lessons.json` rồi khởi động lại backend; tăng `version` khi đổi nội dung/đáp án của câu đã có dữ liệu. Script `python scripts/create_catalog.py` tạo lại toàn bộ JSON từ nguồn biên soạn trong script (ghi đè sửa tay).
+
+Dữ liệu demo chỉ được nạp khi cơ sở dữ liệu chưa có hồ sơ. Sau 14 ngày, dữ liệu cũ không còn đủ điều kiện gợi ý; đó là hành vi của cửa sổ thời gian. Để dựng lại demo mà không xóa dữ liệu cũ, chạy backend với `SPRING_DATASOURCE_URL=jdbc:h2:file:./data/demo-lan-2` để dùng kho mới.
+
+## Kiểm tra
+
+```powershell
+.\scripts\test-backend.ps1
+cd android
+.\gradlew.bat assembleDebug
+```
+
+Kiểm thử backend bao phủ đăng nhập, cách ly hồ sơ, không lộ đáp án trước nộp, nộp bài, chống trùng, xung đột mã gửi, dữ liệu sai, ba trạng thái demo, cửa sổ 14 ngày, câu đầu có trợ giúp, tách chế độ/mức và ngưỡng 60%/80%. Kết quả kiểm tra thực tế của lần bàn giao nằm ở `docs/VERIFICATION.md`.
+
+Kiểm tra thủ công tiếp: màn hình nhỏ/máy tính bảng, TalkBack, chữ hệ thống lớn, tắt tiếng, xoay màn hình, chuyển nền, tạm nghỉ, mất mạng khi gửi và gửi lại. Khả năng dùng được với trẻ phải được đánh giá thực tế; code nhãn điều khiển chưa thay thế cho kiểm thử tiếp cận.
+
+## Tài liệu công nghệ
+
+- [Spring Boot 3.5 — yêu cầu hệ thống](https://docs.spring.io/spring-boot/3.5/system-requirements.html)
+- [Android Gradle Plugin — tương thích Gradle](https://developer.android.com/build/releases/about-agp)
+
+Phiên bản được khóa để tái hiện bộ mẫu, không có nghĩa là phiên bản mới nhất. Android dùng AGP 8.9.2 / Gradle 8.11.1 / Kotlin 2.1.20 / API 35; backend dùng Spring Boot 3.5.7 / Java target 17.

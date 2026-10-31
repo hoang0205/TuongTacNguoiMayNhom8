@@ -1,0 +1,28 @@
+package vn.edu.uet.learning.data
+
+import java.util.concurrent.TimeUnit
+import okhttp3.Credentials
+import okhttp3.OkHttpClient
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.*
+
+interface LearningApi {
+    @GET("me") suspend fun me(): Account
+    @GET("profiles") suspend fun profiles(): List<LearnerProfile>
+    @GET("lessons") suspend fun lessons(): List<Lesson>
+    @GET("profiles/{id}/progress") suspend fun progress(@Path("id") id: String): Progress
+    @POST("profiles/{id}/submissions") suspend fun submit(@Path("id") id: String, @Body request: SubmitRequest): SubmitResult
+}
+
+object ApiFactory {
+    fun create(baseUrl: String, username: String, password: String): LearningApi {
+        val credential = Credentials.basic(username, password)
+        val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("Authorization", credential).build()) }
+            .build()
+        return Retrofit.Builder().baseUrl(baseUrl.trim().trimEnd('/') + "/")
+            .client(client).addConverterFactory(GsonConverterFactory.create()).build().create(LearningApi::class.java)
+    }
+}

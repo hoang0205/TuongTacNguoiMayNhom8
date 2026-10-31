@@ -1,0 +1,482 @@
+[
+  {
+    "id": "detail-basic-1",
+    "title": "Chiếc ô của Lan",
+    "skill": "DETAIL",
+    "skillLabel": "Tìm thông tin",
+    "level": "BASIC",
+    "content": "Sáng nay trời mưa. Lan mang chiếc ô màu vàng đến trường. Trước cổng trường, Lan gặp bạn Nam. Hai bạn cùng đi vào lớp.",
+    "questions": [
+      {
+        "id": "detail-basic-1-q1",
+        "version": 1,
+        "prompt": "Chiếc ô của Lan có màu gì?",
+        "options": [
+          "Vàng",
+          "Đỏ",
+          "Xanh"
+        ],
+        "correctIndex": 0,
+        "explanation": "Trong bài, Lan mang chiếc ô màu vàng."
+      },
+      {
+        "id": "detail-basic-1-q2",
+        "version": 1,
+        "prompt": "Lan gặp ai trước cổng trường?",
+        "options": [
+          "Bà",
+          "Nam",
+          "Mai"
+        ],
+        "correctIndex": 1,
+        "explanation": "Lan gặp bạn Nam trước cổng trường."
+      },
+      {
+        "id": "detail-basic-1-q3",
+        "version": 1,
+        "prompt": "Thời tiết sáng nay thế nào?",
+        "options": [
+          "Có tuyết",
+          "Nắng",
+          "Mưa"
+        ],
+        "correctIndex": 2,
+        "explanation": "Câu đầu cho biết sáng nay trời mưa."
+      }
+    ]
+  },
+  {
+    "id": "detail-basic-2",
+    "title": "Vườn rau của ông",
+    "skill": "DETAIL",
+    "skillLabel": "Tìm thông tin",
+    "level": "BASIC",
+    "content": "Chiều thứ bảy, Bình giúp ông tưới rau trong vườn. Ông trồng rau cải và cà chua. Bình dùng chiếc bình nhỏ để tưới nước.",
+    "questions": [
+      {
+        "id": "detail-basic-2-q1",
+        "version": 1,
+        "prompt": "Bình giúp ông làm gì?",
+        "options": [
+          "Tưới rau",
+          "Sơn cửa",
+          "Đọc sách"
+        ],
+        "correctIndex": 0,
+        "explanation": "Bình giúp ông tưới rau trong vườn."
+      },
+      {
+        "id": "detail-basic-2-q2",
+        "version": 1,
+        "prompt": "Ông trồng những cây gì?",
+        "options": [
+          "Hoa hồng và hoa cúc",
+          "Rau cải và cà chua",
+          "Cam và xoài"
+        ],
+        "correctIndex": 1,
+        "explanation": "Bài viết nêu rau cải và cà chua."
+      }
+    ]
+  },
+  {
+    "id": "detail-extended-1",
+    "title": "Góc đọc sách",
+    "skill": "DETAIL",
+    "skillLabel": "Tìm thông tin",
+    "level": "EXTENDED",
+    "content": "Thư viện mở cửa lúc tám giờ sáng. Mai chọn một cuốn sách về các loài chim rồi ngồi cạnh cửa sổ. Trước khi ra về, Mai đặt sách lên xe trả sách, không để lại trên bàn.",
+    "questions": [
+      {
+        "id": "detail-extended-1-q1",
+        "version": 1,
+        "prompt": "Thư viện mở cửa lúc mấy giờ?",
+        "options": [
+          "Bảy giờ",
+          "Tám giờ",
+          "Chín giờ"
+        ],
+        "correctIndex": 1,
+        "explanation": "Thư viện mở cửa lúc tám giờ sáng."
+      },
+      {
+        "id": "detail-extended-1-q2",
+        "version": 1,
+        "prompt": "Mai đọc sách về chủ đề nào?",
+        "options": [
+          "Các loài chim",
+          "Tàu biển",
+          "Nấu ăn"
+        ],
+        "correctIndex": 0,
+        "explanation": "Mai chọn sách về các loài chim."
+      },
+      {
+        "id": "detail-extended-1-q3",
+        "version": 1,
+        "prompt": "Mai đặt sách ở đâu trước khi về?",
+        "options": [
+          "Trên bàn",
+          "Cạnh cửa sổ",
+          "Trên xe trả sách"
+        ],
+        "correctIndex": 2,
+        "explanation": "Mai đặt sách lên xe trả sách."
+      }
+    ]
+  },
+  {
+    "id": "detail-extended-2",
+    "title": "Buổi quan sát cây",
+    "skill": "DETAIL",
+    "skillLabel": "Tìm thông tin",
+    "level": "EXTENDED",
+    "content": "Lớp của An quan sát cây đậu vào sáng thứ hai. An đo cây cao mười xăng-ti-mét và thấy ba chiếc lá. Bạn ghi kết quả vào sổ màu xanh để tuần sau so sánh.",
+    "questions": [
+      {
+        "id": "detail-extended-2-q1",
+        "version": 1,
+        "prompt": "An thấy cây đậu có mấy lá?",
+        "options": [
+          "Hai",
+          "Ba",
+          "Bốn"
+        ],
+        "correctIndex": 1,
+        "explanation": "An thấy ba chiếc lá."
+      },
+      {
+        "id": "detail-extended-2-q2",
+        "version": 1,
+        "prompt": "An ghi kết quả để làm gì?",
+        "options": [
+          "Tuần sau so sánh",
+          "Đổi lấy đồ chơi",
+          "Gửi thư"
+        ],
+        "correctIndex": 0,
+        "explanation": "Kết quả được ghi để tuần sau so sánh."
+      }
+    ]
+  },
+  {
+    "id": "sequence-basic-1",
+    "title": "Chuẩn bị đi học",
+    "skill": "SEQUENCE",
+    "skillLabel": "Nhận biết trình tự",
+    "level": "BASIC",
+    "content": "Sáng dậy, Hà đánh răng. Sau đó, Hà ăn sáng. Cuối cùng, Hà đeo cặp đến trường.",
+    "questions": [
+      {
+        "id": "sequence-basic-1-q1",
+        "version": 1,
+        "prompt": "Hà làm gì đầu tiên?",
+        "options": [
+          "Ăn sáng",
+          "Đánh răng",
+          "Đeo cặp"
+        ],
+        "correctIndex": 1,
+        "explanation": "Hà đánh răng đầu tiên."
+      },
+      {
+        "id": "sequence-basic-1-q2",
+        "version": 1,
+        "prompt": "Sau khi đánh răng, Hà làm gì?",
+        "options": [
+          "Ăn sáng",
+          "Đi ngủ",
+          "Đọc truyện"
+        ],
+        "correctIndex": 0,
+        "explanation": "Sau đó, Hà ăn sáng."
+      },
+      {
+        "id": "sequence-basic-1-q3",
+        "version": 1,
+        "prompt": "Việc cuối cùng trong bài là gì?",
+        "options": [
+          "Đánh răng",
+          "Ăn sáng",
+          "Đeo cặp đến trường"
+        ],
+        "correctIndex": 2,
+        "explanation": "Cuối cùng, Hà đeo cặp đến trường."
+      }
+    ]
+  },
+  {
+    "id": "sequence-basic-2",
+    "title": "Trồng một hạt đậu",
+    "skill": "SEQUENCE",
+    "skillLabel": "Nhận biết trình tự",
+    "level": "BASIC",
+    "content": "Đầu tiên, Minh cho đất vào cốc. Tiếp theo, Minh đặt hạt đậu vào đất. Sau cùng, Minh tưới một ít nước.",
+    "questions": [
+      {
+        "id": "sequence-basic-2-q1",
+        "version": 1,
+        "prompt": "Trước khi đặt hạt đậu, Minh làm gì?",
+        "options": [
+          "Cho đất vào cốc",
+          "Tưới nước",
+          "Cất cốc"
+        ],
+        "correctIndex": 0,
+        "explanation": "Minh cho đất vào cốc trước khi đặt hạt."
+      },
+      {
+        "id": "sequence-basic-2-q2",
+        "version": 1,
+        "prompt": "Minh tưới nước khi nào?",
+        "options": [
+          "Trước khi cho đất",
+          "Sau khi đặt hạt",
+          "Trước khi lấy cốc"
+        ],
+        "correctIndex": 1,
+        "explanation": "Tưới nước là bước sau cùng."
+      }
+    ]
+  },
+  {
+    "id": "sequence-extended-1",
+    "title": "Làm thiệp tặng bà",
+    "skill": "SEQUENCE",
+    "skillLabel": "Nhận biết trình tự",
+    "level": "EXTENDED",
+    "content": "Trước hết, Vy gấp đôi tờ giấy. Bạn vẽ một bông hoa ở mặt ngoài rồi viết lời chúc bên trong. Đợi mực khô, Vy mới cho tấm thiệp vào phong bì.",
+    "questions": [
+      {
+        "id": "sequence-extended-1-q1",
+        "version": 1,
+        "prompt": "Vy làm gì trước khi vẽ hoa?",
+        "options": [
+          "Gấp giấy",
+          "Cho thiệp vào phong bì",
+          "Viết lời chúc"
+        ],
+        "correctIndex": 0,
+        "explanation": "Vy gấp đôi tờ giấy trước hết."
+      },
+      {
+        "id": "sequence-extended-1-q2",
+        "version": 1,
+        "prompt": "Sau khi vẽ hoa, Vy làm gì?",
+        "options": [
+          "Đợi bà đến",
+          "Viết lời chúc",
+          "Bỏ giấy đi"
+        ],
+        "correctIndex": 1,
+        "explanation": "Bạn vẽ hoa rồi viết lời chúc bên trong."
+      },
+      {
+        "id": "sequence-extended-1-q3",
+        "version": 1,
+        "prompt": "Khi nào Vy cho thiệp vào phong bì?",
+        "options": [
+          "Khi chưa viết",
+          "Trước khi vẽ",
+          "Sau khi mực khô"
+        ],
+        "correctIndex": 2,
+        "explanation": "Vy đợi mực khô rồi mới cho thiệp vào phong bì."
+      }
+    ]
+  },
+  {
+    "id": "sequence-extended-2",
+    "title": "Mượn sách ở thư viện",
+    "skill": "SEQUENCE",
+    "skillLabel": "Nhận biết trình tự",
+    "level": "EXTENDED",
+    "content": "Đức tìm tên cuốn sách trong danh mục rồi đến giá sách. Sau khi chọn được sách, Đức mang tới quầy để cô thủ thư ghi nhận. Xong bước đó, Đức mới mang sách về nhà.",
+    "questions": [
+      {
+        "id": "sequence-extended-2-q1",
+        "version": 1,
+        "prompt": "Đức làm gì ngay sau khi tìm tên sách?",
+        "options": [
+          "Đến giá sách",
+          "Về nhà",
+          "Trả sách"
+        ],
+        "correctIndex": 0,
+        "explanation": "Đức tìm tên sách rồi đến giá sách."
+      },
+      {
+        "id": "sequence-extended-2-q2",
+        "version": 1,
+        "prompt": "Trước khi mang sách về, Đức cần làm gì?",
+        "options": [
+          "Tự viết thêm vào sách",
+          "Nhờ thủ thư ghi nhận",
+          "Giấu sách trong cặp"
+        ],
+        "correctIndex": 1,
+        "explanation": "Đức mang sách tới quầy để thủ thư ghi nhận trước khi về."
+      }
+    ]
+  },
+  {
+    "id": "main_idea-basic-1",
+    "title": "Giữ lớp sạch",
+    "skill": "MAIN_IDEA",
+    "skillLabel": "Xác định ý chính",
+    "level": "BASIC",
+    "content": "Sau giờ thủ công, các bạn nhặt giấy vụn. Lan lau bàn, còn Nam xếp lại ghế. Chẳng mấy chốc, lớp học đã gọn gàng.",
+    "questions": [
+      {
+        "id": "main_idea-basic-1-q1",
+        "version": 1,
+        "prompt": "Bài kể chủ yếu về việc gì?",
+        "options": [
+          "Các bạn dọn lớp",
+          "Các bạn đi bơi",
+          "Các bạn mua sách"
+        ],
+        "correctIndex": 0,
+        "explanation": "Các hành động đều giúp lớp sạch và gọn."
+      },
+      {
+        "id": "main_idea-basic-1-q2",
+        "version": 1,
+        "prompt": "Tên nào phù hợp với bài?",
+        "options": [
+          "Một ngày ở biển",
+          "Cùng dọn lớp",
+          "Chiếc bánh ngon"
+        ],
+        "correctIndex": 1,
+        "explanation": "Cùng dọn lớp thể hiện nội dung chính."
+      },
+      {
+        "id": "main_idea-basic-1-q3",
+        "version": 1,
+        "prompt": "Các việc làm của Lan và Nam cùng giúp điều gì?",
+        "options": [
+          "Lớp gọn gàng",
+          "Cây lớn nhanh",
+          "Trời hết mưa"
+        ],
+        "correctIndex": 0,
+        "explanation": "Lau bàn và xếp ghế giúp lớp gọn gàng."
+      }
+    ]
+  },
+  {
+    "id": "main_idea-basic-2",
+    "title": "Chăm sóc chú mèo",
+    "skill": "MAIN_IDEA",
+    "skillLabel": "Xác định ý chính",
+    "level": "BASIC",
+    "content": "Mỗi ngày, Hoa cho mèo ăn và thay nước sạch. Hoa còn chải lông nhẹ nhàng cho mèo. Hoa luôn nhớ đóng cổng để mèo không chạy ra đường.",
+    "questions": [
+      {
+        "id": "main_idea-basic-2-q1",
+        "version": 1,
+        "prompt": "Bài chủ yếu nói về điều gì?",
+        "options": [
+          "Học vẽ",
+          "Chăm sóc mèo",
+          "Chơi bóng"
+        ],
+        "correctIndex": 1,
+        "explanation": "Các việc của Hoa đều nhằm chăm sóc và bảo vệ mèo."
+      },
+      {
+        "id": "main_idea-basic-2-q2",
+        "version": 1,
+        "prompt": "Câu nào tóm tắt đúng bài?",
+        "options": [
+          "Hoa chăm sóc mèo hằng ngày",
+          "Hoa tìm một quả bóng",
+          "Hoa trồng cây mới"
+        ],
+        "correctIndex": 0,
+        "explanation": "Bài mô tả việc Hoa chăm sóc mèo mỗi ngày."
+      }
+    ]
+  },
+  {
+    "id": "main_idea-extended-1",
+    "title": "Mang theo bình nước",
+    "skill": "MAIN_IDEA",
+    "skillLabel": "Xác định ý chính",
+    "level": "EXTENDED",
+    "content": "Lớp 3A rủ nhau mang bình nước cá nhân. Giờ ra chơi, các bạn lấy nước uống thay vì mua chai nhựa mới. Cuối tuần, cả lớp nhận ra thùng rác có ít chai nhựa hơn trước.",
+    "questions": [
+      {
+        "id": "main_idea-extended-1-q1",
+        "version": 1,
+        "prompt": "Ý chính của bài là gì?",
+        "options": [
+          "Bình nước có nhiều màu",
+          "Mang bình cá nhân giúp giảm chai nhựa bỏ đi",
+          "Giờ ra chơi kéo dài"
+        ],
+        "correctIndex": 1,
+        "explanation": "Thói quen mang bình giúp giảm số chai nhựa trong rác."
+      },
+      {
+        "id": "main_idea-extended-1-q2",
+        "version": 1,
+        "prompt": "Chi tiết ít chai nhựa hơn cho thấy điều gì?",
+        "options": [
+          "Thói quen mới có ích",
+          "Các bạn không uống nước",
+          "Thùng rác bị mất"
+        ],
+        "correctIndex": 0,
+        "explanation": "Ít chai nhựa hơn là kết quả có ích của thói quen mới."
+      },
+      {
+        "id": "main_idea-extended-1-q3",
+        "version": 1,
+        "prompt": "Tên nào thể hiện rõ nội dung chính?",
+        "options": [
+          "Sân trường ngày mưa",
+          "Một chiếc bàn mới",
+          "Bình nước nhỏ, thay đổi tốt"
+        ],
+        "correctIndex": 2,
+        "explanation": "Tên này nêu vật dụng và thay đổi tích cực trong bài."
+      }
+    ]
+  },
+  {
+    "id": "main_idea-extended-2",
+    "title": "Cùng nhau qua cầu",
+    "skill": "MAIN_IDEA",
+    "skillLabel": "Xác định ý chính",
+    "level": "EXTENDED",
+    "content": "Sau trận mưa, lối đi vào vườn bị đọng nước. Bố đặt một tấm ván chắc làm cầu. Chị giữ tay em nhỏ, còn anh nhắc mọi người đi chậm. Cả nhà cùng qua lối đi an toàn.",
+    "questions": [
+      {
+        "id": "main_idea-extended-2-q1",
+        "version": 1,
+        "prompt": "Bài nhấn mạnh điều gì?",
+        "options": [
+          "Cả nhà phối hợp để đi an toàn",
+          "Ai cũng muốn chạy nhanh",
+          "Vườn có nhiều hoa"
+        ],
+        "correctIndex": 0,
+        "explanation": "Mỗi người làm một việc để giúp cả nhà đi an toàn."
+      },
+      {
+        "id": "main_idea-extended-2-q2",
+        "version": 1,
+        "prompt": "Câu nào tóm tắt phù hợp nhất?",
+        "options": [
+          "Mọi người thi chạy trong vườn",
+          "Cả nhà giúp nhau qua lối ngập nước",
+          "Bố mua một chiếc ô"
+        ],
+        "correctIndex": 1,
+        "explanation": "Bài kể cả nhà phối hợp đi qua lối đọng nước."
+      }
+    ]
+  }
+]
