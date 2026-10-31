@@ -58,6 +58,10 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         clearDraft(); profile = p; saved["profileId"] = p.id; progress = loaded
     }
     fun refresh() = run { profile?.let { progress = api!!.progress(it.id) } }
+    fun switchProfile() {
+        if (busy) return
+        clearDraft(); saved.remove<String>("profileId"); profile = null; progress = null; error = null
+    }
     fun openLesson(item: Lesson) {
         if (busy || profile == null) return
         clearDraft(); lesson = item; saved["draftLesson"] = item.id

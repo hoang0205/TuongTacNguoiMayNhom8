@@ -4,6 +4,10 @@ Bộ khung cho đề tài A4, nhóm 8, học phần Tương tác người–máy
 
 Làm việc nhóm: xem [Git và database](docs/GIT_AND_DATABASE.md) để biết cách chia sẻ mã nguồn, chạy database riêng trên mỗi máy và chuẩn bị bản demo chung.
 
+Giao diện Android gồm trang chủ với bài gợi ý, kho bài có bộ lọc kỹ năng/mức bài và trang tiến độ dành cho người lớn. Mỗi lần làm bài hiển thị một câu hỏi; có chọn đáp án, quay lại câu trước, nghe đoạn văn/câu hỏi hiện tại, trợ giúp, tạm nghỉ và xem lại kết quả sau khi lưu. Màu tím, xanh mint và cam nhạt phân biệt các nhóm nội dung; minh họa và biểu tượng dùng vector/Canvas, không cần tải ảnh bên ngoài.
+
+<img src="docs/images/login.png" alt="Giao diện đăng nhập trên máy ảo Android" width="260"> <img src="docs/images/home.png" alt="Trang chủ với dữ liệu mô phỏng trên máy ảo Android" width="260">
+
 Bản bàn giao cục bộ có trong `dist/`: `may-hoc-debug.apk`, `learning-backend.jar` và `learning-analytics-source.zip`. Thư mục này không được đưa lên Git, nên bản clone không có các file đó. Nếu chỉ muốn chạy backend từ bản JAR được cung cấp, mở terminal tại thư mục dự án và chạy `java -jar dist/learning-backend.jar`. Để sửa mã nguồn và chạy lại, dùng quy trình bên dưới.
 
 ## Chạy nhanh
@@ -90,7 +94,11 @@ backend/src/main/java/vn/edu/uet/learning/
 backend/src/main/resources/lessons.json
 backend/src/test/             Kiểm thử API và quy tắc
 android/app/src/main/java/vn/edu/uet/learning/
-  MainActivity.kt             Các màn hình Compose và nghe đọc
+  MainActivity.kt             Điều hướng, hộp thoại và nghe đọc
+  ui/LearningTheme.kt         Màu sắc, chữ và hình dạng
+  ui/DesignSystem.kt          Thẻ, nút, biểu tượng và minh họa
+  ui/HomeScreens.kt           Đăng nhập, hồ sơ, trang chủ, kho bài, tiến độ
+  ui/LessonScreen.kt          Từng câu hỏi, tạm nghỉ và kết quả
   ui/LearningViewModel.kt     Trạng thái, bản nháp, gọi API, gửi lại
   data/Api.kt, Models.kt      Kết nối và hợp đồng dữ liệu
 scripts/                     Chạy backend, kiểm thử, tạo lại học liệu
