@@ -29,7 +29,9 @@ Tài khoản mẫu: **parent / demo12345**. Tài khoản kiểm tra cách ly: **
 
 ### 2. Android
 
-Mở **thư mục `android`** bằng Android Studio, chọn Gradle JDK 17 hoặc 21, cài Android SDK Platform 35 và Build Tools 35.0.0 nếu IDE yêu cầu, chờ Gradle Sync rồi Run trên máy ảo API 26+.
+Mở **thư mục `android`** bằng Android Studio, chọn **Gradle JDK 21**, cài Android SDK Platform 35 và Build Tools 35.0.0 nếu IDE yêu cầu, chờ Gradle Sync rồi Run trên máy ảo API 26+.
+
+Dự án ghim JVM chạy Gradle ở phiên bản 21 bằng `android/gradle/gradle-daemon-jvm.properties`. Cần có JDK 21 trên mỗi máy (có thể dùng Download JDK trong Android Studio). Nếu IDE báo đang dùng JDK 25, mở **Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK**, chọn JDK 21 và Sync lại. Đường dẫn JDK riêng của từng máy không đưa lên Git; phiên bản bytecode của ứng dụng vẫn là Java 17.
 
 Ở màn hình đăng nhập:
 

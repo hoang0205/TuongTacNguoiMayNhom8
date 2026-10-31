@@ -11,6 +11,7 @@ Ngày kiểm tra: 31/10/2026. Môi trường: Windows, Oracle JDK 22.0.2, Maven 
 | Android assembleDebug | Thành công; tạo APK debug, minSdk 26 / targetSdk 35 |
 | Chữ ký APK | apksigner verify thành công, chữ ký v2 |
 | Android lintDebug | Thành công, không có lỗi chặn build; còn cảnh báo cần rà soát khi phát triển tiếp |
+| Gradle JVM 21 sau lỗi Android Studio chọn JDK 25 | Ghim daemon Java 21; kiểm tra Gradle nhận JVM 21.0.8 và assembleDebug thành công |
 
 Các kiểm tra trên không sử dụng dữ liệu của trẻ. Backend tích hợp kiểm thử bằng H2, chưa kiểm tra kết nối/giao dịch với MySQL thật. Chưa chạy app trên máy ảo/điện thoại, chưa xác nhận giao diện bằng ảnh, chưa kiểm thử TalkBack/TTS trên thiết bị thật. Chưa đo hiệu năng 20 yêu cầu đồng thời, chưa tổ chức đánh giá người dùng. Các kết quả này chỉ phản ánh khả năng build và hành vi kỹ thuật đã kiểm tra.
 
