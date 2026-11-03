@@ -82,7 +82,7 @@ Các mục này cần đầu ra riêng để đáp ứng bài tập lớn, khôn
 
 | Mã | Đầu việc | Ưu tiên | Hiện trạng có căn cứ | Tiêu chí / đầu ra | Việc CoReach |
 |---|---|---|---|---|---|
-| R01 | Nghiên cứu người dùng và thiết kế HCI | P0 | Có [nghiên cứu tài liệu, persona giả định, kịch bản và yêu cầu đề xuất](research/CR01_RESEARCH_OUTPUT.md), kèm bộ câu hỏi; chưa có kết quả khảo sát trực tiếp hoặc xác nhận nhóm chốt phạm vi | Persona/scenario, tác vụ, nguồn khảo sát, giải pháp liên quan, quyết định thiết kế có căn cứ. | CR01, CR02 |
+| R01 | Nghiên cứu người dùng và thiết kế HCI | P0 | Có mô tả ý tưởng trong báo cáo; chưa có kết quả khảo sát thật ở repo | Persona/scenario, tác vụ, nguồn khảo sát, giải pháp liên quan, quyết định thiết kế có căn cứ. | CR01, CR02 |
 | R02 | Kiểm thử chức năng, dữ liệu, quyền và tích hợp | P0 | Ghi nhận 11 ca backend đạt trên H2 và luồng UI mẫu trên máy ảo | Bộ ca trên phiên bản cuối, thêm MySQL và các tình huống lỗi; kết quả và kiểm tra lại lỗi đã sửa. | CR03, CR04, CR08, CR13 |
 | R03 | Kiểm tra tiếp cận và thiết bị | P0 | Đã kiểm tra bố cục/luồng trên máy ảo; chưa có TalkBack/TTS thực tế hay thiết bị thật | Biên bản điện thoại/máy tính bảng, chữ lớn, tắt tiếng, TalkBack và giọng đọc; công bố phần chưa thử. | CR11, CR14 |
 | R04 | Đo hiệu năng và đánh giá tính đúng gợi ý | P0 | Có kiểm thử một số quy tắc, chưa có đo tải theo kế hoạch | Cấu hình thử, p95/tỷ lệ lỗi, dữ liệu đối chiếu, số lần chạy, kết quả và giới hạn. | CR10, CR13 |
@@ -124,6 +124,5 @@ Khi một mục thay đổi trạng thái, bổ sung dòng vào bảng sau; khô
 | Ngày | Mã F/R/X/Q | Thay đổi hoặc quyết định | Người thực hiện / người kiểm tra | PR, tài liệu hoặc minh chứng |
 |---|---|---|---|---|
 | 03/11/2026 | Toàn bộ | Lập danh sách từ code 9e16d55 và tài liệu hiện có; trạng thái là mức triển khai/bằng chứng, chưa là nghiệm thu cuối | Bản đề xuất cho nhóm rà soát | README, VERIFICATION.md và mã nguồn |
-| 03/11/2026 | R01, Q01–Q04 | Bổ sung đầu ra nghiên cứu tài liệu CR01, persona giả định, yêu cầu đề xuất và công cụ khảo sát; chưa có khảo sát trực tiếp, các quyết định vẫn chưa chốt | Chờ Hoàng/Hùng rà soát và nhóm xác nhận | [Bản CR01](research/CR01_RESEARCH_OUTPUT.md), [bộ khảo sát](research/CR01_FIELDWORK_KIT.md) |
 
 Tiêu chí để coi bản nộp sẵn sàng: các mục P0 trong phạm vi đã thống nhất được kiểm tra có minh chứng; mục P1 có quyết định rõ; lỗi mất/trùng dữ liệu, sai quyền hoặc sai quy tắc trọng yếu đã được xử lý; kết quả người dùng và giới hạn được báo cáo đúng thực tế; bộ bàn giao dựng lại được.
