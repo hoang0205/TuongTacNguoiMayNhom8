@@ -57,6 +57,8 @@ Mỗi người phụ trách 4 việc chính. Số việc không phản ánh chí
 
 **Đầu ra/nghiệm thu:** Có bản tổng hợp nguồn thông tin, bảng so sánh giải pháp, persona, kịch bản và danh sách yêu cầu ưu tiên. Nhóm thống nhất các mục bắt buộc và ghi quyết định vào FEATURE_BACKLOG.md. Không ghi phỏng vấn hoặc số người chưa thực hiện thành kết quả.
 
+**Đầu ra hiện có:** [Bản nghiên cứu tài liệu, persona giả định và yêu cầu đề xuất](research/CR01_RESEARCH_OUTPUT.md); [bộ câu hỏi và biểu mẫu khảo sát](research/CR01_FIELDWORK_KIT.md). Đã chuẩn bị phần tài liệu; chưa có dữ liệu khảo sát trực tiếp hoặc xác nhận chốt phạm vi của nhóm, nên chưa đánh dấu hoàn thành toàn bộ CR01.
+
 ### CR02 — Rà soát thiết kế giao diện và chuẩn bị tác vụ đánh giá
 
 - **Người phụ trách:** Đoàn Minh Hoàng — 23021558.
