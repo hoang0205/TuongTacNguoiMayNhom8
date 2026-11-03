@@ -1,9 +1,13 @@
 # CR01 — Nghiên cứu người dùng, persona và yêu cầu đề xuất
 
-**Đề tài:** Hệ thống phân tích và cá nhân hóa quá trình học tập — Mây Học.  
-**Nhóm:** 8 — 2627I_INT2041_2.  
-**Ngày lập:** 03/11/2026.  
-**Phụ trách theo kế hoạch:** Đoàn Minh Hoàng; phối hợp Lưu Văn Hùng.  
+**Đề tài:** Hệ thống phân tích và cá nhân hóa quá trình học tập — Mây Học.
+
+**Nhóm:** 8 — 2627I_INT2041_2.
+
+**Ngày lập:** 03/11/2026.
+
+**Phụ trách theo kế hoạch:** Đoàn Minh Hoàng; phối hợp Lưu Văn Hùng.
+
 **Trạng thái:** Hoàn thiện phần nghiên cứu tài liệu và bản đề xuất để nhóm rà soát; chưa có dữ liệu khảo sát trực tiếp và chưa có xác nhận chốt phạm vi của nhóm.
 
 Tài liệu gồm tổng hợp nguồn, phân tích vấn đề, so sánh giải pháp, persona giả định, kịch bản sử dụng và yêu cầu ưu tiên. [Bộ câu hỏi và biểu mẫu khảo sát](CR01_FIELDWORK_KIT.md) được chuẩn bị để bổ sung bằng chứng thực tế. Không dùng tài liệu này để báo cáo đã phỏng vấn trẻ/phụ huynh/giáo viên hoặc đã hoàn thành toàn bộ CR01.
