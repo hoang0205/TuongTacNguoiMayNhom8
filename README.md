@@ -4,6 +4,11 @@ Bộ khung cho đề tài A4, nhóm 8, học phần Tương tác người–máy
 
 Làm việc nhóm: xem [Git và database](docs/GIT_AND_DATABASE.md) để biết cách chia sẻ mã nguồn, chạy database riêng trên mỗi máy và chuẩn bị bản demo chung.
 
+Kế hoạch để nhóm cùng sửa:
+
+- [Công việc giao trên CoReach](docs/COREACH_TASKS.md): 16 việc, người phụ trách, người phối hợp, mốc dự kiến và đầu ra nghiệm thu.
+- [Danh sách tính năng và đầu việc cần hoàn thiện](docs/FEATURE_BACKLOG.md): trạng thái hiện tại, ưu tiên, tiêu chí hoàn thành và các quyết định chưa chốt.
+
 Giao diện Android gồm trang chủ với bài gợi ý, kho bài có bộ lọc kỹ năng/mức bài và trang tiến độ dành cho người lớn. Mỗi lần làm bài hiển thị một câu hỏi; có chọn đáp án, quay lại câu trước, nghe đoạn văn/câu hỏi hiện tại, trợ giúp, tạm nghỉ và xem lại kết quả sau khi lưu. Màu tím, xanh mint và cam nhạt phân biệt các nhóm nội dung; minh họa và biểu tượng dùng vector/Canvas, không cần tải ảnh bên ngoài.
 
 <img src="docs/images/login.png" alt="Giao diện đăng nhập trên máy ảo Android" width="260"> <img src="docs/images/home.png" alt="Trang chủ với dữ liệu mô phỏng trên máy ảo Android" width="260">

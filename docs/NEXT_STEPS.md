@@ -1,12 +1,14 @@
 # Phát triển tiếp theo phân công nhóm
 
+Kế hoạch chi tiết cập nhật ngày 03/11/2026: [công việc CoReach](COREACH_TASKS.md) và [danh sách tính năng](FEATURE_BACKLOG.md). Dùng hai bản này để theo dõi trạng thái và quyết định của nhóm; nội dung dưới đây là định hướng tổng quát.
+
 Mẫu hiện tại chạy một luồng cơ bản và minh họa quy tắc. Không đánh dấu toàn bộ các nhiệm vụ trong báo cáo là đã hoàn thành.
 
 | Người | Phần phát triển tiếp | Điểm bắt đầu |
 |---|---|---|
 | Hoàng | Khảo sát thật, persona, rà soát luồng/màn hình, nội dung dễ hiểu, kịch bản thử và báo cáo | Thiết kế hiện có, học liệu JSON, các tình huống kiểm thử trong README |
 | Mạnh | Tài khoản lưu DB, quan hệ người chăm sóc–trẻ và giáo viên–lớp, API cấu hình, event log, migration và triển khai HTTPS | SecurityConfig, Profile, Repositories, LearningService |
-| Thực | Tách từng màn hình/điều hướng, chế độ trẻ/người lớn có bước xác nhận phù hợp, hồ sơ/cấu hình, Room hoặc DataStore, WorkManager, TalkBack thực tế | MainActivity, LearningViewModel, Api |
+| Thực | Hoàn thiện chế độ trẻ/người lớn có bước xác nhận phù hợp, hồ sơ/cấu hình, lưu bản nháp bền vững và TalkBack thực tế; giao diện đã được tách màn hình trong bản mới | MainActivity, HomeScreens, LessonScreen, LearningViewModel, Api |
 | Hùng | Gợi ý theo mục tiêu và lịch sử nhiều kỹ năng, mức trợ giúp theo câu, phân tích sự kiện, bộ dữ liệu đối chiếu, kiểm thử đồng thời/MySQL và đánh giá hiệu năng | RecommendationEngine, LearningService, các test |
 
 Ưu tiên 1: hoàn thiện dữ liệu hồ sơ/cấu hình và event log cho mở bài, trợ giúp, tạm nghỉ, tiếp tục; có idempotency và thời gian rõ ràng. Hiện trạng thái tạm nghỉ chỉ nằm trên thiết bị, chưa có nhật ký máy chủ và chưa đo thời gian học.
