@@ -12,26 +12,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(String)->Unit,onPause:()->Unit,onClose:()->Unit,requireAdult:(()->Unit)->Unit) {
+// The lesson title and the way back live in the top bar.
+@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(String)->Unit,onPause:()->Unit,requireAdult:(()->Unit)->Unit) {
     val lesson=vm.lesson ?: return
     var questionIndex by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
     var showAssistance by rememberSaveable(lesson.id) { mutableStateOf(false) }
     val size=if(vm.largeText) 25.sp else 19.sp
     val line=if(vm.largeText) 38.sp else 31.sp
     val question=lesson.questions[questionIndex]
-    TextButton(onClick=onClose,enabled=!vm.busy,contentPadding=PaddingValues(0.dp)) {
-        LineIcon(Mark.BACK,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Góc khám phá")
-    }
-    Pill("${lesson.skillLabel} · ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
-    Heading(lesson.title)
+    Pill("${skillName(lesson.skill) ?: lesson.skillLabel} · ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         OutlinedButton(onClick=vm::toggleLargeText,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
-            Text(if(vm.largeText) "Aa  Chữ lớn: bật" else "Aa  Chữ lớn")
+            Text(if(vm.largeText) "Aa  Chữ lớn: bật" else "Aa  Chữ lớn: tắt")
         }
         OutlinedButton(onClick=onPause,enabled=!vm.busy,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
             LineIcon(if(vm.paused) Mark.ARROW else Mark.PAUSE,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(vm.paused) "Tiếp tục" else "Tạm nghỉ")
@@ -47,7 +46,7 @@ import androidx.compose.ui.unit.sp
         vm.result!=null -> {
             val result=vm.result!!
             SoftCard(color=Mint) {
-                Eyebrow("MỘT BƯỚC TIẾN MỚI",skillInk("SEQUENCE"))
+                Eyebrow("Một bước tiến mới",skillInk("SEQUENCE"))
                 StudyArtwork(Modifier.height(155.dp),celebration=true)
                 Text("Em đã hoàn thành!",style=MaterialTheme.typography.headlineMedium)
                 Text("Kết quả đã được lưu. Mình cùng xem lại những điều vừa khám phá nhé.",fontSize=size,lineHeight=line)
@@ -71,19 +70,30 @@ import androidx.compose.ui.unit.sp
         }
         else -> {
             SoftCard {
-                Eyebrow("CÂU CHUYỆN HÔM NAY")
+                Eyebrow("Câu chuyện hôm nay")
                 Text(lesson.content,fontSize=size,lineHeight=line)
-                HorizontalDivider(color=Line)
-                OutlinedButton(onClick={onRead(lesson.content+". "+question.prompt+". "+question.options.joinToString(". "))},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
-                    LineIcon(Mark.AUDIO,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Text("Nghe đọc")
+                // Read-aloud can be switched off per profile in the adult settings.
+                if(vm.ttsEnabled) {
+                    HorizontalDivider(color=Line)
+                    OutlinedButton(onClick={onRead(lesson.content+". "+question.prompt+". "+question.options.joinToString(". "))},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
+                        LineIcon(Mark.AUDIO,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Text("Nghe đọc")
+                    }
+                    Text(if(vm.mode=="AUDIO") "Đang học bằng nghe kèm văn bản" else "Em có thể đọc hoặc chọn nghe nội dung.",style=MaterialTheme.typography.bodySmall,color=Muted)
                 }
-                Text(if(vm.mode=="AUDIO") "Đang học bằng nghe kèm văn bản" else "Em có thể đọc hoặc chọn nghe nội dung.",style=MaterialTheme.typography.bodySmall,color=Muted)
             }
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("Câu ${questionIndex+1} / ${lesson.questions.size}",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                 Text("${vm.choices.size} câu đã chọn",style=MaterialTheme.typography.bodySmall,color=Muted)
             }
-            LinearProgressIndicator(progress={vm.choices.size.toFloat()/lesson.questions.size},modifier=Modifier.fillMaxWidth().height(7.dp),color=Purple,trackColor=Lilac)
+            // One step per question: filled when answered, wider for the current one. The text row above carries the same facts for TalkBack.
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics {},horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                lesson.questions.forEachIndexed { i,q ->
+                    val answered=vm.choices.containsKey(q.id)
+                    Box(Modifier.weight(if(i==questionIndex) 2f else 1f).height(10.dp)
+                        .background(if(answered) Purple else Lilac,RoundedCornerShape(5.dp))
+                        .border(if(i==questionIndex) 2.dp else 0.dp,if(i==questionIndex) Purple else Color.Transparent,RoundedCornerShape(5.dp)))
+                }
+            }
             Text(question.prompt,fontSize=if(vm.largeText) 26.sp else 22.sp,lineHeight=if(vm.largeText) 38.sp else 32.sp,fontWeight=FontWeight.SemiBold)
             question.options.forEachIndexed { index,text ->
                 val selected=vm.choices[question.id]==index

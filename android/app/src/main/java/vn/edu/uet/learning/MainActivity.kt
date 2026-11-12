@@ -74,8 +74,6 @@ private enum class Page(val label:String,val mark:Mark) {
     var childWants by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var gatedAction by remember { mutableStateOf<(()->Unit)?>(null) }
-    BackHandler(enabled=vm.lesson!=null) { if(!vm.busy) confirmClose=true }
-    BackHandler(enabled=vm.isTeacher && (vm.student!=null || vm.openedClass!=null)) { if(vm.student!=null) vm.closeStudent() else vm.closeClass() }
 
     // The teacher view has no child mode, so it needs no gate.
     fun requireAdult(action:()->Unit) { if(vm.isTeacher || vm.adultUnlocked()) action() else gatedAction=action }
@@ -85,31 +83,41 @@ private enum class Page(val label:String,val mark:Mark) {
         else vm.lessons.find{it.id==recommendation.lessonId}?.let(vm::openLesson)
     }
 
+    // Every screen states its title, its way back and whether it belongs to the adult area, in one place.
+    val bar=when {
+        !vm.loggedIn -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+        vm.isTeacher -> when {
+            vm.student!=null -> TopBarSpec(vm.student!!.name,vm::closeStudent,adult=true)
+            vm.openedClass!=null -> TopBarSpec(vm.openedClass!!.name,vm::closeClass,adult=true)
+            else -> TopBarSpec("Lớp của bạn",null,adult=true)
+        }
+        vm.editorOpen -> TopBarSpec(if(vm.editing==null) "Thêm hồ sơ cho con" else "Hồ sơ và cài đặt",vm::closeEditor,adult=true)
+        vm.profile==null -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+        vm.lesson!=null -> TopBarSpec(vm.lesson!!.title,{ if(!vm.busy) confirmClose=true },adult=false)
+        page==Page.HOME -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+        page==Page.LIBRARY -> TopBarSpec("Góc khám phá",{ page=Page.HOME },adult=false)
+        else -> TopBarSpec("Tiến độ của ${vm.profile?.name}",{ page=Page.HOME },adult=true)
+    }
+    BackHandler(enabled=bar.onBack!=null) { bar.onBack?.invoke() }
+
     Scaffold(containerColor=Paper,
         topBar={
-            Surface(color=Paper) {
-                Box(Modifier.fillMaxWidth().statusBarsPadding(),contentAlignment=Alignment.Center) {
-                    Row(Modifier.widthIn(max=840.dp).fillMaxWidth().padding(horizontal=22.dp,vertical=14.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(42.dp).background(Lilac,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) { LineIcon(Mark.BOOK) }
-                        Column(Modifier.weight(1f)) {
-                            Text("Mây Học",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Ink,letterSpacing=(-.5).sp)
-                            Text("Mỗi ngày, một khám phá",fontSize=11.sp,color=Muted)
+            TopBar(bar) {
+                if(vm.loggedIn) Box {
+                    IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
+                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        if(!vm.isTeacher) DropdownMenuItem(text={Text("${if(vm.largeText) "Tắt" else "Bật"} chữ lớn")},onClick={vm.toggleLargeText();menu=false})
+                        if(vm.lesson==null && vm.profile!=null && !vm.editorOpen) {
+                            DropdownMenuItem(text={Text("Hồ sơ và cài đặt")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::openEditProfile)},leadingIcon={LineIcon(Mark.SETTINGS)})
+                            DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::switchProfile)},leadingIcon={LineIcon(Mark.PERSON)})
                         }
-                        if(vm.loggedIn) Box {
-                            IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
-                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                                DropdownMenuItem(text={Text("${if(vm.largeText) "Tắt" else "Bật"} chữ lớn")},onClick={vm.toggleLargeText();menu=false})
-                                if(vm.lesson==null && vm.profile!=null) DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::switchProfile)})
-                                DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech?.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
-                            }
-                        }
+                        DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech?.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
                     }
                 }
             }
         },
         bottomBar={
-            if(vm.loggedIn && vm.profile!=null && vm.lesson==null) Surface(color=Color.White) {
+            if(vm.loggedIn && !vm.isTeacher && vm.profile!=null && vm.lesson==null && !vm.editorOpen) Surface(color=Color.White) {
                 NavigationBar(containerColor=Color.White,tonalElevation=0.dp) {
                     Page.entries.forEach { item ->
                         NavigationBarItem(selected=page==item,onClick={if(item==Page.PROGRESS && page!=item) requireAdult{page=item} else page=item},
@@ -121,29 +129,26 @@ private enum class Page(val label:String,val mark:Mark) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter) {
-            key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
+            // The profile form scrolls on its own so its save button can stay pinned at the bottom.
+            if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm) }
+            else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
                 Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
                     if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple,trackColor=Lilac)
-                    vm.error?.let { message ->
-                        SoftCard(color=MaterialTheme.colorScheme.errorContainer) {
-                            Text(message,color=MaterialTheme.colorScheme.error)
-                            TextButton(onClick=vm::dismissError){Text("Đóng thông báo")}
-                        }
-                    }
+                    ErrorBanner(vm)
                     when {
                         !vm.loggedIn -> LoginScreen(vm)
                         vm.isTeacher -> TeacherScreen(vm)
-                        vm.profile==null -> ProfilesScreen(vm)
+                        vm.profile==null -> ProfilesScreen(vm) { requireAdult(vm::openNewProfile) }
                         vm.lesson!=null -> LessonScreen(vm,onRead={text->
                             if(speechReady) {
                                 vm.selectPresentationMode("AUDIO")
                                 speech?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"lesson")
                             } else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
-                        },onPause={speech?.stop();vm.togglePause()},onClose={speech?.stop();confirmClose=true},requireAdult=::requireAdult)
-                        page==Page.HOME -> HomeScreen(vm,::openRecommendation,{page=Page.LIBRARY},{requireAdult{page=Page.PROGRESS}},{requireAdult(vm::switchProfile)})
+                        },onPause={speech?.stop();vm.togglePause()},requireAdult=::requireAdult)
+                        page==Page.HOME -> HomeScreen(vm,::openRecommendation) { page=Page.LIBRARY }
                         page==Page.LIBRARY -> LibraryScreen(vm)
-                        else -> ProgressScreen(vm.progress,vm.busy,vm::refresh)
+                        else -> ProgressScreen(vm.progress,vm.busy,vm::refresh,onSettings={requireAdult(vm::openEditProfile)})
                     }
                     Text("Bản mẫu nhóm 8 · Dữ liệu mô phỏng",Modifier.align(Alignment.CenterHorizontally).padding(top=6.dp,bottom=12.dp),style=MaterialTheme.typography.bodySmall,color=Muted)
                 }

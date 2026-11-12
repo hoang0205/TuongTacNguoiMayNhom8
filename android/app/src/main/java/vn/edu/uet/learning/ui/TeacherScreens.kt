@@ -11,27 +11,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 // Teachers only read: classes they teach, the students in a class and each student's progress (F03).
+// The screen title and the way back are in the top bar.
 @Composable internal fun TeacherScreen(vm: LearningViewModel) {
     val student = vm.student
     val opened = vm.openedClass
     when {
         student != null -> {
-            BackLink(opened?.name ?: "Lớp học", vm.busy, vm::closeStudent)
-            Pill("Học sinh: ${student.name}", Mint, skillInk("SEQUENCE"))
+            Text("Lớp: ${opened?.name ?: ""}", style = MaterialTheme.typography.bodySmall, color = Muted)
             ProgressScreen(vm.studentProgress, vm.busy, vm::refreshStudent, forTeacher = true)
             ReadOnlyNote()
         }
         opened != null -> {
-            BackLink("Các lớp của bạn", vm.busy, vm::closeClass)
-            Eyebrow("DANH SÁCH HỌC SINH")
-            Heading(opened.name)
-            Text("Chọn một học sinh để xem tiến độ theo kỹ năng.", color = Muted)
+            Text("${vm.classProfiles.size} học sinh. Chọn một học sinh để xem tiến độ theo kỹ năng.", color = Muted)
             vm.classProfiles.forEachIndexed { index, p ->
                 RowCard(enabled = !vm.busy, onClick = { vm.openStudent(p) }) {
-                    Avatar(index)
+                    Avatar(avatarIndex(p, index))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(p.name, style = MaterialTheme.typography.titleLarge)
-                        Text(p.description, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        ProfileSubtitle(p)
                     }
                     LineIcon(Mark.CHART)
                 }
@@ -39,9 +36,7 @@ import androidx.compose.ui.unit.dp
             if (vm.classProfiles.isEmpty()) SoftCard { Text("Lớp này chưa có học sinh.", color = Muted) }
         }
         else -> {
-            Spacer(Modifier.height(4.dp))
-            Eyebrow("DÀNH CHO GIÁO VIÊN")
-            Heading("Chào, ${vm.account?.displayName ?: vm.account?.username}!")
+            Text("Chào, ${vm.account?.displayName ?: vm.account?.username}!", style = MaterialTheme.typography.titleLarge)
             Text("Xem tiến độ của học sinh trong các lớp bạn phụ trách.", color = Muted)
             vm.classes.forEach { c ->
                 RowCard(enabled = !vm.busy, onClick = { vm.openClass(c) }) {
@@ -67,12 +62,6 @@ import androidx.compose.ui.unit.dp
         Text("Chế độ chỉ xem", style = MaterialTheme.typography.titleMedium)
         Text("Giáo viên xem được tiến độ học sinh trong lớp mình; làm bài và sửa hồ sơ do người chăm sóc của học sinh thực hiện.",
             style = MaterialTheme.typography.bodySmall, color = Muted)
-    }
-}
-
-@Composable private fun BackLink(label: String, busy: Boolean, onBack: () -> Unit) {
-    TextButton(onClick = onBack, enabled = !busy, contentPadding = PaddingValues(horizontal = 0.dp)) {
-        LineIcon(Mark.BACK, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(label)
     }
 }
 
