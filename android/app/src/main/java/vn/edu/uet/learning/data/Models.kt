@@ -2,7 +2,11 @@ package vn.edu.uet.learning.data
 
 data class Account(val username: String, val role: String, val displayName: String?)
 data class ClassSummary(val id: Long, val name: String, val profileCount: Long)
-data class LearnerProfile(val id: String, val name: String, val description: String, val simulated: Boolean)
+data class LearnerProfile(val id: String, val name: String, val description: String, val simulated: Boolean,
+    val avatar: String?, val ageGroup: String?)
+data class ProfileInput(val name: String, val avatar: String?, val ageGroup: String?)
+data class ProfileSettings(val largeText: Boolean, val ttsEnabled: Boolean, val goalSkill: String?, val goalLevel: String?, val version: Int)
+data class SettingsInput(val largeText: Boolean, val ttsEnabled: Boolean, val goalSkill: String?, val goalLevel: String?, val version: Int)
 data class Question(val id: String, val version: Int, val prompt: String, val options: List<String>)
 data class Lesson(val id: String, val title: String, val skill: String, val skillLabel: String,
     val level: String, val content: String, val questions: List<Question>)
