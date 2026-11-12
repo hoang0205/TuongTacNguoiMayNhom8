@@ -58,8 +58,24 @@ internal fun SoftCard(modifier: Modifier = Modifier, color: Color = Color.White,
     }
 }
 
+// Sentence case, no tracking: spaced capitals with Vietnamese diacritics are hard for early readers.
 @Composable internal fun Eyebrow(text: String, color: Color = Purple) {
-    Text(text, color = color, fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+}
+
+// Filter/choice chip whose selected state does not rely on colour alone: it also shows a tick.
+@Composable internal fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label) }, shape = RoundedCornerShape(14.dp),
+        leadingIcon = if (selected) {{ LineIcon(Mark.CHECK, Modifier.size(16.dp), Purple) }} else null,
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Lilac, selectedLabelColor = Purple),
+        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = Muted.copy(alpha = .5f),
+            selectedBorderColor = Purple, selectedBorderWidth = 1.5.dp))
+}
+
+// Switch with a visible off state; the theme outline is too faint on white cards.
+@Composable internal fun ContrastSwitch(checked: Boolean) {
+    Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(
+        checkedTrackColor = Purple, uncheckedTrackColor = Color.White, uncheckedThumbColor = Muted, uncheckedBorderColor = Muted))
 }
 
 @Composable internal fun Heading(text: String) {
@@ -130,5 +146,8 @@ internal fun SoftCard(modifier: Modifier = Modifier, color: Color = Color.White,
 }
 
 internal fun levelLabel(level: String) = if (level == "BASIC") "Cơ bản" else "Mở rộng"
+// The one set of skill names used on every screen; matches the backend's labels.
+internal val SKILL_NAMES = listOf("DETAIL" to "Tìm thông tin", "SEQUENCE" to "Nhận biết trình tự", "MAIN_IDEA" to "Xác định ý chính")
+internal fun skillName(skill: String?) = SKILL_NAMES.firstOrNull { it.first == skill }?.second
 internal fun skillColor(skill: String) = when(skill) { "DETAIL" -> Lilac; "SEQUENCE" -> Mint; else -> Peach }
 internal fun skillInk(skill: String) = when(skill) { "DETAIL" -> Purple; "SEQUENCE" -> Color(0xFF35765F); else -> Color(0xFF9A572C) }
