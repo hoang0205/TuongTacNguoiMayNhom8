@@ -8,7 +8,14 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: update
+      # Flyway owns the schema; Hibernate only checks that entities still match it.
+      ddl-auto: validate
+  flyway:
+    # H2 and MySQL need different column types, so each vendor keeps its own scripts.
+    locations: classpath:db/migration/{vendor}
+    # Databases created earlier by Hibernate already hold the V1 tables: record them as V1 instead of re-creating.
+    baseline-on-migrate: true
+    baseline-version: 1
   jackson:
     serialization:
       write-dates-as-timestamps: false
