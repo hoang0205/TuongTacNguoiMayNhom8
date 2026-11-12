@@ -29,8 +29,10 @@ class LearningService {
     final RecommendationEngine engine;
     final ObjectMapper mapper;
     final ProfileAccess access;
-    LearningService(ProfileRepository p, SubmissionRepository s, AnswerRepository a, Catalog c, RecommendationEngine e, ObjectMapper m, ProfileAccess x) {
-        profiles = p; submissions = s; answers = a; catalog = c; engine = e; mapper = m; access = x;
+    final ProfileSettingsRepository settings;
+    LearningService(ProfileRepository p, SubmissionRepository s, AnswerRepository a, Catalog c, RecommendationEngine e, ObjectMapper m,
+                    ProfileAccess x, ProfileSettingsRepository ps) {
+        profiles = p; submissions = s; answers = a; catalog = c; engine = e; mapper = m; access = x; settings = ps;
     }
     @Transactional
     public SubmitResult submit(String profileId, String user, SubmitRequest req) {
@@ -76,9 +78,11 @@ class LearningService {
         access.checkRead(id, user);
         var all = answers.findByProfileIdOrderByCreatedAtAscIdAsc(id);
         var metrics = engine.metrics(all, Instant.now());
+        var goal = settings.findById(id);
         return new Progress(submissions.countByProfileId(id), all.size(),
             (int) all.stream().filter(a -> Set.of("HINT", "ADULT").contains(a.assistance)).count(),
-            (int) all.stream().filter(a -> "UNKNOWN".equals(a.assistance)).count(), metrics, engine.suggest(metrics, catalog));
+            (int) all.stream().filter(a -> "UNKNOWN".equals(a.assistance)).count(), metrics,
+            engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null)));
     }
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); } catch (Exception e) { throw new IllegalStateException(e); }

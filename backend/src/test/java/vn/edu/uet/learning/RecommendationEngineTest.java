@@ -35,6 +35,18 @@ class RecommendationEngineTest {
         assertTrue(suggestion(5, 4, "BASIC").needsAdultConfirmation());
         assertEquals("PRACTICE", suggestion(5, 5, "EXTENDED").type());
     }
+    @Test void goalChoosesStartingLessonOnlyWhileDataIsInsufficient() {
+        var start = engine.suggest(List.of(), catalog, "MAIN_IDEA", "BASIC");
+        var lesson = catalog.get(start.lessonId());
+        assertEquals("INSUFFICIENT_DATA", start.type());
+        assertEquals("MAIN_IDEA", lesson.skill()); assertEquals("BASIC", lesson.level());
+        assertTrue(start.reason().contains("mục tiêu"));
+        // With enough results the rules decide, whatever the goal.
+        var reinforce = engine.suggest(List.of(new RecommendationEngine.Metric("DETAIL", "Tìm thông tin", "BASIC", "TEXT", 3, 1, 1 / 3.0)),
+            catalog, "MAIN_IDEA", "BASIC");
+        assertEquals("REINFORCE", reinforce.type());
+        assertEquals("DETAIL", catalog.get(reinforce.lessonId()).skill());
+    }
     private RecommendationEngine.Suggestion suggestion(int n, int correct, String level) {
         return engine.suggest(List.of(new RecommendationEngine.Metric("DETAIL", "Tìm thông tin", level, "TEXT", n, correct, (double) correct / n)), catalog);
     }
