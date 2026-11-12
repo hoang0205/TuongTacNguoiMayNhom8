@@ -76,7 +76,7 @@ import vn.edu.uet.learning.data.*
     if(vm.profiles.isEmpty()) Text("Tài khoản này chưa có hồ sơ học tập.",color=Muted)
 }
 
-@Composable internal fun HomeScreen(vm: LearningViewModel, onRecommend: () -> Unit, onLibrary: () -> Unit, onProgress: () -> Unit) {
+@Composable internal fun HomeScreen(vm: LearningViewModel, onRecommend: () -> Unit, onLibrary: () -> Unit, onProgress: () -> Unit, onSwitchProfile: () -> Unit) {
     val progress=vm.progress
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         Avatar(vm.profiles.indexOfFirst { it.id==vm.profile?.id }.coerceAtLeast(0))
@@ -84,7 +84,7 @@ import vn.edu.uet.learning.data.*
             Text("Chào, ${vm.profile?.name}!",style=MaterialTheme.typography.titleMedium)
             Text("Mình cùng học một điều mới nhé.",style=MaterialTheme.typography.bodySmall,color=Muted)
         }
-        TextButton(onClick=vm::switchProfile,enabled=!vm.busy) { Text("Đổi hồ sơ") }
+        TextButton(onClick=onSwitchProfile,enabled=!vm.busy) { Text("Đổi hồ sơ") }
     }
     Heading("Hôm nay mình\nhọc gì nhỉ?")
     if(progress!=null) {

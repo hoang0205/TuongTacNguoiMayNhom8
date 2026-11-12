@@ -67,6 +67,7 @@ MySQL mặc định: database/user `learning`, password `learning_dev`, cổng 3
 
 - Android Kotlin + Jetpack Compose, giao diện tiếng Việt, vùng chạm lớn, nhãn văn bản cho các điều khiển, chế độ chữ lớn.
 - Đăng nhập người lớn; truy cập hồ sơ được backend kiểm tra theo chủ sở hữu.
+- Cổng người lớn (phép nhân hai chữ số × một chữ số) trước tab Tiến độ, Đổi hồ sơ, Đăng xuất, xác nhận mức trợ giúp và thử mức mở rộng; trả lời đúng thì mở khóa 5 phút, khóa lại khi đổi hồ sơ/đăng xuất. Cổng chỉ chống trẻ bấm nhầm, **không phải cơ chế bảo mật**; quyền truy cập vẫn do backend kiểm tra.
 - 12 học liệu gốc ngắn, 30 câu hỏi, 3 kỹ năng × 2 mức × 2 bài; mỗi kỹ năng/mức có 5 câu khác nhau. Nội dung là **bản mẫu chưa được giáo viên rà soát**.
 - Chấm bài tại máy chủ; API học liệu không trả đáp án/giải thích trước khi nộp.
 - Gửi cả hoạt động trong một giao dịch; `requestId` UUID chống trùng, khóa theo hồ sơ để tuần tự hóa gửi đồng thời. Cùng mã với nội dung khác trả 409.

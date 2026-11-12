@@ -1,5 +1,6 @@
 package vn.edu.uet.learning.ui
 
+import android.os.SystemClock
 import androidx.compose.runtime.*
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -11,6 +12,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import retrofit2.HttpException
 import vn.edu.uet.learning.data.*
+
+private const val ADULT_UNLOCK_MS = 5 * 60 * 1000L
 
 class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val gson = Gson()
@@ -30,6 +33,8 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var mode by mutableStateOf(saved.get<String>("mode") ?: "TEXT"); private set
     var assistance by mutableStateOf(saved.get<String>("assistance") ?: "UNKNOWN"); private set
     var largeText by mutableStateOf(saved.get<Boolean>("largeText") ?: false); private set
+    // Elapsed realtime ignores wall-clock changes; the saved deadline does not outlive a reboot.
+    private var adultUnlockedUntil = saved.get<Long>("adultUnlockedUntil") ?: 0L
     // SavedStateHandle retains an unchanged request for safe retries across recreation.
     // Credentials are intentionally kept in memory; re-login restores the draft after process death.
     private var pending: SubmitRequest? = saved.get<String>("pending")?.let { gson.fromJson(it, SubmitRequest::class.java) }
@@ -60,7 +65,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun refresh() = run { profile?.let { progress = api!!.progress(it.id) } }
     fun switchProfile() {
         if (busy) return
-        clearDraft(); saved.remove<String>("profileId"); profile = null; progress = null; error = null
+        clearDraft(); lockAdult(); saved.remove<String>("profileId"); profile = null; progress = null; error = null
     }
     fun openLesson(item: Lesson) {
         if (busy || profile == null) return
@@ -72,6 +77,9 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
     fun selectPresentationMode(value: String) { if (!locked) { mode = value; saved["mode"] = value } }
     fun confirmAssistance(value: String) { if (!locked) { assistance = value; saved["assistance"] = value } }
+    fun adultUnlocked() = SystemClock.elapsedRealtime() < adultUnlockedUntil
+    fun unlockAdult() { adultUnlockedUntil = SystemClock.elapsedRealtime() + ADULT_UNLOCK_MS; saved["adultUnlockedUntil"] = adultUnlockedUntil }
+    private fun lockAdult() { adultUnlockedUntil = 0L; saved.remove<Long>("adultUnlockedUntil") }
     fun toggleLargeText() { largeText = !largeText; saved["largeText"] = largeText }
     fun togglePause() { if (!busy) { paused = !paused; saved["paused"] = paused } }
     fun help() {
@@ -98,7 +106,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
     fun logout() {
         if (busy) return
-        clearDraft(); saved.remove<String>("profileId"); api = null; loggedIn = false
+        clearDraft(); lockAdult(); saved.remove<String>("profileId"); api = null; loggedIn = false
         profiles = emptyList(); lessons = emptyList(); profile = null; progress = null; error = null
     }
     fun dismissError() { error = null }

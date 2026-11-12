@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(String)->Unit,onPause:()->Unit,onClose:()->Unit) {
+@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(String)->Unit,onPause:()->Unit,onClose:()->Unit,requireAdult:(()->Unit)->Unit) {
     val lesson=vm.lesson ?: return
     var questionIndex by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
     var showAssistance by rememberSaveable(lesson.id) { mutableStateOf(false) }
@@ -117,7 +117,7 @@ import androidx.compose.ui.unit.sp
                 SoftCard {
                     Text("Người lớn xác nhận",style=MaterialTheme.typography.titleMedium)
                     Text("Con có được trợ giúp nội dung khi trả lời không?",color=Muted)
-                    OutlinedButton(onClick={showAssistance=!showAssistance},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
+                    OutlinedButton(onClick={if(showAssistance) showAssistance=false else requireAdult{showAssistance=true}},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
                         Text(assistanceLabel(vm.assistance))
                     }
                     if(showAssistance) {

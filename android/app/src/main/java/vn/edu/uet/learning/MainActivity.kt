@@ -71,14 +71,15 @@ private enum class Page(val label:String,val mark:Mark) {
     LaunchedEffect(vm.profile?.id) { page=Page.HOME }
     var confirmClose by remember { mutableStateOf(false) }
     var confirmAdvance by remember { mutableStateOf(false) }
-    var adultConfirmed by remember { mutableStateOf(false) }
     var childWants by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var gatedAction by remember { mutableStateOf<(()->Unit)?>(null) }
     BackHandler(enabled=vm.lesson!=null) { if(!vm.busy) confirmClose=true }
 
+    fun requireAdult(action:()->Unit) { if(vm.adultUnlocked()) action() else gatedAction=action }
     fun openRecommendation() {
         val recommendation=vm.progress?.recommendation ?: return
-        if(recommendation.needsAdultConfirmation) { adultConfirmed=false;childWants=false;confirmAdvance=true }
+        if(recommendation.needsAdultConfirmation) { childWants=false;confirmAdvance=true }
         else vm.lessons.find{it.id==recommendation.lessonId}?.let(vm::openLesson)
     }
 
@@ -97,8 +98,8 @@ private enum class Page(val label:String,val mark:Mark) {
                             IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
                             DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                                 DropdownMenuItem(text={Text("${if(vm.largeText) "Tắt" else "Bật"} chữ lớn")},onClick={vm.toggleLargeText();menu=false})
-                                if(vm.lesson==null && vm.profile!=null) DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={vm.switchProfile();menu=false})
-                                DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={speech?.stop();vm.logout();menu=false},leadingIcon={LineIcon(Mark.EXIT)})
+                                if(vm.lesson==null && vm.profile!=null) DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::switchProfile)})
+                                DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech?.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
                             }
                         }
                     }
@@ -109,7 +110,7 @@ private enum class Page(val label:String,val mark:Mark) {
             if(vm.loggedIn && vm.profile!=null && vm.lesson==null) Surface(color=Color.White) {
                 NavigationBar(containerColor=Color.White,tonalElevation=0.dp) {
                     Page.entries.forEach { item ->
-                        NavigationBarItem(selected=page==item,onClick={page=item},
+                        NavigationBarItem(selected=page==item,onClick={if(item==Page.PROGRESS && page!=item) requireAdult{page=item} else page=item},
                             icon={LineIcon(item.mark,color=if(page==item) Purple else Muted)},label={Text(item.label)},
                             colors=NavigationBarItemDefaults.colors(indicatorColor=Lilac,selectedTextColor=Purple,unselectedTextColor=Muted))
                     }
@@ -136,8 +137,8 @@ private enum class Page(val label:String,val mark:Mark) {
                                 vm.selectPresentationMode("AUDIO")
                                 speech?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"lesson")
                             } else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
-                        },onPause={speech?.stop();vm.togglePause()},onClose={speech?.stop();confirmClose=true})
-                        page==Page.HOME -> HomeScreen(vm,::openRecommendation,{page=Page.LIBRARY},{page=Page.PROGRESS})
+                        },onPause={speech?.stop();vm.togglePause()},onClose={speech?.stop();confirmClose=true},requireAdult=::requireAdult)
+                        page==Page.HOME -> HomeScreen(vm,::openRecommendation,{page=Page.LIBRARY},{requireAdult{page=Page.PROGRESS}},{requireAdult(vm::switchProfile)})
                         page==Page.LIBRARY -> LibraryScreen(vm)
                         else -> ProgressScreen(vm.progress,vm.busy,vm::refresh)
                     }
@@ -156,12 +157,16 @@ private enum class Page(val label:String,val mark:Mark) {
         text={Column {
             Text("Em vẫn có thể tiếp tục ở mức hiện tại hoặc tạm nghỉ.")
             CheckRow("Trẻ muốn tiếp tục",childWants){childWants=!childWants}
-            CheckRow("Người lớn xác nhận thử mức mở rộng",adultConfirmed){adultConfirmed=!adultConfirmed}
+            Text("Sau đó người lớn xác nhận thử mức mở rộng.",style=MaterialTheme.typography.bodySmall,color=Muted)
         }},
-        confirmButton={TextButton(enabled=childWants&&adultConfirmed,onClick={
-            vm.lessons.find{it.id==vm.progress?.recommendation?.lessonId}?.let(vm::openLesson);confirmAdvance=false
+        confirmButton={TextButton(enabled=childWants,onClick={
+            confirmAdvance=false
+            requireAdult{vm.lessons.find{it.id==vm.progress?.recommendation?.lessonId}?.let(vm::openLesson)}
         }){Text("Thử bài mới")}},
         dismissButton={TextButton(onClick={confirmAdvance=false}){Text("Để sau")}})
+    gatedAction?.let { action ->
+        AdultGate(onPass={vm.unlockAdult();gatedAction=null;action()},onDismiss={gatedAction=null})
+    }
 }
 
 @Composable private fun CheckRow(text:String,checked:Boolean,onClick:()->Unit) {
