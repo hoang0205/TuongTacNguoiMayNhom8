@@ -1,0 +1,20 @@
+package vn.edu.uet.learning;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "profile_settings")
+public class ProfileSettings {
+    @Id public String profileId;
+    public boolean largeText;
+    public boolean ttsEnabled;
+    // Optional goal; the app opens the library on it and shows it on the home screen.
+    public String goalSkill;
+    public String goalLevel;
+    @Column(nullable = false) public Instant updatedAt;
+    // Optimistic lock: a save based on an older version is rejected with 409.
+    @Version public int version;
+    protected ProfileSettings() {}
+    ProfileSettings(String profileId) { this.profileId = profileId; this.ttsEnabled = true; this.updatedAt = Instant.now(); }
+}

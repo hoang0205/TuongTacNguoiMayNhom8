@@ -152,6 +152,77 @@ class ApiIntegrationTest {
         assertEquals(1, submissions.countByProfileId(profileId));
         assertEquals(3, answers.findByProfileIdOrderByCreatedAtAscIdAsc(profileId).size());
     }
+    @Test void createdProfileIsLinkedAndHasDefaultSettings() throws Exception {
+        String user = newParent();
+        var created = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "  Bé Na  ", "avatar", "MINT", "ageGroup", "8-9"), 201));
+        String id = created.get("id").asText();
+        assertEquals("Bé Na", created.get("name").asText());
+        assertEquals("8–9 tuổi", created.get("description").asText());
+        assertFalse(created.get("simulated").asBoolean());
+        mvc.perform(get("/api/profiles").with(httpBasic(user, "demo12345"))).andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
+        var settings = mapper.readTree(send("GET", "/api/profiles/" + id + "/settings", user, null, 200));
+        assertFalse(settings.get("largeText").asBoolean());
+        assertTrue(settings.get("ttsEnabled").asBoolean());
+        assertEquals(0, settings.get("version").asInt());
+        send("GET", "/api/profiles/" + id + "/progress", user, null, 200);
+        send("GET", "/api/profiles/" + id + "/progress", "other-parent", null, 403);
+    }
+    @Test void settingsAreSavedPerProfileWithVersionCheck() throws Exception {
+        String user = newParent();
+        String first = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Một"), 201)).get("id").asText();
+        String second = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Hai"), 201)).get("id").asText();
+        var saved = mapper.readTree(send("PUT", "/api/profiles/" + first + "/settings", user,
+            settings(true, false, "DETAIL", "BASIC", 0), 200));
+        assertEquals(1, saved.get("version").asInt());
+        var reread = mapper.readTree(send("GET", "/api/profiles/" + first + "/settings", user, null, 200));
+        assertTrue(reread.get("largeText").asBoolean());
+        assertFalse(reread.get("ttsEnabled").asBoolean());
+        assertEquals("DETAIL", reread.get("goalSkill").asText());
+        // The other profile keeps its own defaults.
+        assertFalse(mapper.readTree(send("GET", "/api/profiles/" + second + "/settings", user, null, 200)).get("largeText").asBoolean());
+        // A save based on the old version is rejected, as are bad values and other accounts.
+        send("PUT", "/api/profiles/" + first + "/settings", user, settings(false, true, null, null, 0), 409);
+        send("PUT", "/api/profiles/" + first + "/settings", user, settings(false, true, "SPELLING", null, 1), 400);
+        send("PUT", "/api/profiles/" + first + "/settings", "other-parent", settings(false, true, null, null, 1), 403);
+    }
+    @Test void profileEditsAreValidatedAndLimitedToCaregivers() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Cũ", "ageGroup", "6-7"), 201)).get("id").asText();
+        var edited = mapper.readTree(send("PUT", "/api/profiles/" + id, user, Map.of("name", "Mới", "avatar", "PEACH", "ageGroup", "10-11"), 200));
+        assertEquals("Mới", edited.get("name").asText());
+        assertEquals("10–11 tuổi", edited.get("description").asText());
+        send("POST", "/api/profiles", user, Map.of("name", " "), 400);
+        send("POST", "/api/profiles", user, Map.of("name", "A".repeat(41)), 400);
+        send("POST", "/api/profiles", user, Map.of("name", "Bé", "ageGroup", "12-13"), 400);
+        send("POST", "/api/profiles", user, Map.of("name", "Bé", "avatar", "GOLD"), 400);
+        send("PUT", "/api/profiles/" + id, "other-parent", Map.of("name", "Lạ"), 403);
+        // Teachers create nothing and edit nothing, even in their own class.
+        send("POST", "/api/profiles", "teacher", Map.of("name", "Bé"), 403);
+        send("PUT", "/api/profiles/practice", "teacher", Map.of("name", "Đổi"), 403);
+        // Demo profiles seeded before their settings existed get defaults on first read.
+        send("GET", "/api/profiles/new/settings", "parent", null, 200);
+    }
+    @Test void accountCannotExceedProfileLimit() throws Exception {
+        String user = newParent();
+        for (int i = 0; i < ProfileService.MAX_PROFILES; i++) send("POST", "/api/profiles", user, Map.of("name", "Bé " + i), 201);
+        send("POST", "/api/profiles", user, Map.of("name", "Bé thêm"), 400);
+    }
+    private String newParent() {
+        String username = "creator-" + UUID.randomUUID();
+        accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));
+        return username;
+    }
+    private Map<String, Object> settings(boolean largeText, boolean tts, String skill, String level, int version) {
+        var body = new HashMap<String, Object>(Map.of("largeText", largeText, "ttsEnabled", tts, "version", version));
+        body.put("goalSkill", skill); body.put("goalLevel", level);
+        return body;
+    }
+    private String send(String method, String url, String user, Object body, int status) throws Exception {
+        var builder = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), url)
+            .with(httpBasic(user, "demo12345"));
+        if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body));
+        return mvc.perform(builder).andExpect(status().is(status)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
     private LearningService.SubmitRequest request(Catalog.Lesson lesson, UUID id, boolean correct) {
         return new LearningService.SubmitRequest(id, lesson.id(), LearningService.Mode.TEXT, LearningService.Assistance.NONE,
             lesson.questions().stream().map(q -> new LearningService.Choice(q.id(), q.version(), correct ? q.correctIndex() : (q.correctIndex() + 1) % q.options().size())).toList());

@@ -9,7 +9,9 @@ import jakarta.persistence.LockModeType;
 interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByUsername(String username);
 }
+interface ProfileSettingsRepository extends JpaRepository<ProfileSettings, String> {}
 interface CaregiverLinkRepository extends JpaRepository<CaregiverLink, Long> {
+    long countByAccountId(Long accountId);
     boolean existsByAccountIdAndProfileId(Long accountId, String profileId);
     boolean existsByProfileId(String profileId);
 }
