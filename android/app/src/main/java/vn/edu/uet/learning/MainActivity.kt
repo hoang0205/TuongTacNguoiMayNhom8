@@ -75,8 +75,10 @@ private enum class Page(val label:String,val mark:Mark) {
     var menu by remember { mutableStateOf(false) }
     var gatedAction by remember { mutableStateOf<(()->Unit)?>(null) }
     BackHandler(enabled=vm.lesson!=null) { if(!vm.busy) confirmClose=true }
+    BackHandler(enabled=vm.isTeacher && (vm.student!=null || vm.openedClass!=null)) { if(vm.student!=null) vm.closeStudent() else vm.closeClass() }
 
-    fun requireAdult(action:()->Unit) { if(vm.adultUnlocked()) action() else gatedAction=action }
+    // The teacher view has no child mode, so it needs no gate.
+    fun requireAdult(action:()->Unit) { if(vm.isTeacher || vm.adultUnlocked()) action() else gatedAction=action }
     fun openRecommendation() {
         val recommendation=vm.progress?.recommendation ?: return
         if(recommendation.needsAdultConfirmation) { childWants=false;confirmAdvance=true }
@@ -119,7 +121,7 @@ private enum class Page(val label:String,val mark:Mark) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter) {
-            key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId) {
+            key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
                 Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
                     if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple,trackColor=Lilac)
@@ -131,6 +133,7 @@ private enum class Page(val label:String,val mark:Mark) {
                     }
                     when {
                         !vm.loggedIn -> LoginScreen(vm)
+                        vm.isTeacher -> TeacherScreen(vm)
                         vm.profile==null -> ProfilesScreen(vm)
                         vm.lesson!=null -> LessonScreen(vm,onRead={text->
                             if(speechReady) {

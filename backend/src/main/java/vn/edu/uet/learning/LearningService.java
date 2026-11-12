@@ -28,19 +28,15 @@ class LearningService {
     final Catalog catalog;
     final RecommendationEngine engine;
     final ObjectMapper mapper;
-    LearningService(ProfileRepository p, SubmissionRepository s, AnswerRepository a, Catalog c, RecommendationEngine e, ObjectMapper m) {
-        profiles = p; submissions = s; answers = a; catalog = c; engine = e; mapper = m;
-    }
-    Profile owned(String id, String user) {
-        var p = profiles.findById(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
-        if (!p.owner.equals(user)) throw error(HttpStatus.FORBIDDEN, "Bạn không được truy cập hồ sơ này.");
-        return p;
+    final ProfileAccess access;
+    LearningService(ProfileRepository p, SubmissionRepository s, AnswerRepository a, Catalog c, RecommendationEngine e, ObjectMapper m, ProfileAccess x) {
+        profiles = p; submissions = s; answers = a; catalog = c; engine = e; mapper = m; access = x;
     }
     @Transactional
     public SubmitResult submit(String profileId, String user, SubmitRequest req) {
         // Serialize submissions per profile; the DB constraint also enforces uniqueness.
-        var profile = profiles.lockById(profileId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
-        if (!profile.owner.equals(user)) throw error(HttpStatus.FORBIDDEN, "Bạn không được truy cập hồ sơ này.");
+        profiles.lockById(profileId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
+        access.checkWrite(profileId, user);
         String payload = json(req);
         var previous = submissions.findByProfileIdAndRequestId(profileId, req.requestId.toString());
         if (previous.isPresent()) {
@@ -77,7 +73,7 @@ class LearningService {
     }
     @Transactional(readOnly = true)
     public Progress progress(String id, String user) {
-        owned(id, user);
+        access.checkRead(id, user);
         var all = answers.findByProfileIdOrderByCreatedAtAscIdAsc(id);
         var metrics = engine.metrics(all, Instant.now());
         return new Progress(submissions.countByProfileId(id), all.size(),

@@ -10,6 +10,8 @@ import retrofit2.http.*
 interface LearningApi {
     @GET("me") suspend fun me(): Account
     @GET("profiles") suspend fun profiles(): List<LearnerProfile>
+    @GET("classes") suspend fun classes(): List<ClassSummary>
+    @GET("classes/{id}/profiles") suspend fun classProfiles(@Path("id") id: Long): List<LearnerProfile>
     @GET("lessons") suspend fun lessons(): List<Lesson>
     @GET("profiles/{id}/progress") suspend fun progress(@Path("id") id: String): Progress
     @POST("profiles/{id}/submissions") suspend fun submit(@Path("id") id: String, @Body request: SubmitRequest): SubmitResult

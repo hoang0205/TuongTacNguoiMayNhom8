@@ -183,10 +183,10 @@ import vn.edu.uet.learning.data.*
     }
 }
 
-@Composable internal fun ProgressScreen(progress:Progress?,busy:Boolean,onRefresh:()->Unit) {
-    Eyebrow("DÀNH CHO NGƯỜI ĐỒNG HÀNH")
+@Composable internal fun ProgressScreen(progress:Progress?,busy:Boolean,onRefresh:()->Unit,forTeacher:Boolean=false) {
+    Eyebrow(if(forTeacher) "TIẾN ĐỘ HỌC SINH" else "DÀNH CHO NGƯỜI ĐỒNG HÀNH")
     Heading("Từng bước tiến nhỏ")
-    Text("Hiểu cách con học, cùng con chọn bước tiếp theo.",color=Muted)
+    Text(if(forTeacher) "Kết quả theo kỹ năng để giáo viên nắm tình hình của học sinh." else "Hiểu cách con học, cùng con chọn bước tiếp theo.",color=Muted)
     if(progress==null) { Text("Chưa tải được tiến độ.");OutlinedButton(onClick=onRefresh,enabled=!busy){Text("Thử tải lại")};return }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         StatCard("${progress.completedActivities}","lượt hoạt động đã lưu",Mark.BOOK,Lilac,Modifier.weight(1f))

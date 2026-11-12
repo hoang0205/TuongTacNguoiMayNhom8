@@ -33,6 +33,14 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var mode by mutableStateOf(saved.get<String>("mode") ?: "TEXT"); private set
     var assistance by mutableStateOf(saved.get<String>("assistance") ?: "UNKNOWN"); private set
     var largeText by mutableStateOf(saved.get<Boolean>("largeText") ?: false); private set
+    var account by mutableStateOf<Account?>(null); private set
+    // Teacher view: classes taught, the open class and a read-only student progress.
+    var classes by mutableStateOf<List<ClassSummary>>(emptyList()); private set
+    var openedClass by mutableStateOf<ClassSummary?>(null); private set
+    var classProfiles by mutableStateOf<List<LearnerProfile>>(emptyList()); private set
+    var student by mutableStateOf<LearnerProfile?>(null); private set
+    var studentProgress by mutableStateOf<Progress?>(null); private set
+    val isTeacher get() = account?.role == "TEACHER"
     // Elapsed realtime ignores wall-clock changes; the saved deadline does not outlive a reboot.
     private var adultUnlockedUntil = saved.get<Long>("adultUnlockedUntil") ?: 0L
     // SavedStateHandle retains an unchanged request for safe retries across recreation.
@@ -44,10 +52,11 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
 
     fun login(baseUrl: String, username: String, password: String) = run {
         val candidate = ApiFactory.create(baseUrl, username, password)
-        candidate.me()
+        val me = candidate.me()
         val loadedProfiles = candidate.profiles()
         val loadedLessons = candidate.lessons()
-        api = candidate; profiles = loadedProfiles; lessons = loadedLessons; loggedIn = true
+        val loadedClasses = if (me.role == "TEACHER") candidate.classes() else emptyList()
+        api = candidate; account = me; profiles = loadedProfiles; lessons = loadedLessons; classes = loadedClasses; loggedIn = true
         profile = loadedProfiles.find { it.id == saved.get<String>("profileId") }
         if (profile == null && hasSavedDraft) clearDraft()
         lesson = loadedLessons.find { it.id == saved.get<String>("draftLesson") }
@@ -63,6 +72,18 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         clearDraft(); profile = p; saved["profileId"] = p.id; progress = loaded
     }
     fun refresh() = run { profile?.let { progress = api!!.progress(it.id) } }
+    fun refreshClasses() = run { classes = api!!.classes() }
+    fun openClass(c: ClassSummary) = run {
+        val loaded = api!!.classProfiles(c.id)
+        openedClass = c; classProfiles = loaded
+    }
+    fun closeClass() { if (!busy) { openedClass = null; classProfiles = emptyList(); error = null } }
+    fun openStudent(p: LearnerProfile) = run {
+        val loaded = api!!.progress(p.id)
+        student = p; studentProgress = loaded
+    }
+    fun refreshStudent() = run { student?.let { studentProgress = api!!.progress(it.id) } }
+    fun closeStudent() { if (!busy) { student = null; studentProgress = null; error = null } }
     fun switchProfile() {
         if (busy) return
         clearDraft(); lockAdult(); saved.remove<String>("profileId"); profile = null; progress = null; error = null
@@ -108,6 +129,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         if (busy) return
         clearDraft(); lockAdult(); saved.remove<String>("profileId"); api = null; loggedIn = false
         profiles = emptyList(); lessons = emptyList(); profile = null; progress = null; error = null
+        account = null; classes = emptyList(); openedClass = null; classProfiles = emptyList(); student = null; studentProgress = null
     }
     fun dismissError() { error = null }
     private fun run(block: suspend () -> Unit) {

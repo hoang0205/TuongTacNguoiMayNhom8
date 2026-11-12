@@ -1,6 +1,7 @@
 package vn.edu.uet.learning.data
 
-data class Account(val username: String, val role: String)
+data class Account(val username: String, val role: String, val displayName: String?)
+data class ClassSummary(val id: Long, val name: String, val profileCount: Long)
 data class LearnerProfile(val id: String, val name: String, val description: String, val simulated: Boolean)
 data class Question(val id: String, val version: Int, val prompt: String, val options: List<String>)
 data class Lesson(val id: String, val title: String, val skill: String, val skillLabel: String,
