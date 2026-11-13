@@ -34,7 +34,7 @@ cd backend
 
 Lần đầu cần Internet để tải Maven/thư viện. Mặc định dùng H2 dạng file tại `backend/data/`, không cần cài MySQL. Dữ liệu giữ lại sau khi tắt server. Kiểm tra `http://localhost:8081/api/health`. Cổng mặc định là **8081**; có thể đổi bằng biến môi trường `SERVER_PORT`.
 
-Tài khoản mẫu: **parent / demo12345**. Tài khoản kiểm tra cách ly: **other-parent / demo12345**, chỉ thấy hồ sơ riêng của tài khoản đó. Có thể thay mật khẩu cả hai bằng biến môi trường `DEMO_PASSWORD` trước khi khởi động. Tài khoản demo dùng Spring Security HTTP Basic với mật khẩu BCrypt trong bộ nhớ; chưa có đăng ký, khôi phục mật khẩu, JWT hay quản trị tài khoản.
+Tài khoản mẫu: **parent / demo12345**. Tài khoản kiểm tra cách ly: **other-parent / demo12345**, chỉ thấy hồ sơ riêng của tài khoản đó. Tài khoản giáo viên: **teacher / demo12345** (chưa được gán lớp nên chưa thấy hồ sơ nào). Tài khoản lưu trong bảng `accounts` của database, mật khẩu băm BCrypt; backend tự tạo ba tài khoản này nếu chưa có khi `SEED_DEMO=true`. Biến `DEMO_PASSWORD` chỉ áp dụng lúc tài khoản được tạo lần đầu; đổi biến sau đó không đổi mật khẩu đã lưu (dùng database mới nếu cần). Xác thực dùng Spring Security HTTP Basic; chưa có đăng ký, khôi phục mật khẩu, JWT hay quản trị tài khoản.
 
 ### 2. Android
 
@@ -61,12 +61,15 @@ docker compose up -d mysql
 .\scripts\run-backend.ps1 -MySql
 ```
 
-MySQL mặc định: database/user `learning`, password `learning_dev`, cổng 3306 chỉ mở trên localhost. Có thể cấu hình `DB_URL`, `DB_USER`, `DB_PASSWORD` và `MYSQL_ROOT_PASSWORD`. H2 và MySQL là hai kho dữ liệu riêng; bật profile không tự chuyển dữ liệu cũ. `ddl-auto=update` chỉ là giải pháp cho bản mẫu; khi phát triển tiếp nên dùng Flyway/Liquibase.
+MySQL mặc định: database/user `learning`, password `learning_dev`, cổng 3306 chỉ mở trên localhost. Có thể cấu hình `DB_URL`, `DB_USER`, `DB_PASSWORD` và `MYSQL_ROOT_PASSWORD`. H2 và MySQL là hai kho dữ liệu riêng; bật profile không tự chuyển dữ liệu cũ. Cấu trúc bảng do Flyway tạo từ `backend/src/main/resources/db/migration/{h2,mysql}/`; cách thêm migration xem [Git và database](docs/GIT_AND_DATABASE.md).
 
 ## Đã có
 
 - Android Kotlin + Jetpack Compose, giao diện tiếng Việt, vùng chạm lớn, nhãn văn bản cho các điều khiển, chế độ chữ lớn.
-- Đăng nhập người lớn; truy cập hồ sơ được backend kiểm tra theo chủ sở hữu.
+- Đăng nhập người lớn; mọi truy cập hồ sơ được backend kiểm tra tại một chỗ (`ProfileAccess`): người chăm sóc đọc và gửi bài, giáo viên chỉ đọc hồ sơ trong lớp mình.
+- Người lớn tạo và sửa hồ sơ cho con (tên gọi, màu hồ sơ, nhóm tuổi) và cấu hình theo từng hồ sơ: chữ lớn, nghe đọc, mục tiêu kỹ năng/mức bài. Mở từ nút "Thêm hồ sơ cho con", menu "Hồ sơ và cài đặt" hoặc trang Tiến độ, đều qua cổng người lớn. Mục tiêu chọn bài gợi ý đầu tiên khi hồ sơ chưa có kết quả.
+- Mọi màn hình có thanh trên cùng ghi tên màn và nút quay lại; màn của người lớn (tiến độ, hồ sơ và cài đặt, giáo viên) dùng thanh màu xanh có nhãn "Khu vực người lớn". Tên kỹ năng dùng một bộ thống nhất: Tìm thông tin, Nhận biết trình tự, Xác định ý chính.
+- Giao diện giáo viên: đăng nhập `teacher` thấy danh sách lớp, học sinh trong lớp và tiến độ từng học sinh ở chế độ chỉ xem.
 - Cổng người lớn (phép nhân hai chữ số × một chữ số) trước tab Tiến độ, Đổi hồ sơ, Đăng xuất, xác nhận mức trợ giúp và thử mức mở rộng; trả lời đúng thì mở khóa 5 phút, khóa lại khi đổi hồ sơ/đăng xuất. Cổng chỉ chống trẻ bấm nhầm, **không phải cơ chế bảo mật**; quyền truy cập vẫn do backend kiểm tra.
 - 12 học liệu gốc ngắn, 30 câu hỏi, 3 kỹ năng × 2 mức × 2 bài; mỗi kỹ năng/mức có 5 câu khác nhau. Nội dung là **bản mẫu chưa được giáo viên rà soát**.
 - Chấm bài tại máy chủ; API học liệu không trả đáp án/giải thích trước khi nộp.
@@ -93,8 +96,12 @@ backend/src/main/java/vn/edu/uet/learning/
   ApiController.java          REST API
   LearningService.java        Chấm, lưu, chống trùng, tiến độ
   RecommendationEngine.java  Quy tắc và lời giải thích
-  SecurityConfig.java        Tài khoản demo và xác thực
-  Profile.java               Hồ sơ và chủ sở hữu
+  SecurityConfig.java        Xác thực, đọc tài khoản từ DB
+  Account.java               Tài khoản và vai trò
+  ProfileAccess.java         Quyền đọc/ghi hồ sơ, lớp của giáo viên
+  ProfileService.java        Tạo/sửa hồ sơ và cấu hình (ProfileSettings.java)
+  CaregiverLink.java, SchoolClass.java, ClassMember.java
+  Profile.java               Hồ sơ và tài khoản tạo hồ sơ
   Submission.java, Answer.java, Repositories.java
   Catalog.java, DemoData.java
 backend/src/main/resources/lessons.json
@@ -105,6 +112,10 @@ android/app/src/main/java/vn/edu/uet/learning/
   ui/DesignSystem.kt          Thẻ, nút, biểu tượng và minh họa
   ui/HomeScreens.kt           Đăng nhập, hồ sơ, trang chủ, kho bài, tiến độ
   ui/LessonScreen.kt          Từng câu hỏi, tạm nghỉ và kết quả
+  ui/TeacherScreens.kt        Lớp, học sinh và tiến độ cho giáo viên
+  ui/ProfileEditor.kt         Tạo/sửa hồ sơ và cấu hình của con
+  ui/AdultGate.kt             Cổng người lớn
+  ui/TopBar.kt                Thanh trên cùng: tên màn, quay lại, khu vực người lớn
   ui/LearningViewModel.kt     Trạng thái, bản nháp, gọi API, gửi lại
   data/Api.kt, Models.kt      Kết nối và hợp đồng dữ liệu
 scripts/                     Chạy backend, kiểm thử, tạo lại học liệu

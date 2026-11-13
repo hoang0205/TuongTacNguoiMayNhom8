@@ -45,7 +45,9 @@ Nếu sửa mật khẩu trong `.env`, lưu ý: Docker Compose đọc file này 
 - Cấu trúc bảng do **Flyway** tạo từ các file SQL trong `backend/src/main/resources/db/migration/`. Hibernate chỉ kiểm tra entity có khớp bảng không (`ddl-auto=validate`), không tự sửa bảng.
 - `DemoData` tự nạp hồ sơ và kết quả mô phỏng khi database chưa có hồ sơ, nếu `SEED_DEMO=true` (mặc định).
 - Học liệu/câu hỏi hiện nằm ở `backend/src/main/resources/lessons.json`, chưa là các bảng có chức năng CRUD.
-- Tài khoản demo nằm trong cấu hình Spring Security, chưa được lưu ở MySQL.
+- Tài khoản nằm trong bảng `accounts` (migration `V2__accounts.sql`). `DemoData` tạo `parent`, `other-parent`, `teacher` nếu chưa có, kể cả trên database cũ đã có hồ sơ; mật khẩu và mã băm không nằm trong file SQL hay Git.
+- Cấu hình theo hồ sơ nằm ở `profile_settings` (migration `V4__profile_settings.sql`), có cột `version` để chặn hai người ghi đè nhau.
+- Quyền xem hồ sơ nằm ở `caregiver_profiles` (người chăm sóc–trẻ), `classes` và `class_members` (giáo viên–lớp), migration `V3__access_relations.sql`. Cột `learner_profiles.owner` giờ chỉ ghi tài khoản đã tạo hồ sơ, không dùng để kiểm tra quyền. `DemoData` gắn người chăm sóc cho hồ sơ cũ chưa có liên kết và tạo "Lớp 3A (mô phỏng)" cho `teacher`.
 - Database H2 và MySQL độc lập; chuyển profile không tự chuyển dữ liệu.
 
 Sau khi clone, mỗi người khởi động backend để có dữ liệu demo trên máy mình. Không cần import file database của người khác.

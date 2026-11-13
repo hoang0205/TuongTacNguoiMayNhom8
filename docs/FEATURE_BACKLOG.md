@@ -31,12 +31,12 @@ Khi sửa một mục, giữ mã F/R để liên kết với công việc CoReac
 
 | Mã | Tính năng | Ưu tiên | Hiện trạng | Cần làm / tiêu chí hoàn thành | Việc CoReach |
 |---|---|---|---|---|---|
-| F01 | Đăng nhập/đăng xuất, phản hồi lỗi xác thực | P0 | Có mẫu | Hiện dùng tài khoản trong bộ nhớ và HTTP Basic. Kiểm tra mật khẩu sai, hết phiên và đăng xuất; chọn cơ chế cuối phù hợp môi trường demo. | CR04, CR05 |
-| F02 | Lưu tài khoản và vai trò trong DB | P0 | Chưa có | Tài khoản băm mật khẩu, không mất sau khởi động lại. Cấp sẵn tài khoản demo được chấp nhận trong phạm vi; đăng ký công khai không bắt buộc. | CR03, CR04 |
-| F03 | Quan hệ người chăm sóc–trẻ, giáo viên–lớp | P0 | Một phần | Hiện chỉ có trường owner cho hồ sơ mẫu. Bổ sung quan hệ và kiểm tra quyền mọi yêu cầu đọc/sửa; có ca thử ngoài phạm vi. | CR04 |
-| F04 | Tạo, sửa, chọn và đổi hồ sơ | P0 | Một phần | Đã có chọn/đổi hồ sơ mẫu. Cần API và UI tạo/sửa; hai hồ sơ giữ dữ liệu độc lập, không lẫn bản nháp. | CR04, CR05 |
-| F05 | Mục tiêu, mức bài và cấu hình hỗ trợ theo hồ sơ | P0 | Một phần | Chữ lớn có trong trạng thái ứng dụng; chưa có mục tiêu/cấu hình lưu trên máy chủ theo hồ sơ. Lưu/đọc lại đúng, kết hợp các tùy chọn hỗ trợ. | CR04, CR05 |
-| F06 | Phân biệt chế độ trẻ và chế độ quản lý của người lớn | P0 | Một phần | Đã có màn hình tiến độ và hộp xác nhận thử mức mới; chưa có bước quản lý đầy đủ. Chốt bước vào phần quản lý và kiểm tra quyền độc lập ở backend. | CR02, CR05 |
+| F01 | Đăng nhập/đăng xuất, phản hồi lỗi xác thực | P0 | Có mẫu | HTTP Basic, tài khoản đọc từ DB; sai mật khẩu/tài khoản tắt trả 401 có test; đăng xuất qua cổng người lớn. Còn chốt cơ chế cuối cho demo qua mạng (Q05). | CR04, CR05 |
+| F02 | Lưu tài khoản và vai trò trong DB | P0 | Có mẫu | Bảng `accounts` (V2), BCrypt, vai trò PARENT/TEACHER, `/me` trả vai trò thật; tài khoản mẫu tạo bằng code, không có mật khẩu trong Git. Test và thử khởi động lại trên MySQL đạt. Cần kiểm tra chéo. | CR03, CR04 |
+| F03 | Quan hệ người chăm sóc–trẻ, giáo viên–lớp | P0 | Có mẫu | `caregiver_profiles`, `classes`, `class_members` (V3); mọi đọc/ghi hồ sơ qua `ProfileAccess`, giáo viên chỉ đọc lớp mình; có ca thử ngoài phạm vi; giao diện giáo viên chỉ xem. Còn thiếu: tạo lớp, thêm học sinh, gán người chăm sóc (chỉ có dữ liệu mẫu, xem F26/Q03). | CR04 |
+| F04 | Tạo, sửa, chọn và đổi hồ sơ | P0 | Có mẫu | API và UI tạo/sửa (tên gọi, màu, nhóm tuổi; tối đa 10 hồ sơ); hai hồ sơ giữ cấu hình độc lập; đổi hồ sơ xóa bản nháp. Chưa có xóa hồ sơ (F27). | CR04, CR05 |
+| F05 | Mục tiêu, mức bài và cấu hình hỗ trợ theo hồ sơ | P0 | Có mẫu | `profile_settings` (V4) có kiểm tra phiên bản (409); chữ lớn, nghe đọc, mục tiêu lưu theo hồ sơ và có tác dụng trong app; mục tiêu chọn bài gợi ý đầu tiên khi chưa đủ dữ liệu. Bỏ giảm chuyển động/chế độ mặc định vì app không có chỗ áp dụng (xem F16). | CR04, CR05 |
+| F06 | Phân biệt chế độ trẻ và chế độ quản lý của người lớn | P0 | Có mẫu | Cổng người lớn (phép nhân, mở 5 phút) trước tiến độ, cài đặt, đổi hồ sơ, đăng xuất, xác nhận trợ giúp, thử mức mở rộng; màn người lớn có thanh "Khu vực người lớn". Cổng chỉ chống bấm nhầm, quyền thật kiểm tra ở backend. Chưa thử TalkBack. | CR02, CR05 |
 
 ### B. Học liệu và thao tác học
 
@@ -74,7 +74,7 @@ Khi sửa một mục, giữ mã F/R để liên kết với công việc CoReac
 | F26 | Giáo viên xem lớp và rà soát học liệu trong phạm vi được cấp | P1 | Chưa có | Chốt một luồng tối thiểu: xem lớp/kỹ năng/câu khó và điều chỉnh nội dung qua quy trình nhập đã duyệt. Nếu bỏ vai trò này phải cập nhật phạm vi báo cáo và thống nhất với cô. | CR04, CR05, CR06, CR09 |
 | F27 | Đồng ý tham gia, rút/dừng và yêu cầu xóa dữ liệu liên kết | P0 trước thử thật | Chưa có | Biểu mẫu/quy trình phù hợp, người chịu trách nhiệm và cơ chế xử lý dữ liệu. Có thể kết hợp thủ tục được quản lý và thao tác dữ liệu; không bắt buộc toàn bộ là một màn hình. | CR01, CR12, CR14 |
 | F28 | Tách dữ liệu mô phỏng, dữ liệu thử thật và thông tin liên hệ | P0 | Một phần | Hồ sơ có nhãn simulated; chưa có quy trình thử thật. Tách kho/nhãn phân tích và quyền truy cập; không đưa dữ liệu nhận dạng vào repo công khai. | CR03, CR12, CR14 |
-| F29 | Môi trường MySQL và demo có thể dựng lại | P0 | Một phần | Có Compose và profile MySQL; chưa có bằng chứng chạy MySQL thật/migration/khôi phục. Chốt môi trường demo, HTTPS nếu chạy qua mạng và cấu hình ngoài Git. | CR03, CR12, CR15 |
+| F29 | Môi trường MySQL và demo có thể dựng lại | P0 | Một phần | Có Compose, profile MySQL và Flyway V1–V4 (thư mục riêng H2/MySQL); đã chạy MySQL 8.4 thật, DB trống dựng lại được, DB cũ nâng cấp giữ dữ liệu. Chưa có sao lưu/khôi phục, HTTPS và môi trường demo chung. Chốt môi trường demo, HTTPS nếu chạy qua mạng và cấu hình ngoài Git. | CR03, CR12, CR15 |
 
 ## 4. Công việc nghiên cứu, kiểm tra và bàn giao
 
@@ -83,7 +83,7 @@ Các mục này cần đầu ra riêng để đáp ứng bài tập lớn, khôn
 | Mã | Đầu việc | Ưu tiên | Hiện trạng có căn cứ | Tiêu chí / đầu ra | Việc CoReach |
 |---|---|---|---|---|---|
 | R01 | Nghiên cứu người dùng và thiết kế HCI | P0 | Có mô tả ý tưởng trong báo cáo; chưa có kết quả khảo sát thật ở repo | Persona/scenario, tác vụ, nguồn khảo sát, giải pháp liên quan, quyết định thiết kế có căn cứ. | CR01, CR02 |
-| R02 | Kiểm thử chức năng, dữ liệu, quyền và tích hợp | P0 | Ghi nhận 11 ca backend đạt trên H2 và luồng UI mẫu trên máy ảo | Bộ ca trên phiên bản cuối, thêm MySQL và các tình huống lỗi; kết quả và kiểm tra lại lỗi đã sửa. | CR03, CR04, CR08, CR13 |
+| R02 | Kiểm thử chức năng, dữ liệu, quyền và tích hợp | P0 | 22 ca backend đạt (H2 qua Flyway), 28 kiểm tra API trên MySQL, luồng chính liền mạch và các tình huống mất kết nối/xoay màn hình trên máy ảo (VERIFICATION lần 2). Chưa có thiết bị thật, chưa kiểm tra chéo | Bộ ca trên phiên bản cuối, thêm MySQL và các tình huống lỗi; kết quả và kiểm tra lại lỗi đã sửa. | CR03, CR04, CR08, CR13 |
 | R03 | Kiểm tra tiếp cận và thiết bị | P0 | Đã kiểm tra bố cục/luồng trên máy ảo; chưa có TalkBack/TTS thực tế hay thiết bị thật | Biên bản điện thoại/máy tính bảng, chữ lớn, tắt tiếng, TalkBack và giọng đọc; công bố phần chưa thử. | CR11, CR14 |
 | R04 | Đo hiệu năng và đánh giá tính đúng gợi ý | P0 | Có kiểm thử một số quy tắc, chưa có đo tải theo kế hoạch | Cấu hình thử, p95/tỷ lệ lỗi, dữ liệu đối chiếu, số lần chạy, kết quả và giới hạn. | CR10, CR13 |
 | R05 | Quy trình đồng ý, bảo vệ và quản lý dữ liệu | P0 trước thử thật | Chưa có bằng chứng thực hiện | Biểu mẫu/quy trình, lưu trữ riêng, quyền, cách rút/xóa và dữ liệu công bố đã xử lý phù hợp. | CR01, CR12, CR14 |
@@ -124,5 +124,6 @@ Khi một mục thay đổi trạng thái, bổ sung dòng vào bảng sau; khô
 | Ngày | Mã F/R/X/Q | Thay đổi hoặc quyết định | Người thực hiện / người kiểm tra | PR, tài liệu hoặc minh chứng |
 |---|---|---|---|---|
 | 03/11/2026 | Toàn bộ | Lập danh sách từ code 9e16d55 và tài liệu hiện có; trạng thái là mức triển khai/bằng chứng, chưa là nghiệm thu cuối | Bản đề xuất cho nhóm rà soát | README, VERIFICATION.md và mã nguồn |
+| 13/11/2026 | F01–F06, F29, R02 | Triển khai tài khoản DB, quan hệ người chăm sóc/giáo viên, tạo/sửa hồ sơ và cấu hình, cổng người lớn, Flyway; chuyển F02–F06 sang "Có mẫu". Chưa nghiệm thu: cần thành viên khác kiểm tra chéo và thử thiết bị thật | Lê Huy Thực / chưa có người kiểm tra | Nhánh `thuc` (6c83fd7…81a21c8), [PLAN_F02_F06.md](PLAN_F02_F06.md), [VERIFICATION.md](VERIFICATION.md) lần 2 |
 
 Tiêu chí để coi bản nộp sẵn sàng: các mục P0 trong phạm vi đã thống nhất được kiểm tra có minh chứng; mục P1 có quyết định rõ; lỗi mất/trùng dữ liệu, sai quyền hoặc sai quy tắc trọng yếu đã được xử lý; kết quả người dùng và giới hạn được báo cáo đúng thực tế; bộ bàn giao dựng lại được.

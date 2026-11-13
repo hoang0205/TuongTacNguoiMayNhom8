@@ -68,7 +68,10 @@ private enum class Page(val label:String,val mark:Mark) {
     }
     LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId) { speech?.stop() }
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
-    LaunchedEffect(vm.profile?.id) { page=Page.HOME }
+    // Go home only when the profile really changes. Resetting on every recreation (e.g. rotation) changed the
+    // content key and threw away the lesson's current question.
+    var pageProfile by rememberSaveable { mutableStateOf(vm.profile?.id) }
+    LaunchedEffect(vm.profile?.id) { if(vm.profile?.id!=pageProfile) { pageProfile=vm.profile?.id; page=Page.HOME } }
     var confirmClose by remember { mutableStateOf(false) }
     var confirmAdvance by remember { mutableStateOf(false) }
     var childWants by remember { mutableStateOf(false) }
