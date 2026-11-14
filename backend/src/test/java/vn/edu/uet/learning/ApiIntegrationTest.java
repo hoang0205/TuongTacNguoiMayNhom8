@@ -128,6 +128,15 @@ class ApiIntegrationTest {
         assertTrue(mapper.readTree(first).get("saved").asBoolean());
         assertEquals(3, mapper.readTree(first).get("correct").asInt());
         post("private", "other-parent", request(lesson, request.requestId(), false), 409);
+        // A lesson is listed once, with the score of its latest attempt.
+        post("private", "other-parent", request(lesson, UUID.randomUUID(), false), 200);
+        var lessons = mapper.readTree(mvc.perform(get("/api/profiles/private/progress").with(httpBasic("other-parent", "demo12345")))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("lessons");
+        var mine = java.util.stream.StreamSupport.stream(lessons.spliterator(), false).filter(n -> n.get("lessonId").asText().equals(lesson.id())).toList();
+        assertEquals(1, mine.size());
+        assertEquals(0, mine.get(0).get("correct").asInt());
+        assertEquals(lesson.questions().size(), mine.get(0).get("total").asInt());
+        assertTrue(mine.get(0).get("attempts").asInt() >= 2);
     }
     @Test void invalidAndForbiddenSubmissionsCannotWrite() throws Exception {
         var lesson = catalog.lessons.get(0);

@@ -20,7 +20,9 @@ class LearningService {
     record Feedback(String questionId, boolean correct, int correctIndex, String explanation) {}
     record SubmitResult(long submissionId, String requestId, int correct, int total, boolean saved, List<Feedback> feedback) {}
     record Progress(long completedActivities, int allAnswers, int assistedAnswers, int unknownAssistanceAnswers,
-        List<RecommendationEngine.Metric> metrics, RecommendationEngine.Suggestion recommendation) {}
+        List<RecommendationEngine.Metric> metrics, RecommendationEngine.Suggestion recommendation, List<LessonResult> lessons) {}
+    // Latest score of each lesson done at least once, for the lesson list and the journey.
+    record LessonResult(String lessonId, int correct, int total, int attempts) {}
 
     final ProfileRepository profiles;
     final SubmissionRepository submissions;
@@ -82,7 +84,19 @@ class LearningService {
         return new Progress(submissions.countByProfileId(id), all.size(),
             (int) all.stream().filter(a -> Set.of("HINT", "ADULT").contains(a.assistance)).count(),
             (int) all.stream().filter(a -> "UNKNOWN".equals(a.assistance)).count(), metrics,
-            engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null)));
+            engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null)),
+            lessonResults(id));
+    }
+    private List<LessonResult> lessonResults(String profileId) {
+        var latest = new LinkedHashMap<String, LessonResult>();
+        for (var s : submissions.findByProfileIdAndResultIsNotNullOrderByIdAsc(profileId)) {
+            try {
+                var r = mapper.readValue(s.result, SubmitResult.class);
+                var before = latest.get(s.lessonId);
+                latest.put(s.lessonId, new LessonResult(s.lessonId, r.correct(), r.total(), before == null ? 1 : before.attempts() + 1));
+            } catch (Exception e) { throw new IllegalStateException(e); }
+        }
+        return List.copyOf(latest.values());
     }
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); } catch (Exception e) { throw new IllegalStateException(e); }

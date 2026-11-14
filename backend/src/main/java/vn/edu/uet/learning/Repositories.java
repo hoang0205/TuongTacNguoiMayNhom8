@@ -35,6 +35,8 @@ interface ProfileRepository extends JpaRepository<Profile, String> {
 interface SubmissionRepository extends JpaRepository<Submission, Long> {
     Optional<Submission> findByProfileIdAndRequestId(String profileId, String requestId);
     long countByProfileId(String profileId);
+    // Submissions the server finished scoring, oldest first.
+    List<Submission> findByProfileIdAndResultIsNotNullOrderByIdAsc(String profileId);
 }
 interface AnswerRepository extends JpaRepository<Answer, Long> {
     List<Answer> findByProfileIdOrderByCreatedAtAscIdAsc(String profileId);
