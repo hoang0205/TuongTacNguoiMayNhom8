@@ -1,7 +1,6 @@
 package vn.edu.uet.learning
 
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -31,7 +30,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.util.Locale
 import vn.edu.uet.learning.ui.*
 
 class MainActivity : ComponentActivity() {
@@ -52,21 +50,14 @@ private enum class Page(val label:String,val mark:Mark) {
 @Composable private fun LearningApp(vm:LearningViewModel=viewModel()) {
     val context=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var speech by remember { mutableStateOf<TextToSpeech?>(null) }
-    var speechReady by remember { mutableStateOf(false) }
-    DisposableEffect(context,lifecycle) {
-        val engine=TextToSpeech(context) { status ->
-            if(status==TextToSpeech.SUCCESS) {
-                val language=speech?.setLanguage(Locale.forLanguageTag("vi-VN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                speechReady=language>=TextToSpeech.LANG_AVAILABLE
-            }
-        }
-        speech=engine
-        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) engine.stop() }
+    val speech=remember(context) { ReadAloud(context) }
+    val effects=remember(context) { Effects(context) }
+    DisposableEffect(speech,effects,lifecycle) {
+        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) speech.stop() }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer);engine.stop();engine.shutdown();speech=null }
+        onDispose { lifecycle.removeObserver(observer);speech.shutdown();effects.release() }
     }
-    LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId) { speech?.stop() }
+    LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId,vm.editorOpen) { speech.stop() }
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
     // Go home only when the profile really changes. Resetting on every recreation (e.g. rotation) changed the
     // content key and threw away the lesson's current question.
@@ -102,19 +93,24 @@ private enum class Page(val label:String,val mark:Mark) {
         else -> TopBarSpec("Tiến độ của ${vm.profile?.name}",{ page=Page.HOME },adult=true)
     }
     BackHandler(enabled=bar.onBack!=null) { bar.onBack?.invoke() }
+    // A lesson replaces the whole frame with its own focus bar and action bar.
+    val inLesson=vm.loggedIn && !vm.isTeacher && !vm.editorOpen && vm.profile!=null && vm.lesson!=null
+    fun read(segments:List<String>) {
+        if(speech.speak(segments,speech.choice(vm.profile?.id))) vm.selectPresentationMode("AUDIO")
+        else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
+    }
 
     Scaffold(containerColor=Paper,
         topBar={
-            TopBar(bar) {
+            if(!inLesson) TopBar(bar) {
                 if(vm.loggedIn) Box {
                     IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                        if(!vm.isTeacher) DropdownMenuItem(text={Text("${if(vm.largeText) "Tắt" else "Bật"} chữ lớn")},onClick={vm.toggleLargeText();menu=false})
                         if(vm.lesson==null && vm.profile!=null && !vm.editorOpen) {
                             DropdownMenuItem(text={Text("Hồ sơ và cài đặt")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::openEditProfile)},leadingIcon={LineIcon(Mark.SETTINGS)})
                             DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::switchProfile)},leadingIcon={LineIcon(Mark.PERSON)})
                         }
-                        DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech?.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
+                        DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
                     }
                 }
             }
@@ -133,7 +129,9 @@ private enum class Page(val label:String,val mark:Mark) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter) {
             // The profile form scrolls on its own so its save button can stay pinned at the bottom.
-            if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm) }
+            if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm,speech,effects) }
+            else if(inLesson) LessonScreen(vm,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
+                onEffect={ if(effects.enabled(vm.profile?.id)) effects.play(it) })
             else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
                 Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -143,12 +141,6 @@ private enum class Page(val label:String,val mark:Mark) {
                         !vm.loggedIn -> LoginScreen(vm)
                         vm.isTeacher -> TeacherScreen(vm)
                         vm.profile==null -> ProfilesScreen(vm) { requireAdult(vm::openNewProfile) }
-                        vm.lesson!=null -> LessonScreen(vm,onRead={text->
-                            if(speechReady) {
-                                vm.selectPresentationMode("AUDIO")
-                                speech?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"lesson")
-                            } else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
-                        },onPause={speech?.stop();vm.togglePause()},requireAdult=::requireAdult)
                         page==Page.HOME -> HomeScreen(vm,::openRecommendation) { page=Page.LIBRARY }
                         page==Page.LIBRARY -> LibraryScreen(vm)
                         else -> ProgressScreen(vm.progress,vm.busy,vm::refresh,onSettings={requireAdult(vm::openEditProfile)})
@@ -162,7 +154,7 @@ private enum class Page(val label:String,val mark:Mark) {
         text={Text(if(vm.result!=null) "Kết quả đã được máy chủ xác nhận lưu." else if(vm.locked)
             "Lượt gửi chưa nhận được xác nhận. Nên ở lại và gửi lại để biết kết quả. Rời đi sẽ xóa bản nháp trên thiết bị."
             else "Câu trả lời chưa gửi sẽ bị xóa. Em có thể chọn tạm nghỉ để giữ lại.")},
-        confirmButton={TextButton(onClick={speech?.stop();vm.closeLesson();confirmClose=false}){Text("Rời hoạt động")}},
+        confirmButton={TextButton(onClick={speech.stop();vm.closeLesson();confirmClose=false}){Text("Rời hoạt động")}},
         dismissButton={TextButton(onClick={confirmClose=false}){Text("Ở lại")}})
     if(confirmAdvance) AlertDialog(onDismissRequest={confirmAdvance=false},title={Text("Cùng chọn bước tiếp theo")},
         text={Column {

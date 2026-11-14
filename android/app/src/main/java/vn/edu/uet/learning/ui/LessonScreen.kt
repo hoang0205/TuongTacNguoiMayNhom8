@@ -1,149 +1,310 @@
 package vn.edu.uet.learning.ui
 
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.border
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
-// The lesson title and the way back live in the top bar.
-@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(String)->Unit,onPause:()->Unit,requireAdult:(()->Unit)->Unit) {
+// Focus layout: the lesson fills the screen with its own bar (exit, progress, pause) and a pinned action bar.
+// Steps: 0 = read the story, 1..n = one question each, n+1 = review before sending. Nothing else from the app shows.
+@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(List<String>)->Unit,onPause:()->Unit,onExit:()->Unit,requireAdult:(()->Unit)->Unit,onEffect:(Effect)->Unit) {
     val lesson=vm.lesson ?: return
-    var questionIndex by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
+    val count=lesson.questions.size
+    var savedStep by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
+    var showStory by rememberSaveable(lesson.id) { mutableStateOf(false) }
     var showAssistance by rememberSaveable(lesson.id) { mutableStateOf(false) }
-    val size=if(vm.largeText) 25.sp else 19.sp
-    val line=if(vm.largeText) 38.sp else 31.sp
-    val question=lesson.questions[questionIndex]
-    Pill("${skillName(lesson.skill) ?: lesson.skillLabel} · ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick=vm::toggleLargeText,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
-            Text(if(vm.largeText) "Aa  Chữ lớn: bật" else "Aa  Chữ lớn: tắt")
-        }
-        OutlinedButton(onClick=onPause,enabled=!vm.busy,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
-            LineIcon(if(vm.paused) Mark.ARROW else Mark.PAUSE,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(vm.paused) "Tiếp tục" else "Tạm nghỉ")
-        }
-    }
-    when {
-        vm.paused -> SoftCard(color=Mint) {
-            StudyArtwork(Modifier.height(145.dp))
-            Text("Nghỉ một chút nhé!",style=MaterialTheme.typography.headlineSmall)
-            Text("Em không cần vội. Các câu đã chọn đang được giữ trong phiên này.",fontSize=size,lineHeight=line)
-            PrimaryAction("Em sẵn sàng rồi",!vm.busy,onPause)
-        }
-        vm.result!=null -> {
-            val result=vm.result!!
-            SoftCard(color=Mint) {
-                Eyebrow("Một bước tiến mới",skillInk("SEQUENCE"))
-                StudyArtwork(Modifier.height(155.dp),celebration=true)
-                Text("Em đã hoàn thành!",style=MaterialTheme.typography.headlineMedium)
-                Text("Kết quả đã được lưu. Mình cùng xem lại những điều vừa khám phá nhé.",fontSize=size,lineHeight=line)
-                Surface(color=Color.White.copy(alpha=.8f),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                        Text("${result.correct}/${result.total}",style=MaterialTheme.typography.headlineLarge,color=skillInk("SEQUENCE"))
-                        Text("câu trả lời đúng",style=MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
-            result.feedback.forEachIndexed { index,f ->
-                SoftCard {
-                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                        LineIcon(if(f.correct) Mark.CHECK else Mark.BOOK,color=if(f.correct) skillInk("SEQUENCE") else Purple)
-                        Text("Câu ${index+1} · ${if(f.correct) "Đúng rồi!" else "Cùng đọc lại nhé"}",style=MaterialTheme.typography.titleMedium)
-                    }
-                    Text(f.explanation,fontSize=size,lineHeight=line)
-                }
-            }
-            PrimaryAction("Về góc khám phá",onClick=vm::closeLesson)
-        }
-        else -> {
-            SoftCard {
-                Eyebrow("Câu chuyện hôm nay")
-                Text(lesson.content,fontSize=size,lineHeight=line)
-                // Read-aloud can be switched off per profile in the adult settings.
-                if(vm.ttsEnabled) {
-                    HorizontalDivider(color=Line)
-                    OutlinedButton(onClick={onRead(lesson.content+". "+question.prompt+". "+question.options.joinToString(". "))},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
-                        LineIcon(Mark.AUDIO,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Text("Nghe đọc")
-                    }
-                    Text(if(vm.mode=="AUDIO") "Đang học bằng nghe kèm văn bản" else "Em có thể đọc hoặc chọn nghe nội dung.",style=MaterialTheme.typography.bodySmall,color=Muted)
-                }
-            }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("Câu ${questionIndex+1} / ${lesson.questions.size}",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                Text("${vm.choices.size} câu đã chọn",style=MaterialTheme.typography.bodySmall,color=Muted)
-            }
-            // One step per question: filled when answered, wider for the current one. The text row above carries the same facts for TalkBack.
-            Row(Modifier.fillMaxWidth().clearAndSetSemantics {},horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                lesson.questions.forEachIndexed { i,q ->
-                    val answered=vm.choices.containsKey(q.id)
-                    Box(Modifier.weight(if(i==questionIndex) 2f else 1f).height(10.dp)
-                        .background(if(answered) Purple else Lilac,RoundedCornerShape(5.dp))
-                        .border(if(i==questionIndex) 2.dp else 0.dp,if(i==questionIndex) Purple else Color.Transparent,RoundedCornerShape(5.dp)))
-                }
-            }
-            Text(question.prompt,fontSize=if(vm.largeText) 26.sp else 22.sp,lineHeight=if(vm.largeText) 38.sp else 32.sp,fontWeight=FontWeight.SemiBold)
-            question.options.forEachIndexed { index,text ->
-                val selected=vm.choices[question.id]==index
-                Surface(shape=RoundedCornerShape(20.dp),color=if(selected) Lilac else Color.White,
-                    border=BorderStroke(if(selected) 2.dp else 1.dp,if(selected) Purple else Line),modifier=Modifier.fillMaxWidth()) {
-                    Row(Modifier.selectable(selected=selected,enabled=!vm.locked && !vm.busy,role=Role.RadioButton,onClick={vm.choose(question.id,index)})
-                        .heightIn(min=68.dp).padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.size(34.dp).background(if(selected) Purple else Paper,CircleShape),contentAlignment=Alignment.Center) {
-                            Text(('A'+index).toString(),fontWeight=FontWeight.Bold,color=if(selected) Color.White else Muted)
+    // A sent attempt without a confirmed save can only be re-sent unchanged, so it stays on the review step.
+    val step=if(vm.locked) count+1 else savedStep
+    val size=vm.textSize.body
+    val line=vm.textSize.bodyLine
+    val reading=!vm.paused && vm.result==null
+    // Keep the screen awake while the child reads or answers; a pause or the result lets it sleep again.
+    val view=LocalView.current
+    DisposableEffect(view,reading) { view.keepScreenOn=reading; onDispose { view.keepScreenOn=false } }
+
+    // The device back key walks back through the steps; on the first step it asks before leaving, like ✕.
+    BackHandler(enabled=reading && !vm.locked && step>0 && !vm.busy) { savedStep=step-1 }
+
+    Column(Modifier.fillMaxSize()) {
+        FocusBar(vm,stepLabel(vm,step,count),step,count,onPause,onExit)
+        if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple,trackColor=Lilac)
+        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
+            key(step,vm.paused,vm.result?.submissionId) {
+                Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=12.dp),
+                    verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    when {
+                        vm.paused -> SoftCard(color=Mint) {
+                            StudyArtwork(Modifier.height(145.dp))
+                            Text("Nghỉ một chút nhé!",style=MaterialTheme.typography.headlineSmall)
+                            Text("Em không cần vội. Các câu đã chọn đang được giữ trong phiên này.",fontSize=size,lineHeight=line)
                         }
-                        Text(text,Modifier.weight(1f),fontSize=size,lineHeight=line,color=if(selected) Purple else Ink)
-                        if(selected) LineIcon(Mark.CHECK,Modifier.size(20.dp))
-                    }
-                }
-            }
-            TextButton(onClick=vm::help,enabled=!vm.locked && !vm.busy) {
-                LineIcon(Mark.HELP,Modifier.size(20.dp));Spacer(Modifier.width(8.dp));Text("Em cần giúp")
-            }
-            if(vm.helped) SoftCard(color=Peach) {
-                Text("Mình thử từng bước nhé",style=MaterialTheme.typography.titleMedium)
-                Text("Đọc lại câu chuyện, chọn một đáp án cho mỗi câu rồi gửi bài. Em có thể nhờ người lớn đọc lại hướng dẫn.",fontSize=size,lineHeight=line)
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(questionIndex>0) OutlinedButton(onClick={questionIndex--},enabled=!vm.busy,modifier=Modifier.weight(1f).heightIn(min=54.dp),shape=RoundedCornerShape(16.dp)) { Text("Câu trước") }
-                if(questionIndex<lesson.questions.lastIndex) Button(onClick={questionIndex++},enabled=vm.choices.containsKey(question.id)&&!vm.busy,
-                    modifier=Modifier.weight(1f).heightIn(min=54.dp),shape=RoundedCornerShape(16.dp)) {
-                    Text("Câu tiếp theo");Spacer(Modifier.width(8.dp));LineIcon(Mark.ARROW,Modifier.size(18.dp),Color.White)
-                }
-            }
-            if(questionIndex==lesson.questions.lastIndex) {
-                SoftCard {
-                    Text("Người lớn xác nhận",style=MaterialTheme.typography.titleMedium)
-                    Text("Con có được trợ giúp nội dung khi trả lời không?",color=Muted)
-                    OutlinedButton(onClick={if(showAssistance) showAssistance=false else requireAdult{showAssistance=true}},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
-                        Text(assistanceLabel(vm.assistance))
-                    }
-                    if(showAssistance) {
-                        listOf("UNKNOWN","NONE","HINT","ADULT").forEach { value ->
-                            Row(Modifier.fillMaxWidth().selectable(selected=vm.assistance==value,enabled=!vm.locked && !vm.busy,role=Role.RadioButton,
-                                onClick={vm.confirmAssistance(value);showAssistance=false}).heightIn(min=52.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                                RadioButton(selected=vm.assistance==value,onClick=null)
-                                Text(assistanceLabel(value),Modifier.weight(1f).padding(start=10.dp))
+                        vm.result!=null -> ResultBody(vm.result!!,size,line,onEffect)
+                        step==0 -> {
+                            Pill("${skillName(lesson.skill) ?: lesson.skillLabel} · ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
+                            Text(lesson.title,Modifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                            SoftCard {
+                                Text(lesson.content,fontSize=size,lineHeight=line)
+                                if(vm.ttsEnabled) ListenButton("Nghe câu chuyện",Modifier.fillMaxWidth()) { onRead(listOf(lesson.content)) }
+                            }
+                            Text(if(vm.ttsEnabled) "Em có thể tự đọc hoặc bấm nghe. Đọc xong thì bấm nút bên dưới." else "Đọc xong thì bấm nút bên dưới.",
+                                style=MaterialTheme.typography.bodyMedium,color=Muted)
+                        }
+                        step<=count -> {
+                            val question=lesson.questions[step-1]
+                            Text(question.prompt,Modifier.semantics{heading()},fontSize=vm.textSize.prompt,lineHeight=vm.textSize.promptLine,fontWeight=FontWeight.SemiBold)
+                            if(vm.ttsEnabled) ListenButton("Nghe câu hỏi") {
+                                // Same segments as scripts/create_audio.py: the prompt, then each option as "A. text".
+                                onRead(listOf(question.prompt)+question.options.mapIndexed{i,o->"${'A'+i}. $o"})
+                            }
+                            question.options.forEachIndexed { index,text -> OptionRow(index,text,vm.choices[question.id]==index,!vm.locked && !vm.busy,size,line) { vm.choose(question.id,index) } }
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick={showStory=true},modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
+                                    LineIcon(Mark.BOOK,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Xem lại truyện")
+                                }
+                                OutlinedButton(onClick=vm::help,enabled=!vm.locked && !vm.busy,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
+                                    LineIcon(Mark.HELP,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Em cần giúp")
+                                }
+                            }
+                            if(vm.helped) SoftCard(color=Peach) {
+                                Text("Mình thử từng bước nhé",style=MaterialTheme.typography.titleMedium)
+                                Text("Bấm “Xem lại truyện” để đọc lại, chọn một đáp án rồi sang câu tiếp. Em có thể nhờ người lớn đọc lại hướng dẫn.",fontSize=size,lineHeight=line)
                             }
                         }
-                        Text("Chữ lớn, TalkBack và nghe đọc là phương tiện tiếp cận; không tính là gợi ý nội dung.",style=MaterialTheme.typography.bodySmall,color=Muted)
+                        else -> {
+                            Text("Em xem lại bài nhé",Modifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                            lesson.questions.forEachIndexed { i,q ->
+                                val chosen=vm.choices[q.id]
+                                ReviewRow(i,q.prompt,chosen?.let{"${'A'+it}. ${q.options[it]}"} ?: "Chưa chọn",!vm.locked && !vm.busy) { savedStep=i+1 }
+                            }
+                            SoftCard {
+                                Text("Người lớn xác nhận",style=MaterialTheme.typography.titleMedium)
+                                Text("Con có được trợ giúp nội dung khi trả lời không?",color=Muted)
+                                OutlinedButton(onClick={if(showAssistance) showAssistance=false else requireAdult{showAssistance=true}},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
+                                    Text(assistanceLabel(vm.assistance))
+                                }
+                                if(showAssistance) {
+                                    listOf("UNKNOWN","NONE","HINT","ADULT").forEach { value ->
+                                        Row(Modifier.fillMaxWidth().selectable(selected=vm.assistance==value,enabled=!vm.locked && !vm.busy,role=Role.RadioButton,
+                                            onClick={vm.confirmAssistance(value);showAssistance=false}).heightIn(min=52.dp).padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                                            RadioButton(selected=vm.assistance==value,onClick=null)
+                                            Text(assistanceLabel(value),Modifier.weight(1f).padding(start=10.dp))
+                                        }
+                                    }
+                                    Text("Chữ lớn, TalkBack và nghe đọc là phương tiện tiếp cận; không tính là gợi ý nội dung.",style=MaterialTheme.typography.bodySmall,color=Muted)
+                                }
+                            }
+                        }
                     }
                 }
-                if(vm.locked) Text("Chưa nhận được xác nhận lưu. Gửi lại sẽ giữ nguyên lượt gửi trước.",color=MaterialTheme.colorScheme.error)
-                PrimaryAction(if(vm.locked) "Gửi lại lượt trước" else "Gửi bài của em",vm.canSubmit,vm::submit)
             }
+        }
+        // Errors sit right above the action that caused them instead of at the top of a long page.
+        Surface(color=Color.White,shadowElevation=8.dp) {
+            Column(Modifier.fillMaxWidth().padding(horizontal=22.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Column(Modifier.widthIn(max=796.dp).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    vm.error?.let { message ->
+                        Surface(color=MaterialTheme.colorScheme.errorContainer,shape=RoundedCornerShape(14.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(start=14.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Text(message,Modifier.weight(1f).padding(vertical=10.dp),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
+                                TextButton(onClick=vm::dismissError) { Text("Đóng") }
+                            }
+                        }
+                    }
+                    when {
+                        vm.paused -> PrimaryAction("Em sẵn sàng rồi",!vm.busy,onPause)
+                        vm.result!=null -> PrimaryAction("Về góc khám phá",onClick=vm::closeLesson)
+                        step==0 -> PrimaryAction("Em đọc xong rồi") { savedStep=1 }
+                        step<=count -> {
+                            val answered=vm.choices.containsKey(lesson.questions[step-1].id)
+                            val back=@Composable { modifier:Modifier ->
+                                OutlinedButton(onClick={savedStep=step-1},enabled=!vm.busy,modifier=modifier.heightIn(min=56.dp),shape=RoundedCornerShape(18.dp)) {
+                                    LineIcon(Mark.BACK,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Quay lại")
+                                }
+                            }
+                            val next=@Composable { modifier:Modifier ->
+                                Button(onClick={savedStep=step+1},enabled=answered && !vm.busy,modifier=modifier.heightIn(min=56.dp),shape=RoundedCornerShape(18.dp)) {
+                                    Text(if(step==count) "Xem lại bài" else "Câu tiếp");Spacer(Modifier.width(8.dp));LineIcon(Mark.ARROW,Modifier.size(18.dp),Color.White)
+                                }
+                            }
+                            // With very large system text two buttons side by side wrap their labels, so stack them, forward first.
+                            if(LocalDensity.current.fontScale>=1.5f) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) { next(Modifier.fillMaxWidth());back(Modifier.fillMaxWidth()) }
+                            else Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { back(Modifier.weight(1f));next(Modifier.weight(1f)) }
+                        }
+                        else -> {
+                            if(vm.locked) Text("Chưa nhận được xác nhận lưu. Gửi lại sẽ giữ nguyên lượt gửi trước.",color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
+                            PrimaryAction(if(vm.locked) "Gửi lại lượt trước" else "Gửi bài của em",vm.canSubmit,vm::submit)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(showStory) StorySheet(lesson.title,lesson.content,size,line,if(vm.ttsEnabled) ({ onRead(listOf(lesson.content)) }) else null) { showStory=false }
+}
+
+private fun stepLabel(vm:LearningViewModel,step:Int,count:Int)=when {
+    vm.result!=null -> "Hoàn thành"
+    vm.paused -> "Đang tạm nghỉ"
+    step==0 -> "Đọc truyện"
+    step<=count -> "Câu $step/$count"
+    else -> "Xem lại bài"
+}
+
+@Composable private fun FocusBar(vm:LearningViewModel,label:String,step:Int,count:Int,onPause:()->Unit,onExit:()->Unit) {
+    Surface(color=Paper) {
+        Row(Modifier.fillMaxWidth().heightIn(min=64.dp).padding(horizontal=16.dp,vertical=8.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            OutlinedIconButton(onClick=onExit,enabled=!vm.busy,modifier=Modifier.size(48.dp).semantics{contentDescription="Rời hoạt động"},
+                shape=RoundedCornerShape(14.dp),border=BorderStroke(1.dp,Line)) { LineIcon(Mark.CLOSE,Modifier.size(20.dp)) }
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                // titleMedium is the app's own scale; "Câu 1/3" is read out as "Câu 1 trên 3".
+                Text(label,Modifier.semantics{heading();liveRegion=LiveRegionMode.Polite;contentDescription=label.replace("/"," trên ")},style=MaterialTheme.typography.titleMedium,
+                    maxLines=2,textAlign=TextAlign.Center)
+                // The story, then one equal segment per question, filled up to the current step; the label above
+                // carries the same facts for TalkBack.
+                Row(Modifier.fillMaxWidth().clearAndSetSemantics{},horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    (0..count).forEach { i ->
+                        val reached=i<=step || vm.result!=null
+                        Box(Modifier.weight(1f).height(8.dp).background(if(reached) Purple else Lilac,CircleShape))
+                    }
+                }
+            }
+            if(vm.result==null) OutlinedButton(onClick=onPause,enabled=!vm.busy,shape=RoundedCornerShape(14.dp),
+                modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription=if(vm.paused) "Tiếp tục học" else "Tạm nghỉ"},
+                contentPadding=PaddingValues(start=12.dp,end=14.dp),border=BorderStroke(1.dp,Line)) {
+                LineIcon(if(vm.paused) Mark.ARROW else Mark.PAUSE,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if(vm.paused) "Tiếp" else "Nghỉ",Modifier.clearAndSetSemantics{})
+            }
+        }
+    }
+}
+
+@Composable private fun ListenButton(text:String,modifier:Modifier=Modifier,onClick:()->Unit) {
+    OutlinedButton(onClick=onClick,modifier=modifier.heightIn(min=48.dp),shape=RoundedCornerShape(15.dp)) {
+        LineIcon(Mark.AUDIO,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Text(text)
+    }
+}
+
+@Composable private fun OptionRow(index:Int,text:String,selected:Boolean,enabled:Boolean,size:androidx.compose.ui.unit.TextUnit,line:androidx.compose.ui.unit.TextUnit,onClick:()->Unit) {
+    Surface(shape=RoundedCornerShape(20.dp),color=if(selected) Lilac else Color.White,
+        border=BorderStroke(if(selected) 2.dp else 1.dp,if(selected) Purple else Line),modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.selectable(selected=selected,enabled=enabled,role=Role.RadioButton,onClick=onClick)
+            .heightIn(min=64.dp).padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+            // The letter grows with the system font size, so the circle grows with it.
+            Box(Modifier.size(34.dp*LocalDensity.current.fontScale.times(.75f).coerceAtLeast(1f)).background(if(selected) Purple else Paper,CircleShape),contentAlignment=Alignment.Center) {
+                Text(('A'+index).toString(),fontWeight=FontWeight.Bold,color=if(selected) Color.White else Muted)
+            }
+            Text(text,Modifier.weight(1f),fontSize=size,lineHeight=line,color=if(selected) Purple else Ink)
+            if(selected) LineIcon(Mark.CHECK,Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable private fun ReviewRow(index:Int,prompt:String,answer:String,enabled:Boolean,onEdit:()->Unit) {
+    Surface(shape=RoundedCornerShape(18.dp),color=Color.White,border=BorderStroke(1.dp,Line),modifier=Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start=16.dp,end=10.dp,top=12.dp,bottom=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                Text("Câu ${index+1} · $prompt",style=MaterialTheme.typography.bodyMedium)
+                Text(answer,style=MaterialTheme.typography.titleMedium,color=Purple)
+            }
+            OutlinedButton(onClick=onEdit,enabled=enabled,modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription="Sửa câu ${index+1}"},
+                shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(horizontal=14.dp)) { Text("Sửa") }
+        }
+    }
+}
+
+// A cheer for finishing (whatever the score), then each question's card appears in turn with its own sound.
+// Saved per submission, so rotating the screen neither replays the sounds nor hides the cards again. With
+// "Remove animations" on, every card shows at once and only the cheer plays.
+@Composable private fun ResultBody(result:vn.edu.uet.learning.data.SubmitResult,size:androidx.compose.ui.unit.TextUnit,line:androidx.compose.ui.unit.TextUnit,onEffect:(Effect)->Unit) {
+    val context=LocalContext.current
+    val still=remember { Settings.Global.getFloat(context.contentResolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f }
+    var cheered by rememberSaveable(result.submissionId) { mutableStateOf(false) }
+    var shown by rememberSaveable(result.submissionId) { mutableIntStateOf(if(still) result.feedback.size else 0) }
+    LaunchedEffect(result.submissionId) {
+        if(!cheered) { cheered=true; onEffect(Effect.CHEER); delay(1500) }
+        while(shown<result.feedback.size) { onEffect(if(result.feedback[shown].correct) Effect.CORRECT else Effect.RETRY); shown++; delay(800) }
+    }
+    SoftCard(color=Mint) {
+        Eyebrow("Một bước tiến mới",skillInk("SEQUENCE"))
+        StudyArtwork(Modifier.height(155.dp),celebration=true)
+        Text("Em đã hoàn thành!",style=MaterialTheme.typography.headlineMedium)
+        Text("Kết quả đã được lưu. Mình cùng xem lại những điều vừa khám phá nhé.",fontSize=size,lineHeight=line)
+        Surface(color=Color.White.copy(alpha=.8f),shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                    Text("${result.correct}/${result.total}",style=MaterialTheme.typography.headlineLarge,color=skillInk("SEQUENCE"))
+                    Text("câu trả lời đúng",style=MaterialTheme.typography.titleMedium)
+                }
+                // One badge per question, lit in step with its sound, so the reveal is seen even when the cards
+                // below are off screen. The cards carry the same news in words, so TalkBack skips the badges.
+                Row(Modifier.clearAndSetSemantics{},horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    result.feedback.forEachIndexed { index,f ->
+                        val lit=index<shown
+                        val ink=if(f.correct) skillInk("SEQUENCE") else Purple
+                        Box(Modifier.size(40.dp).background(if(!lit) Color.Transparent else if(f.correct) Mint else Lilac,CircleShape)
+                            .border(if(lit) 2.dp else 1.dp,if(lit) ink else Line,CircleShape),contentAlignment=Alignment.Center) {
+                            if(lit) LineIcon(if(f.correct) Mark.CHECK else Mark.BOOK,Modifier.size(20.dp),ink)
+                            else Text("${index+1}",color=Muted)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    result.feedback.forEachIndexed { index,f ->
+        AnimatedVisibility(index<shown,enter=fadeIn()+expandVertically()) { SoftCard {
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                LineIcon(if(f.correct) Mark.CHECK else Mark.BOOK,color=if(f.correct) skillInk("SEQUENCE") else Purple)
+                Text("Câu ${index+1} · ${if(f.correct) "Đúng rồi!" else "Cùng đọc lại nhé"}",style=MaterialTheme.typography.titleMedium)
+            }
+            Text(f.explanation,fontSize=size,lineHeight=line)
+        } }
+    }
+}
+
+// The story stays one tap away from every question; closing it returns to the same question with its choice kept.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun StorySheet(title:String,content:String,size:androidx.compose.ui.unit.TextUnit,line:androidx.compose.ui.unit.TextUnit,onListen:(()->Unit)?,onClose:()->Unit) {
+    ModalBottomSheet(onDismissRequest=onClose,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=Color.White) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start=22.dp,end=22.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Text(title,Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
+                OutlinedButton(onClick=onClose,modifier=Modifier.heightIn(min=48.dp),shape=RoundedCornerShape(14.dp)) { Text("Đóng") }
+            }
+            Text(content,fontSize=size,lineHeight=line)
+            if(onListen!=null) ListenButton("Nghe câu chuyện",Modifier.fillMaxWidth(),onListen)
         }
     }
 }

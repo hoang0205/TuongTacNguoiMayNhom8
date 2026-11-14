@@ -32,7 +32,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var helped by mutableStateOf(saved.get<Boolean>("helped") ?: false); private set
     var mode by mutableStateOf(saved.get<String>("mode") ?: "TEXT"); private set
     var assistance by mutableStateOf(saved.get<String>("assistance") ?: "UNKNOWN"); private set
-    var largeText by mutableStateOf(saved.get<Boolean>("largeText") ?: false); private set
+    internal var textSize by mutableStateOf(TextSize.of(saved.get<String>("textSize"))); private set
     var account by mutableStateOf<Account?>(null); private set
     // Teacher view: classes taught, the open class and a read-only student progress.
     var classes by mutableStateOf<List<ClassSummary>>(emptyList()); private set
@@ -107,33 +107,24 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun adultUnlocked() = SystemClock.elapsedRealtime() < adultUnlockedUntil
     fun unlockAdult() { adultUnlockedUntil = SystemClock.elapsedRealtime() + ADULT_UNLOCK_MS; saved["adultUnlockedUntil"] = adultUnlockedUntil }
     private fun lockAdult() { adultUnlockedUntil = 0L; saved.remove<Long>("adultUnlockedUntil") }
-    // Applies at once so a child is never blocked by the network; the profile's setting is saved in the background.
-    fun toggleLargeText() {
-        largeText = !largeText; saved["largeText"] = largeText
-        val current = settings ?: return
-        val id = profile?.id ?: return
-        viewModelScope.launch {
-            try { settings = api!!.saveSettings(id, SettingsInput(largeText, current.ttsEnabled, current.goalSkill, current.goalLevel, current.version)) }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = "Chữ lớn đã đổi trên máy này nhưng chưa lưu vào hồ sơ: ${messageOf(e)}" }
-        }
-    }
     fun openNewProfile() { if (!busy) { editing = null; editorOpen = true; error = null } }
     fun openEditProfile() { if (!busy && profile != null && settings != null) { editing = profile; editorOpen = true; error = null } }
     fun closeEditor() { if (!busy) { editorOpen = false; editing = null; error = null } }
     // One form for both: profile fields first, then settings only if they differ from what is stored.
-    fun saveProfile(input: ProfileInput, wanted: SettingsInput) = run {
+    // onSaved gets the profile id once the server has stored it, for settings kept only on this device.
+    fun saveProfile(input: ProfileInput, wanted: SettingsInput, onSaved: (String) -> Unit = {}) = run {
         val target = editing
         val stored = if (target == null) api!!.createProfile(input) else api!!.updateProfile(target.id, input)
         val current = if (target == null) api!!.settings(stored.id) else settings!!
-        val changed = SettingsInput(current.largeText, current.ttsEnabled, current.goalSkill, current.goalLevel, current.version) != wanted.copy(version = current.version)
+        val changed = SettingsInput(TextSize.of(current).name, current.largeText, current.ttsEnabled, current.goalSkill, current.goalLevel, current.version) != wanted.copy(version = current.version)
         val finalSettings = if (changed) api!!.saveSettings(stored.id, wanted.copy(version = current.version)) else current
         profiles = api!!.profiles()
         // The goal can change which lesson is suggested, so reload progress with the new settings.
         if (target != null) { profile = stored; applySettings(finalSettings); progress = api!!.progress(stored.id) }
+        onSaved(stored.id)
         editorOpen = false; editing = null
     }
-    private fun applySettings(s: ProfileSettings) { settings = s; largeText = s.largeText; saved["largeText"] = s.largeText }
+    private fun applySettings(s: ProfileSettings) { settings = s; textSize = TextSize.of(s); saved["textSize"] = textSize.name }
     fun togglePause() { if (!busy) { paused = !paused; saved["paused"] = paused } }
     fun help() {
         if (!locked) { helped = true; saved["helped"] = true }
