@@ -1,0 +1,7 @@
+{
+ "note": "Pronunciation fixes for the generated voice only; the text on screen does not change. Whole-word matches, applied in order. After editing, run scripts/create_audio.py to regenerate the affected segments.",
+ "rules": [
+  {"from": "3A", "to": "ba A"},
+  {"from": "xăng-ti-mét", "to": "xăng ti mét"}
+ ]
+}
