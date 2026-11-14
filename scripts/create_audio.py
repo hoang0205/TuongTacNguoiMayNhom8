@@ -9,6 +9,10 @@ Every voice gets its own folder; voices.json lists the voices the app offers.
     .tools/tts/venv/bin/python scripts/create_audio.py --voice "Quỳnh Anh" --voice "Hải Đăng"   # add or update voices
     .tools/tts/venv/bin/python scripts/create_audio.py     # update every voice already bundled
     .tools/tts/venv/bin/python scripts/create_audio.py --prune                  # also delete files no lesson uses
+    python scripts/create_audio.py --review .tools/audio-review.html          # page to listen lesson by lesson
+
+File names are hashes, so a file never plays for text that has changed. Each voice's manifest.json maps every file
+to its text; --review turns that into a page grouped by lesson, with one player per voice.
 
 Generating needs the VieNeu-TTS model (`pip install vieneu`, see docs/PLAN_VOICE_FOCUS.md); --check does not.
 The app must build the same segment texts and hash (see segment_key) to find a file.
@@ -138,6 +142,32 @@ class Voices:
         print(f"{manifest['voice']}: generated {len(keys)} segments in {time.time() - started:.0f}s", flush=True)
 
 
+def review(lessons, path):
+    """HTML page with every segment of every lesson and a player per bundled voice, to check the audio by ear."""
+    import html, os
+    voices = bundled()
+    rel = lambda v, key: os.path.relpath(OUT / slug(v["voice"]) / f"{key}.ogg", path.parent)
+    rows = []
+    for lesson in lessons:
+        texts = [("Câu chuyện", lesson["content"])]
+        for n, question in enumerate(lesson["questions"], 1):
+            texts.append((f"Câu {n}", question["prompt"]))
+            texts += [("Lựa chọn", f"{chr(65 + i)}. {o}") for i, o in enumerate(question["options"])]
+        rows.append(f"<h2>{html.escape(lesson['title'])} <small>{html.escape(lesson['id'])}</small></h2><table>")
+        for kind, text in texts:
+            key = segment_key(text)
+            players = "".join(f'<td><audio controls preload="none" src="{html.escape(rel(v, key))}"></audio></td>' for v in voices)
+            rows.append(f"<tr><td>{kind}</td><td>{html.escape(normalize(text))}<br><code>{key}.ogg</code></td>{players}</tr>")
+        rows.append("</table>")
+    head = "".join(f"<th>{html.escape(v['voice'])}</th>" for v in voices)
+    path.write_text(f"""<!doctype html><meta charset="utf-8"><title>Nghe lại âm thanh</title>
+<style>body{{font:15px system-ui;margin:24px}}table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid #ddd;padding:6px;vertical-align:top;text-align:left}}
+audio{{width:150px}}code{{color:#888;font-size:12px}}small{{color:#888;font-weight:normal}}</style>
+<h1>Nghe lại âm thanh theo bài</h1><p>Mỗi dòng là một đoạn app đọc; tên file là mã băm của chữ trên màn hình.</p>
+<table><tr><th>Loại</th><th>Chữ trên màn hình</th>{head}</tr></table>{"".join(rows)}""", encoding="utf-8")
+    print(f"Wrote {path}")
+
+
 def main():
     global OUT
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -147,6 +177,7 @@ def main():
     parser.add_argument("--prune", action="store_true", help="delete audio files no lesson uses any more")
     parser.add_argument("--out", type=Path, default=OUT, help="output folder (default: the app's assets/audio)")
     parser.add_argument("--only", nargs="+", metavar="LESSON_ID", help="limit to these lessons, e.g. for a trial run")
+    parser.add_argument("--review", type=Path, metavar="HTML", help="only write a page to listen to every segment by lesson")
     args = parser.parse_args()
     if args.prune and args.only:
         parser.error("--prune with --only would delete the audio of every other lesson")
@@ -155,6 +186,8 @@ def main():
     lessons = json.loads(LESSONS.read_text(encoding="utf-8"))
     if args.only:
         lessons = [l for l in lessons if l["id"] in args.only]
+    if args.review:
+        return review(lessons, args.review.resolve())
     needed = segments(lessons)
     rules = json.loads(PRONUNCIATION.read_text(encoding="utf-8"))["rules"]
     names = args.voice or [m["voice"] for m in bundled()]
