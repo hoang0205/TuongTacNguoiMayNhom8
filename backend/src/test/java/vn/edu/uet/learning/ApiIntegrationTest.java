@@ -171,6 +171,7 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/profiles").with(httpBasic(user, "demo12345"))).andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
         var settings = mapper.readTree(send("GET", "/api/profiles/" + id + "/settings", user, null, 200));
         assertFalse(settings.get("largeText").asBoolean());
+        assertEquals("MEDIUM", settings.get("textSize").asText());
         assertTrue(settings.get("ttsEnabled").asBoolean());
         assertEquals(0, settings.get("version").asInt());
         send("GET", "/api/profiles/" + id + "/progress", user, null, 200);
@@ -193,6 +194,22 @@ class ApiIntegrationTest {
         send("PUT", "/api/profiles/" + first + "/settings", user, settings(false, true, null, null, 0), 409);
         send("PUT", "/api/profiles/" + first + "/settings", user, settings(false, true, "SPELLING", null, 1), 400);
         send("PUT", "/api/profiles/" + first + "/settings", "other-parent", settings(false, true, null, null, 1), 403);
+        var badSize = settings(false, true, null, null, 1); badSize.put("textSize", "HUGE");
+        send("PUT", "/api/profiles/" + first + "/settings", user, badSize, 400);
+    }
+    @Test void textSizeHasThreeStepsAndKeepsLargeTextInStep() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Cỡ"), 201)).get("id").asText();
+        var small = settings(false, true, null, null, 0); small.remove("largeText"); small.put("textSize", "SMALL");
+        var saved = mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, small, 200));
+        assertEquals("SMALL", saved.get("textSize").asText());
+        assertFalse(saved.get("largeText").asBoolean());
+        // An older app that only knows largeText: off keeps SMALL, on means LARGE.
+        assertEquals("SMALL", mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(false, true, null, null, 1), 200)).get("textSize").asText());
+        var large = mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(true, true, null, null, 2), 200));
+        assertEquals("LARGE", large.get("textSize").asText());
+        assertTrue(large.get("largeText").asBoolean());
+        assertEquals("MEDIUM", mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(false, true, null, null, 3), 200)).get("textSize").asText());
     }
     @Test void profileEditsAreValidatedAndLimitedToCaregivers() throws Exception {
         String user = newParent();

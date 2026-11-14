@@ -7,6 +7,8 @@ import java.time.Instant;
 @Table(name = "profile_settings")
 public class ProfileSettings {
     @Id public String profileId;
+    // SMALL, MEDIUM or LARGE; largeText is kept equal to "LARGE" for older app versions.
+    @Column(nullable = false) public String textSize = "MEDIUM";
     public boolean largeText;
     public boolean ttsEnabled;
     // Optional goal; the app opens the library on it and shows it on the home screen.

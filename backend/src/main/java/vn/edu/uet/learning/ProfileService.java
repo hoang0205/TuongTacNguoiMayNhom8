@@ -12,11 +12,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ProfileService {
     record ProfileInput(String name, String avatar, String ageGroup) {}
-    record SettingsInput(Boolean largeText, Boolean ttsEnabled, String goalSkill, String goalLevel, Integer version) {}
+    record SettingsInput(String textSize, Boolean largeText, Boolean ttsEnabled, String goalSkill, String goalLevel, Integer version) {}
 
     static final int MAX_PROFILES = 10, MAX_NAME = 40;
     static final Set<String> AVATARS = Set.of("LILAC", "MINT", "PEACH");
     static final Map<String, String> AGE_GROUPS = Map.of("6-7", "6–7 tuổi", "8-9", "8–9 tuổi", "10-11", "10–11 tuổi");
+    static final Set<String> TEXT_SIZES = Set.of("SMALL", "MEDIUM", "LARGE");
     static final Set<String> SKILLS = Set.of("DETAIL", "SEQUENCE", "MAIN_IDEA"), LEVELS = Set.of("BASIC", "EXTENDED");
 
     final ProfileRepository profiles;
@@ -56,13 +57,16 @@ class ProfileService {
     @Transactional
     public ProfileSettings updateSettings(String profileId, String username, SettingsInput in) {
         access.checkWrite(profileId, username);
-        if (in.largeText() == null || in.ttsEnabled() == null || in.version() == null)
-            throw error(HttpStatus.BAD_REQUEST, "Thiếu chữ lớn, nghe đọc hoặc phiên bản cấu hình.");
+        if ((in.textSize() == null && in.largeText() == null) || in.ttsEnabled() == null || in.version() == null)
+            throw error(HttpStatus.BAD_REQUEST, "Thiếu cỡ chữ, nghe đọc hoặc phiên bản cấu hình.");
+        if (in.textSize() != null && !TEXT_SIZES.contains(in.textSize())) throw error(HttpStatus.BAD_REQUEST, "Cỡ chữ không hợp lệ.");
         if (in.goalSkill() != null && !SKILLS.contains(in.goalSkill())) throw error(HttpStatus.BAD_REQUEST, "Kỹ năng mục tiêu không hợp lệ.");
         if (in.goalLevel() != null && !LEVELS.contains(in.goalLevel())) throw error(HttpStatus.BAD_REQUEST, "Mức bài mục tiêu không hợp lệ.");
         var s = current(profileId);
         if (s.version != in.version()) throw error(HttpStatus.CONFLICT, "Cấu hình vừa được thay đổi ở nơi khác. Hãy tải lại rồi lưu lại.");
-        s.largeText = in.largeText(); s.ttsEnabled = in.ttsEnabled(); s.goalSkill = in.goalSkill(); s.goalLevel = in.goalLevel();
+        // An older app sends only largeText: turning it off from LARGE means MEDIUM, otherwise the size is kept.
+        s.textSize = in.textSize() != null ? in.textSize() : in.largeText() ? "LARGE" : "LARGE".equals(s.textSize) ? "MEDIUM" : s.textSize;
+        s.largeText = "LARGE".equals(s.textSize); s.ttsEnabled = in.ttsEnabled(); s.goalSkill = in.goalSkill(); s.goalLevel = in.goalLevel();
         s.updatedAt = Instant.now();
         return settings.saveAndFlush(s);
     }
