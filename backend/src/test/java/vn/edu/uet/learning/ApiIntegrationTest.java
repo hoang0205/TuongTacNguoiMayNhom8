@@ -7,13 +7,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", "spring.jpa.hibernate.ddl-auto=create-drop"})
+// Schema comes from the Flyway migrations, the same way as a real start.
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1")
 @AutoConfigureMockMvc
 class ApiIntegrationTest {
     @Autowired MockMvc mvc;
@@ -23,14 +25,83 @@ class ApiIntegrationTest {
     @Autowired AnswerRepository answers;
     @Autowired ProfileRepository profiles;
     @Autowired LearningService service;
+    @Autowired AccountRepository accounts;
+    @Autowired PasswordEncoder encoder;
+    @Autowired DemoData demoData;
+    @Autowired CaregiverLinkRepository caregivers;
+    @Autowired SchoolClassRepository classes;
+
+    private long accountId(String username) { return accounts.findByUsername(username).orElseThrow().id; }
 
     @Test void requiresAuthentication() throws Exception {
         mvc.perform(get("/api/profiles")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/profiles").with(httpBasic("parent", "wrong"))).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/profiles").with(httpBasic("nobody", "demo12345"))).andExpect(status().isUnauthorized());
+    }
+    @Test void meReturnsRoleStoredInDatabase() throws Exception {
+        mvc.perform(get("/api/me").with(httpBasic("parent", "demo12345")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("parent")).andExpect(jsonPath("$.role").value("PARENT"));
+        mvc.perform(get("/api/me").with(httpBasic("teacher", "demo12345")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("TEACHER")).andExpect(jsonPath("$.displayName").value("Giáo viên mẫu"));
+        // A teacher cares for no profile; class members are listed under /classes instead.
+        mvc.perform(get("/api/profiles").with(httpBasic("teacher", "demo12345"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+    @Test void accountsAreReadFromDatabase() throws Exception {
+        accounts.save(new Account("db-parent", encoder.encode("another-pass-1"), "Tài khoản thêm", Account.PARENT));
+        mvc.perform(get("/api/me").with(httpBasic("db-parent", "another-pass-1"))).andExpect(status().isOk()).andExpect(jsonPath("$.username").value("db-parent"));
+        mvc.perform(get("/api/me").with(httpBasic("db-parent", "demo12345"))).andExpect(status().isUnauthorized());
+    }
+    @Test void disabledAccountCannotLogIn() throws Exception {
+        var account = new Account("disabled-parent", encoder.encode("demo12345"), null, Account.PARENT);
+        account.enabled = false;
+        accounts.save(account);
+        mvc.perform(get("/api/profiles").with(httpBasic("disabled-parent", "demo12345"))).andExpect(status().isUnauthorized());
+    }
+    @Test void demoAccountsAreHashedAndSeededOnce() throws Exception {
+        long before = accounts.count(), linksBefore = caregivers.count(), classesBefore = classes.count();
+        demoData.run();
+        assertEquals(before, accounts.count());
+        assertEquals(linksBefore, caregivers.count());
+        assertEquals(classesBefore, classes.count());
+        var hash = accounts.findByUsername("parent").orElseThrow().passwordHash;
+        assertTrue(hash.startsWith("{bcrypt}"));
+        assertFalse(hash.contains("demo12345"));
     }
     @Test void profilesAreScopedToParent() throws Exception {
         mvc.perform(get("/api/profiles").with(httpBasic("parent", "demo12345"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
         mvc.perform(get("/api/profiles/private/progress").with(httpBasic("parent", "demo12345"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/profiles/missing/progress").with(httpBasic("parent", "demo12345"))).andExpect(status().isNotFound());
+    }
+    @Test void secondCaregiverGetsAccessOnlyThroughLink() throws Exception {
+        String profileId = "shared-" + UUID.randomUUID();
+        var first = accounts.save(new Account("first-carer-" + UUID.randomUUID(), encoder.encode("demo12345"), null, Account.PARENT));
+        profiles.save(new Profile(profileId, first.username, "Hồ sơ chung", "Test-only profile"));
+        caregivers.save(new CaregiverLink(first.id, profileId));
+        mvc.perform(get("/api/profiles/" + profileId + "/progress").with(httpBasic("other-parent", "demo12345"))).andExpect(status().isForbidden());
+        caregivers.save(new CaregiverLink(accountId("other-parent"), profileId));
+        mvc.perform(get("/api/profiles/" + profileId + "/progress").with(httpBasic("other-parent", "demo12345"))).andExpect(status().isOk());
+        mvc.perform(get("/api/profiles").with(httpBasic("other-parent", "demo12345"))).andExpect(jsonPath("$[?(@.id == '" + profileId + "')]").exists());
+        post(profileId, "other-parent", request(catalog.lessons.get(0), UUID.randomUUID(), true), 200);
+    }
+    @Test void teacherSeesOwnClassReadOnly() throws Exception {
+        String classes = mvc.perform(get("/api/classes").with(httpBasic("teacher", "demo12345")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].name").value("Lớp 3A (mô phỏng)")).andExpect(jsonPath("$[0].profileCount").value(2))
+            .andReturn().getResponse().getContentAsString();
+        long classId = mapper.readTree(classes).get(0).get("id").asLong();
+        mvc.perform(get("/api/classes/" + classId + "/profiles").with(httpBasic("teacher", "demo12345")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[*].id").value(org.hamcrest.Matchers.contains("advance", "practice")));
+        mvc.perform(get("/api/profiles/practice/progress").with(httpBasic("teacher", "demo12345"))).andExpect(status().isOk());
+        // Not in the class, and teachers never write.
+        mvc.perform(get("/api/profiles/new/progress").with(httpBasic("teacher", "demo12345"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/profiles/private/progress").with(httpBasic("teacher", "demo12345"))).andExpect(status().isForbidden());
+        long before = submissions.countByProfileId("practice");
+        post("practice", "teacher", request(catalog.lessons.get(0), UUID.randomUUID(), true), 403);
+        assertEquals(before, submissions.countByProfileId("practice"));
+        // Parents teach no class: empty list, and another teacher's class is forbidden.
+        mvc.perform(get("/api/classes").with(httpBasic("parent", "demo12345"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/classes/" + classId + "/profiles").with(httpBasic("parent", "demo12345"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/classes/999999/profiles").with(httpBasic("teacher", "demo12345"))).andExpect(status().isNotFound());
     }
     @Test void doesNotLeakAnswerKeys() throws Exception {
         mvc.perform(get("/api/lessons").with(httpBasic("parent", "demo12345")))
@@ -57,6 +128,15 @@ class ApiIntegrationTest {
         assertTrue(mapper.readTree(first).get("saved").asBoolean());
         assertEquals(3, mapper.readTree(first).get("correct").asInt());
         post("private", "other-parent", request(lesson, request.requestId(), false), 409);
+        // A lesson is listed once, with the score of its latest attempt.
+        post("private", "other-parent", request(lesson, UUID.randomUUID(), false), 200);
+        var lessons = mapper.readTree(mvc.perform(get("/api/profiles/private/progress").with(httpBasic("other-parent", "demo12345")))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("lessons");
+        var mine = java.util.stream.StreamSupport.stream(lessons.spliterator(), false).filter(n -> n.get("lessonId").asText().equals(lesson.id())).toList();
+        assertEquals(1, mine.size());
+        assertEquals(0, mine.get(0).get("correct").asInt());
+        assertEquals(lesson.questions().size(), mine.get(0).get("total").asInt());
+        assertTrue(mine.get(0).get("attempts").asInt() >= 2);
     }
     @Test void invalidAndForbiddenSubmissionsCannotWrite() throws Exception {
         var lesson = catalog.lessons.get(0);
@@ -73,12 +153,101 @@ class ApiIntegrationTest {
     @Test void concurrentRetryPersistsOnlyOneActivity() throws Exception {
         String profileId = "concurrent-" + UUID.randomUUID();
         profiles.save(new Profile(profileId, "other-parent", "Concurrent test", "Test-only profile"));
+        caregivers.save(new CaregiverLink(accountId("other-parent"), profileId));
         var request = request(catalog.lessons.get(0), UUID.randomUUID(), true);
         var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.submit(profileId, "other-parent", request));
         var retry = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.submit(profileId, "other-parent", request));
         assertEquals(first.get(10, java.util.concurrent.TimeUnit.SECONDS), retry.get(10, java.util.concurrent.TimeUnit.SECONDS));
         assertEquals(1, submissions.countByProfileId(profileId));
         assertEquals(3, answers.findByProfileIdOrderByCreatedAtAscIdAsc(profileId).size());
+    }
+    @Test void createdProfileIsLinkedAndHasDefaultSettings() throws Exception {
+        String user = newParent();
+        var created = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "  Bé Na  ", "avatar", "MINT", "ageGroup", "8-9"), 201));
+        String id = created.get("id").asText();
+        assertEquals("Bé Na", created.get("name").asText());
+        assertEquals("8–9 tuổi", created.get("description").asText());
+        assertFalse(created.get("simulated").asBoolean());
+        mvc.perform(get("/api/profiles").with(httpBasic(user, "demo12345"))).andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
+        var settings = mapper.readTree(send("GET", "/api/profiles/" + id + "/settings", user, null, 200));
+        assertFalse(settings.get("largeText").asBoolean());
+        assertEquals("MEDIUM", settings.get("textSize").asText());
+        assertTrue(settings.get("ttsEnabled").asBoolean());
+        assertEquals(0, settings.get("version").asInt());
+        send("GET", "/api/profiles/" + id + "/progress", user, null, 200);
+        send("GET", "/api/profiles/" + id + "/progress", "other-parent", null, 403);
+    }
+    @Test void settingsAreSavedPerProfileWithVersionCheck() throws Exception {
+        String user = newParent();
+        String first = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Một"), 201)).get("id").asText();
+        String second = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Hai"), 201)).get("id").asText();
+        var saved = mapper.readTree(send("PUT", "/api/profiles/" + first + "/settings", user,
+            settings(true, false, "DETAIL", "BASIC", 0), 200));
+        assertEquals(1, saved.get("version").asInt());
+        var reread = mapper.readTree(send("GET", "/api/profiles/" + first + "/settings", user, null, 200));
+        assertTrue(reread.get("largeText").asBoolean());
+        assertFalse(reread.get("ttsEnabled").asBoolean());
+        assertEquals("DETAIL", reread.get("goalSkill").asText());
+        // The other profile keeps its own defaults.
+        assertFalse(mapper.readTree(send("GET", "/api/profiles/" + second + "/settings", user, null, 200)).get("largeText").asBoolean());
+        // A save based on the old version is rejected, as are bad values and other accounts.
+        send("PUT", "/api/profiles/" + first + "/settings", user, settings(false, true, null, null, 0), 409);
+        send("PUT", "/api/profiles/" + first + "/settings", user, settings(false, true, "SPELLING", null, 1), 400);
+        send("PUT", "/api/profiles/" + first + "/settings", "other-parent", settings(false, true, null, null, 1), 403);
+        var badSize = settings(false, true, null, null, 1); badSize.put("textSize", "HUGE");
+        send("PUT", "/api/profiles/" + first + "/settings", user, badSize, 400);
+    }
+    @Test void textSizeHasThreeStepsAndKeepsLargeTextInStep() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Cỡ"), 201)).get("id").asText();
+        var small = settings(false, true, null, null, 0); small.remove("largeText"); small.put("textSize", "SMALL");
+        var saved = mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, small, 200));
+        assertEquals("SMALL", saved.get("textSize").asText());
+        assertFalse(saved.get("largeText").asBoolean());
+        // An older app that only knows largeText: off keeps SMALL, on means LARGE.
+        assertEquals("SMALL", mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(false, true, null, null, 1), 200)).get("textSize").asText());
+        var large = mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(true, true, null, null, 2), 200));
+        assertEquals("LARGE", large.get("textSize").asText());
+        assertTrue(large.get("largeText").asBoolean());
+        assertEquals("MEDIUM", mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(false, true, null, null, 3), 200)).get("textSize").asText());
+    }
+    @Test void profileEditsAreValidatedAndLimitedToCaregivers() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Cũ", "ageGroup", "6-7"), 201)).get("id").asText();
+        var edited = mapper.readTree(send("PUT", "/api/profiles/" + id, user, Map.of("name", "Mới", "avatar", "PEACH", "ageGroup", "10-11"), 200));
+        assertEquals("Mới", edited.get("name").asText());
+        assertEquals("10–11 tuổi", edited.get("description").asText());
+        send("POST", "/api/profiles", user, Map.of("name", " "), 400);
+        send("POST", "/api/profiles", user, Map.of("name", "A".repeat(41)), 400);
+        send("POST", "/api/profiles", user, Map.of("name", "Bé", "ageGroup", "12-13"), 400);
+        send("POST", "/api/profiles", user, Map.of("name", "Bé", "avatar", "GOLD"), 400);
+        send("PUT", "/api/profiles/" + id, "other-parent", Map.of("name", "Lạ"), 403);
+        // Teachers create nothing and edit nothing, even in their own class.
+        send("POST", "/api/profiles", "teacher", Map.of("name", "Bé"), 403);
+        send("PUT", "/api/profiles/practice", "teacher", Map.of("name", "Đổi"), 403);
+        // Demo profiles seeded before their settings existed get defaults on first read.
+        send("GET", "/api/profiles/new/settings", "parent", null, 200);
+    }
+    @Test void accountCannotExceedProfileLimit() throws Exception {
+        String user = newParent();
+        for (int i = 0; i < ProfileService.MAX_PROFILES; i++) send("POST", "/api/profiles", user, Map.of("name", "Bé " + i), 201);
+        send("POST", "/api/profiles", user, Map.of("name", "Bé thêm"), 400);
+    }
+    private String newParent() {
+        String username = "creator-" + UUID.randomUUID();
+        accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));
+        return username;
+    }
+    private Map<String, Object> settings(boolean largeText, boolean tts, String skill, String level, int version) {
+        var body = new HashMap<String, Object>(Map.of("largeText", largeText, "ttsEnabled", tts, "version", version));
+        body.put("goalSkill", skill); body.put("goalLevel", level);
+        return body;
+    }
+    private String send(String method, String url, String user, Object body, int status) throws Exception {
+        var builder = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(org.springframework.http.HttpMethod.valueOf(method), url)
+            .with(httpBasic(user, "demo12345"));
+        if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(body));
+        return mvc.perform(builder).andExpect(status().is(status)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
     private LearningService.SubmitRequest request(Catalog.Lesson lesson, UUID id, boolean correct) {
         return new LearningService.SubmitRequest(id, lesson.id(), LearningService.Mode.TEXT, LearningService.Assistance.NONE,

@@ -6,15 +6,31 @@ Base URL: `http://localhost:8081/api`. Ngoại trừ `/health`, endpoint yêu c�
 |---|---|---|
 | GET | `/health` | Trạng thái dịch vụ, không cần đăng nhập |
 | GET | `/me` | Tài khoản đang đăng nhập |
-| GET | `/profiles` | Hồ sơ thuộc tài khoản |
+| GET | `/profiles` | Hồ sơ tài khoản là người chăm sóc |
+| POST | `/profiles` | Tạo hồ sơ `{name, avatar?, ageGroup?}` → 201; tài khoản tạo thành người chăm sóc; giáo viên 403 |
+| PUT | `/profiles/{id}` | Sửa tên, biểu tượng, nhóm tuổi; chỉ người chăm sóc |
+| GET | `/profiles/{id}/settings` | Cấu hình hồ sơ: `largeText`, `ttsEnabled`, `goalSkill`, `goalLevel`, `version` |
+| PUT | `/profiles/{id}/settings` | Ghi cấu hình kèm `version` đang có; sai version 409; chỉ người chăm sóc |
+| GET | `/classes` | Lớp tài khoản phụ trách (giáo viên); `[]` với phụ huynh |
+| GET | `/classes/{id}/profiles` | Học sinh trong lớp; chỉ giáo viên của lớp, người khác 403 |
 | GET | `/lessons` | 12 học liệu, không có đáp án đúng |
 | GET | `/lessons/{id}` | Một học liệu và câu hỏi |
 | POST | `/profiles/{id}/submissions` | Chấm và lưu toàn bộ hoạt động |
 | GET | `/profiles/{id}/progress` | Tiến độ và gợi ý |
 
+## Hồ sơ và cấu hình
+
+- `name`: 1–40 ký tự sau khi bỏ khoảng trắng đầu/cuối. `avatar`: `LILAC`, `MINT`, `PEACH`. `ageGroup`: `6-7`, `8-9`, `10-11`. Không lưu ngày sinh.
+- Hồ sơ mới có `simulated=false`, `description` là nhóm tuổi (ví dụ "8–9 tuổi"). Mỗi tài khoản tối đa 10 hồ sơ.
+- Cấu hình mặc định: `largeText=false`, `ttsEnabled=true`, chưa có mục tiêu. `goalSkill`: `DETAIL`, `SEQUENCE`, `MAIN_IDEA`; `goalLevel`: `BASIC`, `EXTENDED`; cả hai có thể bỏ trống.
+- Ứng dụng dùng cấu hình như sau: chữ lớn theo từng hồ sơ; tắt nghe đọc thì ẩn nút "Nghe đọc"; mục tiêu hiện ở trang chủ và chọn sẵn bộ lọc kho bài. Khi hồ sơ **chưa đủ dữ liệu** (`INSUFFICIENT_DATA`), bài gợi ý đầu tiên lấy theo mục tiêu và `reason` nói rõ điều đó; khi đã đủ dữ liệu, quy tắc củng cố/mở rộng/luyện tiếp quyết định như cũ, không theo mục tiêu.
+- Lỗi dữ liệu trả 400 kèm thông báo tiếng Việt cụ thể (tên, biểu tượng, nhóm tuổi, kỹ năng, mức).
+
 ## Gửi bài
 
 Mã hồ sơ mẫu: `new`, `practice`, `advance`. Hồ sơ `private` chỉ thuộc `other-parent`.
+
+Quyền truy cập hồ sơ: người chăm sóc (bảng `caregiver_profiles`) được đọc tiến độ và gửi bài; giáo viên được **đọc** tiến độ hồ sơ trong lớp mình phụ trách nhưng gửi bài bị 403. Tài khoản mẫu `teacher` phụ trách "Lớp 3A (mô phỏng)" gồm `practice` và `advance`.
 
 ```json
 {
@@ -54,4 +70,4 @@ Lỗi ứng dụng trả JSON `{"message":"..."}`: 400 dữ liệu không hợp 
 
 ## Giới hạn hợp đồng hiện tại
 
-Chưa có API tạo/sửa hồ sơ, lưu cấu hình, sự kiện mở bài/tạm nghỉ, giáo viên–lớp, CRUD học liệu, ghi nhận lựa chọn gợi ý hoặc xuất dữ liệu. Học liệu dùng chung cho mọi tài khoản demo. API `/me` hiện chỉ trả vai trò PARENT.
+Chưa có API xóa hồ sơ, sự kiện mở bài/tạm nghỉ, tạo/sửa lớp hoặc gán người chăm sóc, CRUD học liệu, ghi nhận lựa chọn gợi ý hoặc xuất dữ liệu; lớp và quan hệ hiện chỉ có từ dữ liệu mẫu. Học liệu dùng chung cho mọi tài khoản demo. API `/me` trả `username`, `displayName` và `role` (`PARENT` hoặc `TEACHER`) đọc từ bảng `accounts`.

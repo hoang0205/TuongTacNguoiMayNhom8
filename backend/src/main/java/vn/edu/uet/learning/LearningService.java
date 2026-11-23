@@ -20,7 +20,9 @@ class LearningService {
     record Feedback(String questionId, boolean correct, int correctIndex, String explanation) {}
     record SubmitResult(long submissionId, String requestId, int correct, int total, boolean saved, List<Feedback> feedback) {}
     record Progress(long completedActivities, int allAnswers, int assistedAnswers, int unknownAssistanceAnswers,
-        List<RecommendationEngine.Metric> metrics, RecommendationEngine.Suggestion recommendation) {}
+        List<RecommendationEngine.Metric> metrics, RecommendationEngine.Suggestion recommendation, List<LessonResult> lessons) {}
+    // Latest score of each lesson done at least once, for the lesson list and the journey.
+    record LessonResult(String lessonId, int correct, int total, int attempts) {}
 
     final ProfileRepository profiles;
     final SubmissionRepository submissions;
@@ -28,19 +30,17 @@ class LearningService {
     final Catalog catalog;
     final RecommendationEngine engine;
     final ObjectMapper mapper;
-    LearningService(ProfileRepository p, SubmissionRepository s, AnswerRepository a, Catalog c, RecommendationEngine e, ObjectMapper m) {
-        profiles = p; submissions = s; answers = a; catalog = c; engine = e; mapper = m;
-    }
-    Profile owned(String id, String user) {
-        var p = profiles.findById(id).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
-        if (!p.owner.equals(user)) throw error(HttpStatus.FORBIDDEN, "Bạn không được truy cập hồ sơ này.");
-        return p;
+    final ProfileAccess access;
+    final ProfileSettingsRepository settings;
+    LearningService(ProfileRepository p, SubmissionRepository s, AnswerRepository a, Catalog c, RecommendationEngine e, ObjectMapper m,
+                    ProfileAccess x, ProfileSettingsRepository ps) {
+        profiles = p; submissions = s; answers = a; catalog = c; engine = e; mapper = m; access = x; settings = ps;
     }
     @Transactional
     public SubmitResult submit(String profileId, String user, SubmitRequest req) {
         // Serialize submissions per profile; the DB constraint also enforces uniqueness.
-        var profile = profiles.lockById(profileId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
-        if (!profile.owner.equals(user)) throw error(HttpStatus.FORBIDDEN, "Bạn không được truy cập hồ sơ này.");
+        profiles.lockById(profileId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
+        access.checkWrite(profileId, user);
         String payload = json(req);
         var previous = submissions.findByProfileIdAndRequestId(profileId, req.requestId.toString());
         if (previous.isPresent()) {
@@ -77,12 +77,26 @@ class LearningService {
     }
     @Transactional(readOnly = true)
     public Progress progress(String id, String user) {
-        owned(id, user);
+        access.checkRead(id, user);
         var all = answers.findByProfileIdOrderByCreatedAtAscIdAsc(id);
         var metrics = engine.metrics(all, Instant.now());
+        var goal = settings.findById(id);
         return new Progress(submissions.countByProfileId(id), all.size(),
             (int) all.stream().filter(a -> Set.of("HINT", "ADULT").contains(a.assistance)).count(),
-            (int) all.stream().filter(a -> "UNKNOWN".equals(a.assistance)).count(), metrics, engine.suggest(metrics, catalog));
+            (int) all.stream().filter(a -> "UNKNOWN".equals(a.assistance)).count(), metrics,
+            engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null)),
+            lessonResults(id));
+    }
+    private List<LessonResult> lessonResults(String profileId) {
+        var latest = new LinkedHashMap<String, LessonResult>();
+        for (var s : submissions.findByProfileIdAndResultIsNotNullOrderByIdAsc(profileId)) {
+            try {
+                var r = mapper.readValue(s.result, SubmitResult.class);
+                var before = latest.get(s.lessonId);
+                latest.put(s.lessonId, new LessonResult(s.lessonId, r.correct(), r.total(), before == null ? 1 : before.attempts() + 1));
+            } catch (Exception e) { throw new IllegalStateException(e); }
+        }
+        return List.copyOf(latest.values());
     }
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); } catch (Exception e) { throw new IllegalStateException(e); }

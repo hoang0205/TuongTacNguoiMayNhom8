@@ -17,3 +17,5 @@ backups/
 *.keystore
 *.p12
 dist/
+docs
+*.md

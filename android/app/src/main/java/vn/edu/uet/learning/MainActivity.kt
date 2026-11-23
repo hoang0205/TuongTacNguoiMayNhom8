@@ -1,7 +1,6 @@
 package vn.edu.uet.learning
 
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -31,7 +30,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.util.Locale
 import vn.edu.uet.learning.ui.*
 
 class MainActivity : ComponentActivity() {
@@ -52,64 +50,76 @@ private enum class Page(val label:String,val mark:Mark) {
 @Composable private fun LearningApp(vm:LearningViewModel=viewModel()) {
     val context=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
-    var speech by remember { mutableStateOf<TextToSpeech?>(null) }
-    var speechReady by remember { mutableStateOf(false) }
-    DisposableEffect(context,lifecycle) {
-        val engine=TextToSpeech(context) { status ->
-            if(status==TextToSpeech.SUCCESS) {
-                val language=speech?.setLanguage(Locale.forLanguageTag("vi-VN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                speechReady=language>=TextToSpeech.LANG_AVAILABLE
-            }
-        }
-        speech=engine
-        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) engine.stop() }
+    val speech=remember(context) { ReadAloud(context) }
+    val effects=remember(context) { Effects(context) }
+    DisposableEffect(speech,effects,lifecycle) {
+        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) speech.stop() }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer);engine.stop();engine.shutdown();speech=null }
+        onDispose { lifecycle.removeObserver(observer);speech.shutdown();effects.release() }
     }
-    LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId) { speech?.stop() }
+    LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId,vm.editorOpen) { speech.stop() }
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
-    LaunchedEffect(vm.profile?.id) { page=Page.HOME }
+    // Go home only when the profile really changes. Resetting on every recreation (e.g. rotation) changed the
+    // content key and threw away the lesson's current question.
+    var pageProfile by rememberSaveable { mutableStateOf(vm.profile?.id) }
+    LaunchedEffect(vm.profile?.id) { if(vm.profile?.id!=pageProfile) { pageProfile=vm.profile?.id; page=Page.HOME } }
     var confirmClose by remember { mutableStateOf(false) }
     var confirmAdvance by remember { mutableStateOf(false) }
-    var adultConfirmed by remember { mutableStateOf(false) }
     var childWants by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    BackHandler(enabled=vm.lesson!=null) { if(!vm.busy) confirmClose=true }
+    var gatedAction by remember { mutableStateOf<(()->Unit)?>(null) }
 
+    // The teacher view has no child mode, so it needs no gate.
+    fun requireAdult(action:()->Unit) { if(vm.isTeacher || vm.adultUnlocked()) action() else gatedAction=action }
     fun openRecommendation() {
         val recommendation=vm.progress?.recommendation ?: return
-        if(recommendation.needsAdultConfirmation) { adultConfirmed=false;childWants=false;confirmAdvance=true }
+        if(recommendation.needsAdultConfirmation) { childWants=false;confirmAdvance=true }
         else vm.lessons.find{it.id==recommendation.lessonId}?.let(vm::openLesson)
+    }
+
+    // Every screen states its title, its way back and whether it belongs to the adult area, in one place.
+    val bar=when {
+        !vm.loggedIn -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+        vm.isTeacher -> when {
+            vm.student!=null -> TopBarSpec(vm.student!!.name,vm::closeStudent,adult=true)
+            vm.openedClass!=null -> TopBarSpec(vm.openedClass!!.name,vm::closeClass,adult=true)
+            else -> TopBarSpec("Lớp của bạn",null,adult=true)
+        }
+        vm.editorOpen -> TopBarSpec(if(vm.editing==null) "Thêm hồ sơ cho con" else "Hồ sơ và cài đặt",vm::closeEditor,adult=true)
+        vm.profile==null -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+        vm.lesson!=null -> TopBarSpec(vm.lesson!!.title,{ if(!vm.busy) confirmClose=true },adult=false)
+        page==Page.HOME -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+        page==Page.LIBRARY -> TopBarSpec("Góc khám phá",{ page=Page.HOME },adult=false)
+        else -> TopBarSpec("Tiến độ của ${vm.profile?.name}",{ page=Page.HOME },adult=true)
+    }
+    BackHandler(enabled=bar.onBack!=null) { bar.onBack?.invoke() }
+    // A lesson replaces the whole frame with its own focus bar and action bar.
+    val inLesson=vm.loggedIn && !vm.isTeacher && !vm.editorOpen && vm.profile!=null && vm.lesson!=null
+    fun read(segments:List<String>) {
+        if(speech.speak(segments,speech.choice(vm.profile?.id))) vm.selectPresentationMode("AUDIO")
+        else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
     }
 
     Scaffold(containerColor=Paper,
         topBar={
-            Surface(color=Paper) {
-                Box(Modifier.fillMaxWidth().statusBarsPadding(),contentAlignment=Alignment.Center) {
-                    Row(Modifier.widthIn(max=840.dp).fillMaxWidth().padding(horizontal=22.dp,vertical=14.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(42.dp).background(Lilac,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center) { LineIcon(Mark.BOOK) }
-                        Column(Modifier.weight(1f)) {
-                            Text("Mây Học",fontSize=23.sp,fontWeight=FontWeight.Bold,color=Ink,letterSpacing=(-.5).sp)
-                            Text("Mỗi ngày, một khám phá",fontSize=11.sp,color=Muted)
+            if(!inLesson) TopBar(bar) {
+                if(vm.loggedIn) Box {
+                    IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
+                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                        if(vm.lesson==null && vm.profile!=null && !vm.editorOpen) {
+                            DropdownMenuItem(text={Text("Hồ sơ và cài đặt")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::openEditProfile)},leadingIcon={LineIcon(Mark.SETTINGS)})
+                            DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::switchProfile)},leadingIcon={LineIcon(Mark.PERSON)})
                         }
-                        if(vm.loggedIn) Box {
-                            IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
-                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                                DropdownMenuItem(text={Text("${if(vm.largeText) "Tắt" else "Bật"} chữ lớn")},onClick={vm.toggleLargeText();menu=false})
-                                if(vm.lesson==null && vm.profile!=null) DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={vm.switchProfile();menu=false})
-                                DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={speech?.stop();vm.logout();menu=false},leadingIcon={LineIcon(Mark.EXIT)})
-                            }
-                        }
+                        DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
                     }
                 }
             }
         },
         bottomBar={
-            if(vm.loggedIn && vm.profile!=null && vm.lesson==null) Surface(color=Color.White) {
+            if(vm.loggedIn && !vm.isTeacher && vm.profile!=null && vm.lesson==null && !vm.editorOpen) Surface(color=Color.White) {
                 NavigationBar(containerColor=Color.White,tonalElevation=0.dp) {
                     Page.entries.forEach { item ->
-                        NavigationBarItem(selected=page==item,onClick={page=item},
+                        NavigationBarItem(selected=page==item,onClick={if(item==Page.PROGRESS && page!=item) requireAdult{page=item} else page=item},
                             icon={LineIcon(item.mark,color=if(page==item) Purple else Muted)},label={Text(item.label)},
                             colors=NavigationBarItemDefaults.colors(indicatorColor=Lilac,selectedTextColor=Purple,unselectedTextColor=Muted))
                     }
@@ -118,28 +128,22 @@ private enum class Page(val label:String,val mark:Mark) {
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter) {
-            key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId) {
+            // The profile form scrolls on its own so its save button can stay pinned at the bottom.
+            if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm,speech,effects) }
+            else if(inLesson) LessonScreen(vm,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
+                onEffect={ if(effects.enabled(vm.profile?.id)) effects.play(it) })
+            else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
                 Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
                     if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple,trackColor=Lilac)
-                    vm.error?.let { message ->
-                        SoftCard(color=MaterialTheme.colorScheme.errorContainer) {
-                            Text(message,color=MaterialTheme.colorScheme.error)
-                            TextButton(onClick=vm::dismissError){Text("Đóng thông báo")}
-                        }
-                    }
+                    ErrorBanner(vm)
                     when {
                         !vm.loggedIn -> LoginScreen(vm)
-                        vm.profile==null -> ProfilesScreen(vm)
-                        vm.lesson!=null -> LessonScreen(vm,onRead={text->
-                            if(speechReady) {
-                                vm.selectPresentationMode("AUDIO")
-                                speech?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"lesson")
-                            } else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
-                        },onPause={speech?.stop();vm.togglePause()},onClose={speech?.stop();confirmClose=true})
-                        page==Page.HOME -> HomeScreen(vm,::openRecommendation,{page=Page.LIBRARY},{page=Page.PROGRESS})
+                        vm.isTeacher -> TeacherScreen(vm)
+                        vm.profile==null -> ProfilesScreen(vm) { requireAdult(vm::openNewProfile) }
+                        page==Page.HOME -> HomeScreen(vm,::openRecommendation) { page=Page.LIBRARY }
                         page==Page.LIBRARY -> LibraryScreen(vm)
-                        else -> ProgressScreen(vm.progress,vm.busy,vm::refresh)
+                        else -> ProgressScreen(vm.progress,vm.busy,vm::refresh,onSettings={requireAdult(vm::openEditProfile)})
                     }
                     Text("Bản mẫu nhóm 8 · Dữ liệu mô phỏng",Modifier.align(Alignment.CenterHorizontally).padding(top=6.dp,bottom=12.dp),style=MaterialTheme.typography.bodySmall,color=Muted)
                 }
@@ -150,18 +154,22 @@ private enum class Page(val label:String,val mark:Mark) {
         text={Text(if(vm.result!=null) "Kết quả đã được máy chủ xác nhận lưu." else if(vm.locked)
             "Lượt gửi chưa nhận được xác nhận. Nên ở lại và gửi lại để biết kết quả. Rời đi sẽ xóa bản nháp trên thiết bị."
             else "Câu trả lời chưa gửi sẽ bị xóa. Em có thể chọn tạm nghỉ để giữ lại.")},
-        confirmButton={TextButton(onClick={speech?.stop();vm.closeLesson();confirmClose=false}){Text("Rời hoạt động")}},
+        confirmButton={TextButton(onClick={speech.stop();vm.closeLesson();confirmClose=false}){Text("Rời hoạt động")}},
         dismissButton={TextButton(onClick={confirmClose=false}){Text("Ở lại")}})
     if(confirmAdvance) AlertDialog(onDismissRequest={confirmAdvance=false},title={Text("Cùng chọn bước tiếp theo")},
         text={Column {
             Text("Em vẫn có thể tiếp tục ở mức hiện tại hoặc tạm nghỉ.")
             CheckRow("Trẻ muốn tiếp tục",childWants){childWants=!childWants}
-            CheckRow("Người lớn xác nhận thử mức mở rộng",adultConfirmed){adultConfirmed=!adultConfirmed}
+            Text("Sau đó người lớn xác nhận thử mức mở rộng.",style=MaterialTheme.typography.bodySmall,color=Muted)
         }},
-        confirmButton={TextButton(enabled=childWants&&adultConfirmed,onClick={
-            vm.lessons.find{it.id==vm.progress?.recommendation?.lessonId}?.let(vm::openLesson);confirmAdvance=false
+        confirmButton={TextButton(enabled=childWants,onClick={
+            confirmAdvance=false
+            requireAdult{vm.lessons.find{it.id==vm.progress?.recommendation?.lessonId}?.let(vm::openLesson)}
         }){Text("Thử bài mới")}},
         dismissButton={TextButton(onClick={confirmAdvance=false}){Text("Để sau")}})
+    gatedAction?.let { action ->
+        AdultGate(onPass={vm.unlockAdult();gatedAction=null;action()},onDismiss={gatedAction=null})
+    }
 }
 
 @Composable private fun CheckRow(text:String,checked:Boolean,onClick:()->Unit) {

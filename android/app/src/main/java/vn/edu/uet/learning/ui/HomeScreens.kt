@@ -2,7 +2,9 @@ package vn.edu.uet.learning.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,6 +12,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -18,6 +23,15 @@ import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.BuildConfig
 import vn.edu.uet.learning.data.*
 
+@Composable internal fun ErrorBanner(vm: LearningViewModel) {
+    vm.error?.let { message ->
+        SoftCard(color = MaterialTheme.colorScheme.errorContainer) {
+            Text(message, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = vm::dismissError) { Text("Đóng thông báo") }
+        }
+    }
+}
+
 @Composable internal fun LoginScreen(vm: LearningViewModel) {
     var url by rememberSaveable { mutableStateOf(BuildConfig.API_BASE_URL) }
     var username by rememberSaveable { mutableStateOf("parent") }
@@ -25,7 +39,7 @@ import vn.edu.uet.learning.data.*
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var connection by rememberSaveable { mutableStateOf(false) }
     SoftCard(color = Lilac) {
-        Eyebrow("MỘT HÀNH TRÌNH NHỎ, NHIỀU KHÁM PHÁ")
+        Eyebrow("Một hành trình nhỏ, nhiều khám phá")
         Text("Học theo cách\ncủa con.", style = MaterialTheme.typography.headlineLarge)
         Text("Đọc, lắng nghe và khám phá.\nMỗi bước tiến đều đáng được ghi nhận.", color = Muted)
         StudyArtwork()
@@ -52,66 +66,106 @@ import vn.edu.uet.learning.data.*
     }
 }
 
-@Composable internal fun ProfilesScreen(vm: LearningViewModel) {
-    Spacer(Modifier.height(4.dp))
-    Eyebrow("SẴN SÀNG CHO MỘT KHÁM PHÁ MỚI")
+// Second line of a profile card: demo profiles are marked as such instead of showing internal notes.
+@Composable internal fun ProfileSubtitle(p: LearnerProfile) {
+    if(p.simulated) Pill("Hồ sơ mẫu",Paper,Muted)
+    else Text(p.description,style=MaterialTheme.typography.bodySmall,color=Muted)
+}
+
+@Composable internal fun ProfilesScreen(vm: LearningViewModel, onAdd: () -> Unit) {
     Heading("Hôm nay,\nai sẽ cùng học?")
     Text("Chọn hồ sơ của con để tiếp tục hành trình.",color=Muted)
     vm.profiles.forEachIndexed { index,p ->
         Surface(onClick={vm.selectProfile(p)},enabled=!vm.busy,shape=RoundedCornerShape(24.dp),color=Color.White,border=BorderStroke(1.dp,Line),modifier=Modifier.fillMaxWidth()) {
             Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-                Avatar(index)
+                Avatar(avatarIndex(p,index))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Text(p.name,style=MaterialTheme.typography.titleLarge)
-                    Text(p.description,style=MaterialTheme.typography.bodySmall,color=Muted)
+                    ProfileSubtitle(p)
                 }
                 LineIcon(Mark.ARROW)
             }
         }
     }
-    SoftCard(color=Mint) {
-        Text("Một nhịp học phù hợp với con",style=MaterialTheme.typography.titleMedium,color=skillInk("SEQUENCE"))
-        Text("Con có thể nghe đọc, phóng to chữ hoặc tạm nghỉ bất cứ khi nào cần.",color=skillInk("SEQUENCE"))
+    if(vm.profiles.isEmpty()) Text("Tài khoản này chưa có hồ sơ học tập. Bấm \"Thêm hồ sơ cho con\" để bắt đầu.",color=Muted)
+    OutlinedButton(onClick=onAdd,enabled=!vm.busy,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=RoundedCornerShape(18.dp)) {
+        LineIcon(Mark.PERSON,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Text("Thêm hồ sơ cho con")
     }
-    if(vm.profiles.isEmpty()) Text("Tài khoản này chưa có hồ sơ học tập.",color=Muted)
 }
 
-@Composable internal fun HomeScreen(vm: LearningViewModel, onRecommend: () -> Unit, onLibrary: () -> Unit, onProgress: () -> Unit) {
-    val progress=vm.progress
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Avatar(vm.profiles.indexOfFirst { it.id==vm.profile?.id }.coerceAtLeast(0))
-        Column(Modifier.weight(1f)) {
-            Text("Chào, ${vm.profile?.name}!",style=MaterialTheme.typography.titleMedium)
-            Text("Mình cùng học một điều mới nhé.",style=MaterialTheme.typography.bodySmall,color=Muted)
-        }
-        TextButton(onClick=vm::switchProfile,enabled=!vm.busy) { Text("Đổi hồ sơ") }
+@Composable private fun GoalTag(text:String) {
+    Surface(shape=RoundedCornerShape(50),color=Color.White,border=BorderStroke(1.dp,Muted.copy(alpha=.4f))) {
+        Text("Mục tiêu: $text",Modifier.padding(horizontal=12.dp,vertical=6.dp),style=MaterialTheme.typography.bodySmall,color=Ink,fontWeight=FontWeight.Medium)
     }
-    Heading("Hôm nay mình\nhọc gì nhỉ?")
+}
+
+@Composable internal fun HomeScreen(vm: LearningViewModel, onRecommend: () -> Unit, onLibrary: () -> Unit) {
+    val progress=vm.progress
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+        Avatar(avatarIndex(vm.profile,vm.profiles.indexOfFirst { it.id==vm.profile?.id }.coerceAtLeast(0)))
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text("Chào, ${vm.profile?.name}!",style=MaterialTheme.typography.titleLarge)
+            Text("Hôm nay mình học gì nhỉ?",color=Muted)
+        }
+    }
+    val goal=goalLabel(vm.settings)
+    if(goal!=null) GoalTag(goal)
     if(progress!=null) {
+        val recommended=vm.lessons.find { it.id==progress.recommendation.lessonId }
+        val offGoal=vm.settings?.let { s -> recommended!=null && ((s.goalSkill!=null && s.goalSkill!=recommended.skill) || (s.goalLevel!=null && s.goalLevel!=recommended.level)) } ?: false
         SoftCard(color=Lilac) {
-            Eyebrow("GỢI Ý DÀNH CHO EM")
-            StudyArtwork(Modifier.height(145.dp))
+            Eyebrow("Gợi ý cho em")
+            StudyArtwork(Modifier.height(130.dp))
             Text(progress.recommendation.title,style=MaterialTheme.typography.headlineSmall)
-            Text(progress.recommendation.childMessage,color=Color(0xFF5E577C),fontSize=if(vm.largeText) 22.sp else 16.sp)
+            if(recommended!=null) Text("${skillName(recommended.skill) ?: recommended.skillLabel} · ${levelLabel(recommended.level)}",style=MaterialTheme.typography.bodySmall,color=skillInk(recommended.skill))
+            Text(progress.recommendation.childMessage,color=Color(0xFF5E577C),fontSize=vm.textSize.message)
+            // Results outrank the goal once there is enough data; say so rather than look inconsistent.
+            if(offGoal) Text("Gợi ý này dựa trên kết quả gần đây của em, nên có thể khác mục tiêu.",style=MaterialTheme.typography.bodySmall,color=Muted)
             PrimaryAction("Khám phá bài này",!vm.busy,onRecommend)
         }
     }
+    progress?.lessons?.let { results -> Journey(vm.lessons,results.map{it.lessonId}.toSet()) }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         StatCard("${progress?.completedActivities ?: 0}","hoạt động đã lưu",Mark.CHECK,Mint,Modifier.weight(1f))
         StatCard("${vm.lessons.map{it.skill}.distinct().size}","kỹ năng khám phá",Mark.STAR,Peach,Modifier.weight(1f))
     }
-    SectionTitle("Góc khám phá","Xem tất cả",onLibrary)
-    Text("Một bài ngắn, một điều thú vị.",color=Muted)
-    LessonGrid(vm.lessons.filter{it.level=="BASIC"}.distinctBy{it.skill}.take(3),vm.busy,vm::openLesson)
-    Surface(onClick=onProgress,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=Mint) {
-        Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            LineIcon(Mark.CHART,color=skillInk("SEQUENCE"))
-            Column(Modifier.weight(1f)) {
-                Text("Dành cho người đồng hành",style=MaterialTheme.typography.titleMedium)
-                Text("Xem tiến độ và hiểu gợi ý học tập",style=MaterialTheme.typography.bodySmall,color=Muted)
+    SectionTitle("Bài ngắn cho em","Xem tất cả",onLibrary)
+    LessonGrid(vm.lessons.filter{it.level=="BASIC"}.distinctBy{it.skill}.take(3),vm.progress,vm.busy,vm::openLesson)
+}
+
+// Each lesson done at least once lights one station. Only the child's own path: no streaks, no comparison (F2).
+@Composable private fun Journey(lessons:List<Lesson>,done:Set<String>) {
+    val count=lessons.count { it.id in done }
+    SoftCard {
+        Eyebrow("Chặng đường của em",skillInk("SEQUENCE"))
+        Text("Em đã đi qua $count/${lessons.size} bài",style=MaterialTheme.typography.titleMedium)
+        // Read once as the sentence above; the stations repeat it as a picture, with a tick so colour is not needed.
+        // Rows are cut by hand so a connector never dangles at the start of a wrapped row.
+        BoxWithConstraints(Modifier.clearAndSetSemantics{}) {
+            val dot=30.dp*LocalDensity.current.fontScale.times(.8f).coerceAtLeast(1f)
+            val gap=10.dp
+            val perRow=((maxWidth+gap)/(dot+gap)).toInt().coerceAtLeast(1)
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                lessons.chunked(perRow).forEachIndexed { r,row ->
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        row.forEachIndexed { i,lesson ->
+                            val lit=lesson.id in done
+                            if(i>0) Box(Modifier.width(gap).height(3.dp).background(if(lit) skillInk("SEQUENCE") else Line))
+                            Box(Modifier.size(dot).background(if(lit) Mint else Color.White,CircleShape)
+                                .border(if(lit) 2.dp else 1.dp,if(lit) skillInk("SEQUENCE") else Line,CircleShape),contentAlignment=Alignment.Center) {
+                                if(lit) LineIcon(Mark.CHECK,Modifier.size(16.dp),skillInk("SEQUENCE"))
+                                else Text("${r*perRow+i+1}",style=MaterialTheme.typography.bodySmall,color=Muted)
+                            }
+                        }
+                    }
+                }
             }
-            LineIcon(Mark.ARROW,color=skillInk("SEQUENCE"))
         }
+        Text(when(count) {
+            0 -> "Mỗi bài em học xong sẽ thắp sáng một trạm."
+            lessons.size -> "Em đã đi hết chặng đường. Học lại bài nào cũng được nhé!"
+            else -> "Còn ${lessons.size-count} trạm nữa. Em cứ đi theo nhịp của mình nhé."
+        },style=MaterialTheme.typography.bodySmall,color=Muted)
     }
 }
 
@@ -132,34 +186,38 @@ import vn.edu.uet.learning.data.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun LibraryScreen(vm:LearningViewModel) {
-    var skill by rememberSaveable { mutableStateOf("ALL") }
-    var level by rememberSaveable { mutableStateOf("ALL") }
-    Eyebrow("MỖI BÀI HỌC LÀ MỘT CÁNH CỬA")
-    Heading("Góc khám phá")
+    val goalSkill=vm.settings?.goalSkill
+    val goalLevel=vm.settings?.goalLevel
+    // Opens on the profile's goal when one is set; the child can still pick any filter.
+    var skill by rememberSaveable { mutableStateOf(goalSkill ?: "ALL") }
+    var level by rememberSaveable { mutableStateOf(goalLevel ?: "ALL") }
     Text("Cùng người lớn chọn một bài vừa sức với em.",color=Muted)
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf("ALL" to "Tất cả","DETAIL" to "Thông tin","SEQUENCE" to "Trình tự","MAIN_IDEA" to "Ý chính").forEach { (id,label) ->
-            FilterChip(selected=skill==id,onClick={skill=id},label={Text(label)},shape=RoundedCornerShape(14.dp))
+    if((goalSkill!=null || goalLevel!=null) && skill==(goalSkill ?: "ALL") && level==(goalLevel ?: "ALL")) {
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("Đang lọc theo mục tiêu của em.",Modifier.weight(1f),style=MaterialTheme.typography.bodySmall,color=Muted)
+            TextButton(onClick={skill="ALL";level="ALL"}) { Text("Xem mọi bài") }
         }
     }
     FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf("ALL" to "Mọi mức bài","BASIC" to "Cơ bản","EXTENDED" to "Mở rộng").forEach { (id,label) ->
-            FilterChip(selected=level==id,onClick={level=id},label={Text(label)},shape=RoundedCornerShape(14.dp))
-        }
+        (listOf("ALL" to "Mọi kỹ năng")+SKILL_NAMES).forEach { (id,label) -> SelectChip(label,skill==id) { skill=id } }
+    }
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        listOf("ALL" to "Mọi mức bài","BASIC" to "Cơ bản","EXTENDED" to "Mở rộng").forEach { (id,label) -> SelectChip(label,level==id) { level=id } }
     }
     val filtered=vm.lessons.filter{(skill=="ALL" || it.skill==skill)&&(level=="ALL" || it.level==level)}
     Text("${filtered.size} bài học",style=MaterialTheme.typography.bodySmall,color=Muted)
-    LessonGrid(filtered,vm.busy,vm::openLesson)
+    LessonGrid(filtered,vm.progress,vm.busy,vm::openLesson)
     if(filtered.isEmpty()) SoftCard { Text("Chưa có bài ở lựa chọn này. Em thử chọn kỹ năng khác nhé.") }
 }
 
-@Composable private fun LessonGrid(lessons:List<Lesson>,busy:Boolean,onOpen:(Lesson)->Unit) {
+@Composable private fun LessonGrid(lessons:List<Lesson>,progress:Progress?,busy:Boolean,onOpen:(Lesson)->Unit) {
+    val results=progress?.lessons?.associateBy{it.lessonId}
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns=if(maxWidth>=600.dp) 2 else 1
         Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
             lessons.chunked(columns).forEach { row ->
                 Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    row.forEach { lesson -> LessonCard(lesson,busy,Modifier.weight(1f)){onOpen(lesson)} }
+                    row.forEach { lesson -> LessonCard(lesson,results?.let{it[lesson.id] ?: NOT_DONE},busy,Modifier.weight(1f)){onOpen(lesson)} }
                     if(row.size<columns) Spacer(Modifier.weight(1f))
                 }
             }
@@ -167,26 +225,35 @@ import vn.edu.uet.learning.data.*
     }
 }
 
-@Composable private fun LessonCard(lesson:Lesson,busy:Boolean,modifier:Modifier,onClick:()->Unit) {
+// Marks a lesson the profile has not done yet, as opposed to null: no progress loaded.
+private val NOT_DONE=LessonResult("",0,0,0)
+
+// A done lesson shows its latest score in a ring on the right, e.g. "2/3", in the colours of the lesson's skill icon
+// whatever the score: a low score is not shown as a warning.
+@Composable private fun LessonCard(lesson:Lesson,result:LessonResult?,busy:Boolean,modifier:Modifier,onClick:()->Unit) {
     Surface(onClick=onClick,enabled=!busy,modifier=modifier,shape=RoundedCornerShape(22.dp),color=Color.White,border=BorderStroke(1.dp,Line)) {
         Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(54.dp).background(skillColor(lesson.skill),RoundedCornerShape(17.dp)),contentAlignment=Alignment.Center) {
                 LineIcon(if(lesson.skill=="SEQUENCE") Mark.ARROW else if(lesson.skill=="MAIN_IDEA") Mark.STAR else Mark.BOOK,color=skillInk(lesson.skill))
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(lesson.skillLabel,style=MaterialTheme.typography.bodySmall,color=skillInk(lesson.skill))
+                Text(skillName(lesson.skill) ?: lesson.skillLabel,style=MaterialTheme.typography.bodySmall,color=skillInk(lesson.skill))
                 Text(lesson.title,style=MaterialTheme.typography.titleMedium)
                 Text("${levelLabel(lesson.level)} · ${lesson.questions.size} câu hỏi",style=MaterialTheme.typography.bodySmall,color=Muted)
             }
-            LineIcon(Mark.ARROW,Modifier.size(19.dp),Muted)
+            if(result!=null && result.attempts>0) Box(Modifier.size(48.dp).background(skillColor(lesson.skill),CircleShape).border(1.5.dp,skillInk(lesson.skill),CircleShape)
+                .clearAndSetSemantics{contentDescription="Đã làm, ${result.correct} trên ${result.total} câu đúng"},contentAlignment=Alignment.Center) {
+                Text("${result.correct}/${result.total}",style=MaterialTheme.typography.labelLarge,color=skillInk(lesson.skill),fontWeight=FontWeight.Bold)
+            }
         }
     }
 }
 
-@Composable internal fun ProgressScreen(progress:Progress?,busy:Boolean,onRefresh:()->Unit) {
-    Eyebrow("DÀNH CHO NGƯỜI ĐỒNG HÀNH")
-    Heading("Từng bước tiến nhỏ")
-    Text("Hiểu cách con học, cùng con chọn bước tiếp theo.",color=Muted)
+@Composable internal fun ProgressScreen(progress:Progress?,busy:Boolean,onRefresh:()->Unit,forTeacher:Boolean=false,onSettings:(()->Unit)?=null) {
+    Text(if(forTeacher) "Kết quả theo kỹ năng để giáo viên nắm tình hình của học sinh." else "Hiểu cách con học, cùng con chọn bước tiếp theo.",color=Muted)
+    if(onSettings!=null) OutlinedButton(onClick=onSettings,enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),shape=RoundedCornerShape(16.dp)) {
+        LineIcon(Mark.SETTINGS,Modifier.size(20.dp));Spacer(Modifier.width(10.dp));Text("Hồ sơ và cài đặt của con")
+    }
     if(progress==null) { Text("Chưa tải được tiến độ.");OutlinedButton(onClick=onRefresh,enabled=!busy){Text("Thử tải lại")};return }
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         StatCard("${progress.completedActivities}","lượt hoạt động đã lưu",Mark.BOOK,Lilac,Modifier.weight(1f))
@@ -199,7 +266,7 @@ import vn.edu.uet.learning.data.*
         progress.metrics.forEach { m ->
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text(m.skillLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
+                    Text(skillName(m.skill) ?: m.skillLabel,Modifier.weight(1f),fontWeight=FontWeight.SemiBold)
                     Text("${m.correctAnswers}/${m.validAnswers}",color=skillInk(m.skill),fontWeight=FontWeight.Bold)
                 }
                 LinearProgressIndicator(progress={m.accuracy.toFloat().coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(8.dp),color=skillInk(m.skill),trackColor=skillColor(m.skill),strokeCap=androidx.compose.ui.graphics.StrokeCap.Round)
@@ -208,7 +275,7 @@ import vn.edu.uet.learning.data.*
         }
     }
     SoftCard(color=Lilac) {
-        Eyebrow("VÌ SAO CÓ GỢI Ý NÀY?")
+        Eyebrow("Vì sao có gợi ý này?")
         Text(progress.recommendation.title,style=MaterialTheme.typography.titleLarge)
         Text(progress.recommendation.reason,color=Color(0xFF5E577C))
     }

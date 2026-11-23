@@ -42,19 +42,37 @@ Nếu sửa mật khẩu trong `.env`, lưu ý: Docker Compose đọc file này 
 ## Cấu trúc và dữ liệu mẫu hiện lấy từ đâu?
 
 - Các entity `Profile`, `Submission`, `Answer` định nghĩa ba bảng dữ liệu hiện có: `learner_profiles`, `submissions`, `answers`.
-- Hibernate đang dùng `ddl-auto=update` để tạo/cập nhật bảng cho bản mẫu.
+- Cấu trúc bảng do **Flyway** tạo từ các file SQL trong `backend/src/main/resources/db/migration/`. Hibernate chỉ kiểm tra entity có khớp bảng không (`ddl-auto=validate`), không tự sửa bảng.
 - `DemoData` tự nạp hồ sơ và kết quả mô phỏng khi database chưa có hồ sơ, nếu `SEED_DEMO=true` (mặc định).
 - Học liệu/câu hỏi hiện nằm ở `backend/src/main/resources/lessons.json`, chưa là các bảng có chức năng CRUD.
-- Tài khoản demo nằm trong cấu hình Spring Security, chưa được lưu ở MySQL.
+- Tài khoản nằm trong bảng `accounts` (migration `V2__accounts.sql`). `DemoData` tạo `parent`, `other-parent`, `teacher` nếu chưa có, kể cả trên database cũ đã có hồ sơ; mật khẩu và mã băm không nằm trong file SQL hay Git.
+- Cấu hình theo hồ sơ nằm ở `profile_settings` (migration `V4__profile_settings.sql`), có cột `version` để chặn hai người ghi đè nhau.
+- Quyền xem hồ sơ nằm ở `caregiver_profiles` (người chăm sóc–trẻ), `classes` và `class_members` (giáo viên–lớp), migration `V3__access_relations.sql`. Cột `learner_profiles.owner` giờ chỉ ghi tài khoản đã tạo hồ sơ, không dùng để kiểm tra quyền. `DemoData` gắn người chăm sóc cho hồ sơ cũ chưa có liên kết và tạo "Lớp 3A (mô phỏng)" cho `teacher`.
 - Database H2 và MySQL độc lập; chuyển profile không tự chuyển dữ liệu.
 
 Sau khi clone, mỗi người khởi động backend để có dữ liệu demo trên máy mình. Không cần import file database của người khác.
 
 ## Khi cả nhóm thay đổi cấu trúc bảng
 
-Trước khi nhiều người cùng sửa DB, nên bổ sung **Flyway** để lưu các bước thay đổi cấu trúc bằng SQL cùng mã nguồn, ví dụ `V1__initial_schema.sql`, `V2__add_learning_events.sql`. Bước sau thêm file mới; không sửa một migration đã chạy trên database dùng chung. Khi chuyển sang migration, đổi Hibernate sang kiểm tra cấu trúc (`validate`) thay vì tự sửa bảng.
+Mọi thay đổi bảng đi qua **Flyway**. Backend chạy các file migration còn thiếu mỗi khi khởi động và ghi lại trong bảng `flyway_schema_history`, nên mỗi file chỉ chạy một lần trên mỗi database.
 
-Đây là bước phát triển tiếp; bản mẫu hiện **chưa tích hợp Flyway**. Nếu một DB đã có dữ liệu được tạo bởi Hibernate, cần đối chiếu cấu trúc, sao lưu và chuẩn bị baseline phù hợp; không chạy migration tạo bảng lần đầu đè lên DB cũ.
+```text
+backend/src/main/resources/db/migration/
+  h2/V1__baseline.sql      ← dùng khi chạy H2 (mặc định và khi test)
+  mysql/V1__baseline.sql   ← dùng khi chạy profile mysql
+```
+
+H2 và MySQL khác kiểu cột (ví dụ `boolean`/`bit`, `timestamp with time zone`/`datetime(6)`, `clob`/`longtext`), nên mỗi loại có thư mục riêng (`spring.flyway.locations: classpath:db/migration/{vendor}`).
+
+Quy tắc khi thêm hoặc đổi bảng:
+
+1. Tạo file mới với số tiếp theo, ví dụ `V2__accounts.sql`, **trong cả `h2/` và `mysql/`**, cùng tên và cùng ý nghĩa.
+2. Sửa entity Java cho khớp. Nếu entity và bảng lệch nhau, backend báo lỗi `Schema validation` ngay khi khởi động.
+3. **Không sửa file migration đã merge.** Muốn đổi tiếp thì thêm file mới (`V3__…`).
+4. Trước khi tạo file, báo nhóm số version định dùng; nếu hai nhánh cùng dùng một số, người merge sau đổi sang số kế tiếp.
+5. `mvn test` chạy migration H2 trên database tạm; với MySQL cần chạy thử `docker compose up -d mysql` rồi khởi động backend với profile `mysql`.
+
+**Database đã có từ trước khi có Flyway** (ví dụ `backend/data/learning.mv.db` hoặc MySQL đã chạy bản cũ): không cần xóa. Lần khởi động đầu, Flyway thấy bảng đã có nên chỉ ghi nhận database đang ở version 1 (`baseline-on-migrate`), giữ nguyên dữ liệu và chạy tiếp từ `V2`. Đã thử trên bản sao DB H2 cũ và một MySQL dựng theo cấu trúc Hibernate cũ. Nếu DB cũ bị sửa tay khác cấu trúc gốc và backend báo lỗi `Schema validation`, sao lưu rồi tạo DB mới (đổi `SPRING_DATASOURCE_URL` hoặc xóa `backend/data/`).
 
 ## Khi cần demo chung
 

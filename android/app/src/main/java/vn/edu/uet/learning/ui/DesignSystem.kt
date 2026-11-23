@@ -19,9 +19,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import vn.edu.uet.learning.data.ProfileSettings
 
-internal enum class Mark { HOME, BOOK, CHART, PERSON, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, STAR }
+internal enum class Mark { HOME, BOOK, CHART, PERSON, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, STAR, CLOSE }
 
 @Composable
 internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = Purple) {
@@ -44,6 +46,7 @@ internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = 
                 Mark.BACK -> { line(4f,12f,20f,12f); outline(listOf(Offset(10f,6f),Offset(4f,12f),Offset(10f,18f))) }
                 Mark.SETTINGS -> { drawCircle(color,7f,Offset(12f,12f),style=Stroke(1.8f)); drawCircle(color,2.5f,Offset(12f,12f),style=Stroke(1.8f)); line(12f,2f,12f,5f);line(12f,19f,12f,22f);line(2f,12f,5f,12f);line(19f,12f,22f,12f) }
                 Mark.EXIT -> { outline(listOf(Offset(10f,4f),Offset(4f,4f),Offset(4f,20f),Offset(10f,20f)));line(9f,12f,21f,12f);outline(listOf(Offset(16f,7f),Offset(21f,12f),Offset(16f,17f))) }
+                Mark.CLOSE -> { line(6f,6f,18f,18f); line(18f,6f,6f,18f) }
                 Mark.STAR -> outline(listOf(Offset(12f,3f),Offset(15f,9f),Offset(21f,10f),Offset(17f,15f),Offset(18f,21f),Offset(12f,18f),Offset(6f,21f),Offset(7f,15f),Offset(3f,10f),Offset(9f,9f)), closed=true)
             }
         }
@@ -58,8 +61,24 @@ internal fun SoftCard(modifier: Modifier = Modifier, color: Color = Color.White,
     }
 }
 
+// Sentence case, no tracking: spaced capitals with Vietnamese diacritics are hard for early readers.
 @Composable internal fun Eyebrow(text: String, color: Color = Purple) {
-    Text(text, color = color, fontSize = 11.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Text(text, color = color, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+}
+
+// Filter/choice chip whose selected state does not rely on colour alone: it also shows a tick.
+@Composable internal fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label) }, shape = RoundedCornerShape(14.dp),
+        leadingIcon = if (selected) {{ LineIcon(Mark.CHECK, Modifier.size(16.dp), Purple) }} else null,
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Lilac, selectedLabelColor = Purple),
+        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = Muted.copy(alpha = .5f),
+            selectedBorderColor = Purple, selectedBorderWidth = 1.5.dp))
+}
+
+// Switch with a visible off state; the theme outline is too faint on white cards.
+@Composable internal fun ContrastSwitch(checked: Boolean) {
+    Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(
+        checkedTrackColor = Purple, uncheckedTrackColor = Color.White, uncheckedThumbColor = Muted, uncheckedBorderColor = Muted))
 }
 
 @Composable internal fun Heading(text: String) {
@@ -130,5 +149,20 @@ internal fun SoftCard(modifier: Modifier = Modifier, color: Color = Color.White,
 }
 
 internal fun levelLabel(level: String) = if (level == "BASIC") "Cơ bản" else "Mở rộng"
+// The one set of skill names used on every screen; matches the backend's labels.
+internal val SKILL_NAMES = listOf("DETAIL" to "Tìm thông tin", "SEQUENCE" to "Nhận biết trình tự", "MAIN_IDEA" to "Xác định ý chính")
+internal fun skillName(skill: String?) = SKILL_NAMES.firstOrNull { it.first == skill }?.second
 internal fun skillColor(skill: String) = when(skill) { "DETAIL" -> Lilac; "SEQUENCE" -> Mint; else -> Peach }
 internal fun skillInk(skill: String) = when(skill) { "DETAIL" -> Purple; "SEQUENCE" -> Color(0xFF35765F); else -> Color(0xFF9A572C) }
+
+// Reading text sizes a parent picks in the profile settings: the story, the question and the home message.
+internal enum class TextSize(val label: String, val body: TextUnit, val bodyLine: TextUnit, val prompt: TextUnit, val promptLine: TextUnit, val message: TextUnit) {
+    SMALL("Nhỏ", 17.sp, 27.sp, 19.sp, 28.sp, 15.sp),
+    MEDIUM("Vừa", 19.sp, 31.sp, 22.sp, 32.sp, 16.sp),
+    LARGE("Lớn", 25.sp, 38.sp, 26.sp, 38.sp, 22.sp);
+    companion object {
+        fun of(key: String?) = entries.find { it.name == key } ?: MEDIUM
+        // A server without textSize only has largeText.
+        fun of(s: ProfileSettings) = s.textSize?.let(::of) ?: if (s.largeText) LARGE else MEDIUM
+    }
+}
