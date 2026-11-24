@@ -44,7 +44,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Page(val label:String,val mark:Mark) {
-    HOME("Trang chủ",Mark.HOME), LIBRARY("Khám phá",Mark.BOOK), PROGRESS("Tiến độ",Mark.CHART)
+    HOME("Trang chủ",Mark.HOME), LIBRARY("Khám phá",Mark.BOOK),
+    GAMES("Trò chơi",Mark.GAME), PROGRESS("Tiến độ",Mark.CHART)
 }
 
 @Composable private fun LearningApp(vm:LearningViewModel=viewModel()) {
@@ -59,10 +60,21 @@ private enum class Page(val label:String,val mark:Mark) {
     }
     LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId,vm.editorOpen) { speech.stop() }
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    var gameTopic by rememberSaveable { mutableIntStateOf(0) }
+    var activeGame by rememberSaveable { mutableStateOf<GameKind?>(null) }
+    val inGame = vm.loggedIn && !vm.isTeacher && vm.profile != null && !vm.editorOpen &&
+        vm.lesson == null && page == Page.GAMES && activeGame != null
     // Go home only when the profile really changes. Resetting on every recreation (e.g. rotation) changed the
     // content key and threw away the lesson's current question.
     var pageProfile by rememberSaveable { mutableStateOf(vm.profile?.id) }
-    LaunchedEffect(vm.profile?.id) { if(vm.profile?.id!=pageProfile) { pageProfile=vm.profile?.id; page=Page.HOME } }
+    LaunchedEffect(vm.profile?.id) {
+        if (vm.profile?.id != pageProfile) {
+            pageProfile = vm.profile?.id
+            page = Page.HOME
+            gameTopic = 0
+            activeGame = null
+        }
+    }
     var confirmClose by remember { mutableStateOf(false) }
     var confirmAdvance by remember { mutableStateOf(false) }
     var childWants by remember { mutableStateOf(false) }
@@ -90,6 +102,8 @@ private enum class Page(val label:String,val mark:Mark) {
         vm.lesson!=null -> TopBarSpec(vm.lesson!!.title,{ if(!vm.busy) confirmClose=true },adult=false)
         page==Page.HOME -> TopBarSpec("Mây Học",null,adult=false,brand=true)
         page==Page.LIBRARY -> TopBarSpec("Góc khám phá",{ page=Page.HOME },adult=false)
+        inGame -> TopBarSpec(activeGame!!.label, { activeGame = null }, adult = false)
+        page == Page.GAMES -> TopBarSpec("Trò chơi", { page = Page.HOME }, adult = false)
         else -> TopBarSpec("Tiến độ của ${vm.profile?.name}",{ page=Page.HOME },adult=true)
     }
     BackHandler(enabled=bar.onBack!=null) { bar.onBack?.invoke() }
@@ -103,7 +117,7 @@ private enum class Page(val label:String,val mark:Mark) {
     Scaffold(containerColor=Paper,
         topBar={
             if(!inLesson) TopBar(bar) {
-                if(vm.loggedIn) Box {
+                if(vm.loggedIn && !inGame) Box {
                     IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
                     DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
                         if(vm.lesson==null && vm.profile!=null && !vm.editorOpen) {
@@ -116,7 +130,7 @@ private enum class Page(val label:String,val mark:Mark) {
             }
         },
         bottomBar={
-            if(vm.loggedIn && !vm.isTeacher && vm.profile!=null && vm.lesson==null && !vm.editorOpen) Surface(color=Color.White) {
+            if(vm.loggedIn && !vm.isTeacher && vm.profile!=null && vm.lesson==null && !vm.editorOpen && !inGame) Surface(color=Color.White) {
                 NavigationBar(containerColor=Color.White,tonalElevation=0.dp) {
                     Page.entries.forEach { item ->
                         NavigationBarItem(selected=page==item,onClick={if(item==Page.PROGRESS && page!=item) requireAdult{page=item} else page=item},
@@ -132,6 +146,7 @@ private enum class Page(val label:String,val mark:Mark) {
             if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm,speech,effects) }
             else if(inLesson) LessonScreen(vm,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
                 onEffect={ if(effects.enabled(vm.profile?.id)) effects.play(it) })
+            else if (inGame) GameScreen(gameTopics[gameTopic], activeGame!!, vm.textSize) { activeGame = null }
             else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
                 Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -143,6 +158,7 @@ private enum class Page(val label:String,val mark:Mark) {
                         vm.profile==null -> ProfilesScreen(vm) { requireAdult(vm::openNewProfile) }
                         page==Page.HOME -> HomeScreen(vm,::openRecommendation) { page=Page.LIBRARY }
                         page==Page.LIBRARY -> LibraryScreen(vm)
+                        page==Page.GAMES -> GamesLobby(gameTopic, { gameTopic = it }, { activeGame = it })
                         else -> ProgressScreen(vm.progress,vm.busy,vm::refresh,onSettings={requireAdult(vm::openEditProfile)})
                     }
                     Text("Bản mẫu nhóm 8 · Dữ liệu mô phỏng",Modifier.align(Alignment.CenterHorizontally).padding(top=6.dp,bottom=12.dp),style=MaterialTheme.typography.bodySmall,color=Muted)

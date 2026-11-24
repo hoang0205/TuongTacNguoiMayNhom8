@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.data.ProfileSettings
 
-internal enum class Mark { HOME, BOOK, CHART, PERSON, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, STAR, CLOSE }
+internal enum class Mark { HOME, BOOK, CHART, PERSON, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, STAR, CLOSE, GAME }
 
 @Composable
 internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = Purple) {
@@ -47,6 +47,13 @@ internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = 
                 Mark.SETTINGS -> { drawCircle(color,7f,Offset(12f,12f),style=Stroke(1.8f)); drawCircle(color,2.5f,Offset(12f,12f),style=Stroke(1.8f)); line(12f,2f,12f,5f);line(12f,19f,12f,22f);line(2f,12f,5f,12f);line(19f,12f,22f,12f) }
                 Mark.EXIT -> { outline(listOf(Offset(10f,4f),Offset(4f,4f),Offset(4f,20f),Offset(10f,20f)));line(9f,12f,21f,12f);outline(listOf(Offset(16f,7f),Offset(21f,12f),Offset(16f,17f))) }
                 Mark.CLOSE -> { line(6f,6f,18f,18f); line(18f,6f,6f,18f) }
+                Mark.GAME -> {
+                    drawRoundRect(color, Offset(3f, 6f), Size(18f, 12f), androidx.compose.ui.geometry.CornerRadius(5f), style = Stroke(1.8f))
+                    line(6.5f, 12f, 11.5f, 12f)
+                    line(9f, 9.5f, 9f, 14.5f)
+                    drawCircle(color, 1.2f, Offset(15f, 13.5f))
+                    drawCircle(color, 1.2f, Offset(17.5f, 10.5f))
+                }
                 Mark.STAR -> outline(listOf(Offset(12f,3f),Offset(15f,9f),Offset(21f,10f),Offset(17f,15f),Offset(18f,21f),Offset(12f,18f),Offset(6f,21f),Offset(7f,15f),Offset(3f,10f),Offset(9f,9f)), closed=true)
             }
         }
