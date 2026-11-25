@@ -30,6 +30,8 @@ class ApiController {
     Profile createProfile(@RequestBody ProfileService.ProfileInput input, Principal user) { return profileService.create(user.getName(), input); }
     @PutMapping("/profiles/{id}")
     Profile updateProfile(@PathVariable String id, @RequestBody ProfileService.ProfileInput input, Principal user) { return profileService.update(id, user.getName(), input); }
+    @DeleteMapping("/profiles/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void archiveProfile(@PathVariable String id, Principal user) { profileService.archive(id, user.getName()); }
     @GetMapping("/profiles/{id}/settings")
     ProfileSettings settings(@PathVariable String id, Principal user) { return profileService.settings(id, user.getName()); }
     @PutMapping("/profiles/{id}/settings")
@@ -38,6 +40,7 @@ class ApiController {
     }
     @GetMapping("/classes") List<ProfileAccess.ClassSummary> classes(Principal user) { return access.classesOf(user.getName()); }
     @GetMapping("/classes/{id}/profiles") List<Profile> classProfiles(@PathVariable long id, Principal user) { return access.classProfiles(id, user.getName()); }
+    @GetMapping("/classes/{id}/overview") LearningService.ClassOverview classOverview(@PathVariable long id, Principal user) { return service.classOverview(id, user.getName()); }
     @GetMapping("/lessons") List<Catalog.PublicLesson> lessons() { return catalog.lessons.stream().map(catalog::publicLesson).toList(); }
     @GetMapping("/lessons/{id}") Catalog.PublicLesson lesson(@PathVariable String id) { return catalog.publicLesson(catalog.get(id)); }
     @GetMapping("/profiles/{id}/progress") LearningService.Progress progress(@PathVariable String id, Principal user) { return service.progress(id, user.getName()); }

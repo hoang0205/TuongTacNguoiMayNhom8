@@ -40,16 +40,21 @@ class ProfileAccess {
     List<Profile> profilesOf(String username) { return profiles.findForCaregiver(account(username).id); }
     List<ClassSummary> classesOf(String username) {
         return classes.findByTeacherAccountIdOrderById(account(username).id).stream()
-            .map(c -> new ClassSummary(c.id, c.name, members.countByClassId(c.id))).toList();
+            .map(c -> new ClassSummary(c.id, c.name, members.countActiveByClassId(c.id))).toList();
     }
-    List<Profile> classProfiles(long classId, String username) {
+    SchoolClass requireClass(long classId, String username) {
         var c = classes.findById(classId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy lớp."));
         if (!c.teacherAccountId.equals(account(username).id)) throw error(HttpStatus.FORBIDDEN, "Bạn không phụ trách lớp này.");
+        return c;
+    }
+    List<Profile> classProfiles(long classId, String username) {
+        requireClass(classId, username);
         return profiles.findInClass(classId);
     }
     private boolean isCaregiver(Account a, String profileId) { return caregivers.existsByAccountIdAndProfileId(a.id, profileId); }
     private boolean teaches(Account a, String profileId) { return Account.TEACHER.equals(a.role) && members.taughtBy(a.id, profileId); }
     private void requireProfile(String profileId) {
-        if (!profiles.existsById(profileId)) throw error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ.");
+        var p = profiles.findById(profileId).filter(it -> !it.archived);
+        if (p.isEmpty()) throw error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ.");
     }
 }

@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ProfileService {
     record ProfileInput(String name, String avatar, String ageGroup) {}
-    record SettingsInput(String textSize, Boolean largeText, Boolean ttsEnabled, String goalSkill, String goalLevel, Integer version) {}
+    record SettingsInput(String textSize, Boolean largeText, Boolean ttsEnabled, Boolean reduceMotion, String goalSkill, String goalLevel, Integer version) {}
 
     static final int MAX_PROFILES = 10, MAX_NAME = 40;
     static final Set<String> AVATARS = Set.of("LILAC", "MINT", "PEACH");
@@ -32,7 +32,7 @@ class ProfileService {
     public Profile create(String username, ProfileInput in) {
         var account = access.account(username);
         if (!Account.PARENT.equals(account.role)) throw error(HttpStatus.FORBIDDEN, "Chỉ người chăm sóc mới tạo được hồ sơ cho trẻ.");
-        if (caregivers.countByAccountId(account.id) >= MAX_PROFILES)
+        if (caregivers.countActiveByAccountId(account.id) >= MAX_PROFILES)
             throw error(HttpStatus.BAD_REQUEST, "Mỗi tài khoản có tối đa " + MAX_PROFILES + " hồ sơ.");
         var p = new Profile(UUID.randomUUID().toString(), username, null, null);
         p.simulated = false; p.createdAt = Instant.now();
@@ -48,6 +48,13 @@ class ProfileService {
         var p = profiles.findById(profileId).orElseThrow();
         apply(p, in);
         return profiles.save(p);
+    }
+    @Transactional
+    public void archive(String profileId, String username) {
+        access.checkWrite(profileId, username);
+        var p = profiles.findById(profileId).orElseThrow();
+        p.archived = true;
+        profiles.save(p);
     }
     @Transactional
     public ProfileSettings settings(String profileId, String username) {
@@ -66,7 +73,9 @@ class ProfileService {
         if (s.version != in.version()) throw error(HttpStatus.CONFLICT, "Cấu hình vừa được thay đổi ở nơi khác. Hãy tải lại rồi lưu lại.");
         // An older app sends only largeText: turning it off from LARGE means MEDIUM, otherwise the size is kept.
         s.textSize = in.textSize() != null ? in.textSize() : in.largeText() ? "LARGE" : "LARGE".equals(s.textSize) ? "MEDIUM" : s.textSize;
-        s.largeText = "LARGE".equals(s.textSize); s.ttsEnabled = in.ttsEnabled(); s.goalSkill = in.goalSkill(); s.goalLevel = in.goalLevel();
+        s.largeText = "LARGE".equals(s.textSize); s.ttsEnabled = in.ttsEnabled();
+        if (in.reduceMotion() != null) s.reduceMotion = in.reduceMotion();
+        s.goalSkill = in.goalSkill(); s.goalLevel = in.goalLevel();
         s.updatedAt = Instant.now();
         return settings.saveAndFlush(s);
     }

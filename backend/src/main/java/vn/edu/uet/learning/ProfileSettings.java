@@ -11,6 +11,8 @@ public class ProfileSettings {
     @Column(nullable = false) public String textSize = "MEDIUM";
     public boolean largeText;
     public boolean ttsEnabled;
+    // Disables game fireworks and 3D card flip animations for sensory comfort (F16).
+    public boolean reduceMotion;
     // Optional goal; the app opens the library on it and shows it on the home screen.
     public String goalSkill;
     public String goalLevel;

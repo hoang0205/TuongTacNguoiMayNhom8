@@ -11,7 +11,8 @@ interface AccountRepository extends JpaRepository<Account, Long> {
 }
 interface ProfileSettingsRepository extends JpaRepository<ProfileSettings, String> {}
 interface CaregiverLinkRepository extends JpaRepository<CaregiverLink, Long> {
-    long countByAccountId(Long accountId);
+    @Query("select count(l) from CaregiverLink l, Profile p where l.profileId = p.id and l.accountId = :accountId and p.archived = false")
+    long countActiveByAccountId(Long accountId);
     boolean existsByAccountIdAndProfileId(Long accountId, String profileId);
     boolean existsByProfileId(String profileId);
 }
@@ -19,17 +20,18 @@ interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> {
     List<SchoolClass> findByTeacherAccountIdOrderById(Long teacherAccountId);
 }
 interface ClassMemberRepository extends JpaRepository<ClassMember, Long> {
-    long countByClassId(Long classId);
+    @Query("select count(m) from ClassMember m, Profile p where m.profileId = p.id and m.classId = :classId and p.archived = false")
+    long countActiveByClassId(Long classId);
     @Query("select count(m) > 0 from ClassMember m, SchoolClass c where m.classId = c.id and c.teacherAccountId = :teacherId and m.profileId = :profileId")
     boolean taughtBy(Long teacherId, String profileId);
 }
 interface ProfileRepository extends JpaRepository<Profile, String> {
-    @Query("select p from Profile p, CaregiverLink l where l.profileId = p.id and l.accountId = :accountId order by p.id")
+    @Query("select p from Profile p, CaregiverLink l where l.profileId = p.id and l.accountId = :accountId and p.archived = false order by p.id")
     List<Profile> findForCaregiver(Long accountId);
-    @Query("select p from Profile p, ClassMember m where m.profileId = p.id and m.classId = :classId order by p.id")
+    @Query("select p from Profile p, ClassMember m where m.profileId = p.id and m.classId = :classId and p.archived = false order by p.id")
     List<Profile> findInClass(Long classId);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Profile p where p.id = :id")
+    @Query("select p from Profile p where p.id = :id and p.archived = false")
     Optional<Profile> lockById(String id);
 }
 interface SubmissionRepository extends JpaRepository<Submission, Long> {

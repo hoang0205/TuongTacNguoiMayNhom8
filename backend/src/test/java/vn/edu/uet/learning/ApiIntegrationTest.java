@@ -237,6 +237,54 @@ class ApiIntegrationTest {
         for (int i = 0; i < ProfileService.MAX_PROFILES; i++) send("POST", "/api/profiles", user, Map.of("name", "Bé " + i), 201);
         send("POST", "/api/profiles", user, Map.of("name", "Bé thêm"), 400);
     }
+    @Test void reduceMotionSettingPersistsAndDefaultsFalse() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Dịu mắt"), 201)).get("id").asText();
+        assertFalse(mapper.readTree(send("GET", "/api/profiles/" + id + "/settings", user, null, 200)).get("reduceMotion").asBoolean());
+        var body = settings(false, true, null, null, 0); body.put("reduceMotion", true);
+        var saved = mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, body, 200));
+        assertTrue(saved.get("reduceMotion").asBoolean());
+        // Older client omitting reduceMotion keeps the existing value.
+        var kept = mapper.readTree(send("PUT", "/api/profiles/" + id + "/settings", user, settings(false, true, null, null, 1), 200));
+        assertTrue(kept.get("reduceMotion").asBoolean());
+    }
+    @Test void archiveProfileHidesItAndBlocksTeacher() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Tạm"), 201)).get("id").asText();
+        send("DELETE", "/api/profiles/" + id, "other-parent", null, 403);
+        send("DELETE", "/api/profiles/practice", "teacher", null, 403);
+        send("DELETE", "/api/profiles/" + id, user, null, 204);
+        assertEquals(0, mapper.readTree(send("GET", "/api/profiles", user, null, 200)).size());
+        send("GET", "/api/profiles/" + id + "/progress", user, null, 404);
+        send("PUT", "/api/profiles/" + id, user, Map.of("name", "Sửa"), 404);
+    }
+    @Test void progressIncludesRecentSubmissionsNewestFirst() throws Exception {
+        String user = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Lịch sử"), 201)).get("id").asText();
+        var first = catalog.lessons.get(0);
+        var second = catalog.lessons.get(1);
+        post(id, user, request(first, UUID.randomUUID(), true), 200);
+        post(id, user, request(second, UUID.randomUUID(), false), 200);
+        var recent = mapper.readTree(send("GET", "/api/profiles/" + id + "/progress", user, null, 200)).get("recentSubmissions");
+        assertEquals(2, recent.size());
+        assertEquals(second.id(), recent.get(0).get("lessonId").asText());
+        assertEquals(second.title(), recent.get(0).get("lessonTitle").asText());
+        assertEquals(0, recent.get(0).get("correct").asInt());
+        assertEquals(first.id(), recent.get(1).get("lessonId").asText());
+        assertEquals(first.questions().size(), recent.get(1).get("correct").asInt());
+    }
+    @Test void teacherSeesClassOverviewAndParentIsForbidden() throws Exception {
+        var classes = mapper.readTree(send("GET", "/api/classes", "teacher", null, 200));
+        long classId = classes.get(0).get("id").asLong();
+        var overview = mapper.readTree(send("GET", "/api/classes/" + classId + "/overview", "teacher", null, 200));
+        assertEquals(classId, overview.get("classId").asLong());
+        assertEquals(2, overview.get("studentCount").asInt());
+        assertTrue(overview.get("skills").size() >= 1);
+        assertTrue(overview.get("needsSupport").size() >= 1);
+        assertEquals("practice", overview.get("needsSupport").get(0).get("profileId").asText());
+        assertTrue(overview.get("hardestQuestions").size() >= 1);
+        send("GET", "/api/classes/" + classId + "/overview", "parent", null, 403);
+    }
     private String newParent() {
         String username = "creator-" + UUID.randomUUID();
         accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));

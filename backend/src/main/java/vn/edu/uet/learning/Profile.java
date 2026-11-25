@@ -17,6 +17,8 @@ public class Profile {
     // Age band only (6-7, 8-9, 10-11); no birth date is stored.
     public String ageGroup;
     public Instant createdAt;
+    // Soft-delete flag (F27): archived profiles are hidden from lists and rejected with 404.
+    public boolean archived;
     protected Profile() {}
     Profile(String id, String owner, String name, String description) {
         this.id = id; this.owner = owner; this.name = name; this.description = description; this.simulated = true;

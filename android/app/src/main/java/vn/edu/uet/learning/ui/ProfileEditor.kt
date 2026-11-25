@@ -38,11 +38,13 @@ internal fun goalLabel(s: ProfileSettings?): String? =
     var ageGroup by rememberSaveable { mutableStateOf(target?.ageGroup) }
     var textSize by rememberSaveable { mutableStateOf(stored?.let { TextSize.of(it) } ?: TextSize.MEDIUM) }
     var tts by rememberSaveable { mutableStateOf(stored?.ttsEnabled ?: true) }
+    var reduceMotion by rememberSaveable { mutableStateOf(stored?.reduceMotion ?: false) }
     var goalSkill by rememberSaveable { mutableStateOf(stored?.goalSkill) }
     var goalLevel by rememberSaveable { mutableStateOf(stored?.goalLevel) }
     var voice by rememberSaveable { mutableStateOf(storedVoice.voice) }
     var rate by rememberSaveable { mutableFloatStateOf(storedVoice.rate) }
     var sounds by rememberSaveable { mutableStateOf(effects.enabled(target?.id)) }
+    var confirmArchive by rememberSaveable { mutableStateOf(false) }
     val trimmed = name.trim()
 
     Column(Modifier.fillMaxSize()) {
@@ -77,6 +79,7 @@ internal fun goalLabel(s: ProfileSettings?): String? =
                 SwitchRow("Nghe đọc", "Hiện nút đọc to đoạn văn bằng giọng tiếng Việt của máy.", tts) { tts = it }
                 if (tts) VoiceOptions(speech, voice, rate, { voice = it }, { rate = it })
                 SwitchRow("Âm thanh hiệu ứng", "Tiếng cổ vũ khi xong bài và tiếng nhỏ khi hiện kết quả từng câu. Lưu trên máy này.", sounds) { sounds = it }
+                SwitchRow("Giảm chuyển động", "Tắt hiệu ứng pháo hoa và xoay thẻ trong trò chơi để trẻ đỡ phân tán.", reduceMotion) { reduceMotion = it }
             }
             SoftCard {
                 Text("Mục tiêu học", style = MaterialTheme.typography.titleMedium)
@@ -89,17 +92,44 @@ internal fun goalLabel(s: ProfileSettings?): String? =
                     listOf("BASIC", "EXTENDED").forEach { key -> SelectChip(levelLabel(key), goalLevel == key) { goalLevel = if (goalLevel == key) null else key } }
                 }
             }
+            if (target != null) {
+                SoftCard {
+                    Text("Quản lý hồ sơ và dữ liệu", style = MaterialTheme.typography.titleMedium)
+                    Text("Bạn có thể ngừng dùng và ẩn hồ sơ này khỏi danh sách. Kết quả cũ sẽ không còn hiển thị trong ứng dụng.",
+                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                    OutlinedButton(
+                        onClick = { confirmArchive = true },
+                        enabled = !vm.busy,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB3261E))
+                    ) { Text("Xóa hồ sơ này") }
+                }
+            }
         }
         Surface(color = Color.White, shadowElevation = 8.dp) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp)) {
                 PrimaryAction(if (vm.busy) "Đang lưu…" else if (target == null) "Tạo hồ sơ" else "Lưu thay đổi", !vm.busy && trimmed.isNotEmpty()) {
-                    vm.saveProfile(ProfileInput(trimmed, avatar, ageGroup), SettingsInput(textSize.name, textSize == TextSize.LARGE, tts, goalSkill, goalLevel, 0)) { id ->
+                    vm.saveProfile(ProfileInput(trimmed, avatar, ageGroup), SettingsInput(textSize.name, textSize == TextSize.LARGE, tts, reduceMotion, goalSkill, goalLevel, 0)) { id ->
                         speech.save(id, VoiceChoice(voice, rate))
                         effects.setEnabled(id, sounds)
                     }
                 }
             }
         }
+    }
+    if (confirmArchive && target != null) {
+        AlertDialog(
+            onDismissRequest = { confirmArchive = false },
+            title = { Text("Xóa hồ sơ ${target.name}?") },
+            text = { Text("Hồ sơ sẽ bị ẩn khỏi danh sách và không còn dùng để học trên tài khoản này.") },
+            confirmButton = {
+                TextButton(onClick = { confirmArchive = false; vm.archiveProfile(target.id) }) {
+                    Text("Xóa hồ sơ", color = Color(0xFFB3261E))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text("Giữ lại") } }
+        )
     }
 }
 

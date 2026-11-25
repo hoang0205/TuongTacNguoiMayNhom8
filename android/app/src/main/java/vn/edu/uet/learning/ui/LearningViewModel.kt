@@ -38,6 +38,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var classes by mutableStateOf<List<ClassSummary>>(emptyList()); private set
     var openedClass by mutableStateOf<ClassSummary?>(null); private set
     var classProfiles by mutableStateOf<List<LearnerProfile>>(emptyList()); private set
+    var classOverview by mutableStateOf<ClassOverview?>(null); private set
     var student by mutableStateOf<LearnerProfile?>(null); private set
     var studentProgress by mutableStateOf<Progress?>(null); private set
     val isTeacher get() = account?.role == "TEACHER"
@@ -46,6 +47,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var editorOpen by mutableStateOf(false); private set
     var editing by mutableStateOf<LearnerProfile?>(null); private set
     val ttsEnabled get() = settings?.ttsEnabled ?: true
+    val reduceMotion get() = settings?.reduceMotion ?: false
     // Elapsed realtime ignores wall-clock changes; the saved deadline does not outlive a reboot.
     private var adultUnlockedUntil = saved.get<Long>("adultUnlockedUntil") ?: 0L
     // SavedStateHandle retains an unchanged request for safe retries across recreation.
@@ -81,9 +83,10 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun refreshClasses() = run { classes = api!!.classes() }
     fun openClass(c: ClassSummary) = run {
         val loaded = api!!.classProfiles(c.id)
-        openedClass = c; classProfiles = loaded
+        val overview = try { api!!.classOverview(c.id) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        openedClass = c; classProfiles = loaded; classOverview = overview
     }
-    fun closeClass() { if (!busy) { openedClass = null; classProfiles = emptyList(); error = null } }
+    fun closeClass() { if (!busy) { openedClass = null; classProfiles = emptyList(); classOverview = null; error = null } }
     fun openStudent(p: LearnerProfile) = run {
         val loaded = api!!.progress(p.id)
         student = p; studentProgress = loaded
@@ -116,12 +119,20 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         val target = editing
         val stored = if (target == null) api!!.createProfile(input) else api!!.updateProfile(target.id, input)
         val current = if (target == null) api!!.settings(stored.id) else settings!!
-        val changed = SettingsInput(TextSize.of(current).name, current.largeText, current.ttsEnabled, current.goalSkill, current.goalLevel, current.version) != wanted.copy(version = current.version)
+        val changed = SettingsInput(TextSize.of(current).name, current.largeText, current.ttsEnabled, current.reduceMotion, current.goalSkill, current.goalLevel, current.version) != wanted.copy(version = current.version)
         val finalSettings = if (changed) api!!.saveSettings(stored.id, wanted.copy(version = current.version)) else current
         profiles = api!!.profiles()
         // The goal can change which lesson is suggested, so reload progress with the new settings.
         if (target != null) { profile = stored; applySettings(finalSettings); progress = api!!.progress(stored.id) }
         onSaved(stored.id)
+        editorOpen = false; editing = null
+    }
+    fun archiveProfile(profileId: String) = run {
+        api!!.archiveProfile(profileId)
+        profiles = api!!.profiles()
+        if (profile?.id == profileId) {
+            clearDraft(); saved.remove<String>("profileId"); profile = null; progress = null; settings = null
+        }
         editorOpen = false; editing = null
     }
     private fun applySettings(s: ProfileSettings) { settings = s; textSize = TextSize.of(s); saved["textSize"] = textSize.name }
@@ -152,7 +163,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         if (busy) return
         clearDraft(); lockAdult(); saved.remove<String>("profileId"); api = null; loggedIn = false
         profiles = emptyList(); lessons = emptyList(); profile = null; progress = null; error = null
-        account = null; classes = emptyList(); openedClass = null; classProfiles = emptyList(); student = null; studentProgress = null
+        account = null; classes = emptyList(); openedClass = null; classProfiles = emptyList(); classOverview = null; student = null; studentProgress = null
         settings = null; editorOpen = false; editing = null
     }
     fun dismissError() { error = null }

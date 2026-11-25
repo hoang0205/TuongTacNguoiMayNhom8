@@ -157,7 +157,7 @@ import vn.edu.uet.learning.data.*
     }
 }
 
-@Composable private fun StatCard(value:String,label:String,mark:Mark,color:Color,modifier:Modifier) {
+@Composable internal fun StatCard(value:String,label:String,mark:Mark,color:Color,modifier:Modifier) {
     SoftCard(modifier,color) {
         LineIcon(mark,color=Ink)
         Text(value,style=MaterialTheme.typography.headlineMedium)
@@ -267,6 +267,31 @@ private val NOT_DONE=LessonResult("",0,0,0)
         Text(progress.recommendation.title,style=MaterialTheme.typography.titleLarge)
         Text(progress.recommendation.reason,color=Color(0xFF5E577C))
     }
+    val recent=progress.recentSubmissions.orEmpty()
+    if(recent.isNotEmpty()) {
+        var showAll by rememberSaveable { mutableStateOf(false) }
+        val visible=if(showAll) recent else recent.take(5)
+        SoftCard {
+            Text("Lịch sử làm bài gần đây",style=MaterialTheme.typography.titleLarge)
+            Text("Ghi nhận mới nhất ở trên cùng để người lớn xem chi tiết từng lần học.",style=MaterialTheme.typography.bodySmall,color=Muted)
+            visible.forEachIndexed { idx, item ->
+                if(idx>0) HorizontalDivider(color=Line)
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                        Text(item.lessonTitle,fontWeight=FontWeight.SemiBold)
+                        Text("${skillName(item.skill) ?: item.skill} · ${levelLabel(item.level)} · ${if(item.mode=="AUDIO") "Nghe" else "Đọc"}",
+                            style=MaterialTheme.typography.bodySmall,color=Muted)
+                        Text("${assistanceLabel(item.assistance)} · ${formatSubmissionTime(item.createdAt)}",
+                            style=MaterialTheme.typography.bodySmall,color=Muted)
+                    }
+                    Box(Modifier.background(skillColor(item.skill),RoundedCornerShape(12.dp)).padding(horizontal=12.dp,vertical=6.dp)) {
+                        Text("${item.correct}/${item.total}",color=skillInk(item.skill),fontWeight=FontWeight.Bold)
+                    }
+                }
+            }
+            if(recent.size>5) TextButton(onClick={showAll=!showAll}) { Text(if(showAll) "Thu gọn" else "Xem tất cả (${recent.size})") }
+        }
+    }
     SoftCard {
         Text("Bối cảnh hỗ trợ",style=MaterialTheme.typography.titleMedium)
         Text("${progress.assistedAnswers} câu có trợ giúp nội dung\n${progress.unknownAssistanceAnswers} câu chưa rõ mức trợ giúp",color=Muted)
@@ -274,3 +299,16 @@ private val NOT_DONE=LessonResult("",0,0,0)
         OutlinedButton(onClick=onRefresh,enabled=!busy,modifier=Modifier.fillMaxWidth()) { Text("Cập nhật tiến độ") }
     }
 }
+
+private fun assistanceLabel(code:String)=when(code) {
+    "NONE" -> "Tự làm"
+    "HINT" -> "Có gợi ý"
+    "ADULT" -> "Người lớn hỗ trợ"
+    else -> "Chưa rõ trợ giúp"
+}
+
+private fun formatSubmissionTime(iso:String):String=try {
+    val instant=java.time.Instant.parse(iso)
+    java.time.format.DateTimeFormatter.ofPattern("dd/MM · HH:mm",java.util.Locale.forLanguageTag("vi-VN"))
+        .withZone(java.time.ZoneId.systemDefault()).format(instant)
+} catch(_:Exception) { iso }

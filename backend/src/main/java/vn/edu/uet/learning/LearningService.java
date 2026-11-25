@@ -20,9 +20,19 @@ class LearningService {
     record Feedback(String questionId, boolean correct, int correctIndex, String explanation) {}
     record SubmitResult(long submissionId, String requestId, int correct, int total, boolean saved, List<Feedback> feedback) {}
     record Progress(long completedActivities, int allAnswers, int assistedAnswers, int unknownAssistanceAnswers,
-        List<RecommendationEngine.Metric> metrics, RecommendationEngine.Suggestion recommendation, List<LessonResult> lessons) {}
+        List<RecommendationEngine.Metric> metrics, RecommendationEngine.Suggestion recommendation,
+        List<LessonResult> lessons, List<RecentSubmission> recentSubmissions) {}
     // Latest score of each lesson done at least once, for the lesson list and the journey.
     record LessonResult(String lessonId, int correct, int total, int attempts) {}
+    // Most recent scored submissions (newest first) for the adult progress history.
+    record RecentSubmission(long submissionId, String lessonId, String lessonTitle, String skill, String level,
+        String mode, String assistance, int correct, int total, Instant createdAt) {}
+    // Class-level analytics for teachers (F26).
+    record ClassSkillStat(String skill, String skillLabel, int validAnswers, int correctAnswers, double accuracy) {}
+    record StudentAlert(String profileId, String name, String reason) {}
+    record HardQuestion(String questionId, String lessonTitle, String prompt, int attempts, int wrongCount) {}
+    record ClassOverview(long classId, String className, int studentCount, int activeStudents, long totalActivities,
+        List<ClassSkillStat> skills, List<StudentAlert> needsSupport, List<HardQuestion> hardestQuestions) {}
 
     final ProfileRepository profiles;
     final SubmissionRepository submissions;
@@ -81,15 +91,73 @@ class LearningService {
         var all = answers.findByProfileIdOrderByCreatedAtAscIdAsc(id);
         var metrics = engine.metrics(all, Instant.now());
         var goal = settings.findById(id);
+        var scored = submissions.findByProfileIdAndResultIsNotNullOrderByIdAsc(id);
         return new Progress(submissions.countByProfileId(id), all.size(),
             (int) all.stream().filter(a -> Set.of("HINT", "ADULT").contains(a.assistance)).count(),
             (int) all.stream().filter(a -> "UNKNOWN".equals(a.assistance)).count(), metrics,
             engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null)),
-            lessonResults(id));
+            lessonResults(scored), recentSubmissions(scored));
     }
-    private List<LessonResult> lessonResults(String profileId) {
+    @Transactional(readOnly = true)
+    public ClassOverview classOverview(long classId, String user) {
+        var schoolClass = access.requireClass(classId, user);
+        var members = access.classProfiles(classId, user);
+        var now = Instant.now();
+        int activeStudents = 0;
+        long totalActivities = 0;
+        Map<String, int[]> skillTotals = new LinkedHashMap<>();
+        for (var s : List.of("DETAIL", "SEQUENCE", "MAIN_IDEA")) skillTotals.put(s, new int[2]);
+        List<StudentAlert> needsSupport = new ArrayList<>();
+        // Track first response per student+question so retries do not skew class difficulty.
+        Map<String, int[]> questionTotals = new HashMap<>();
+        for (var p : members) {
+            long count = submissions.countByProfileId(p.id);
+            if (count > 0) { activeStudents++; totalActivities += count; }
+            var all = answers.findByProfileIdOrderByCreatedAtAscIdAsc(p.id);
+            var metrics = engine.metrics(all, now);
+            for (var m : metrics) {
+                var totals = skillTotals.computeIfAbsent(m.skill(), k -> new int[2]);
+                totals[0] += m.validAnswers();
+                totals[1] += m.correctAnswers();
+            }
+            var goal = settings.findById(p.id);
+            var suggestion = engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null));
+            if ("REINFORCE".equals(suggestion.type())) {
+                needsSupport.add(new StudentAlert(p.id, p.name, suggestion.reason()));
+            }
+            Map<String, Answer> firstPerQuestion = new LinkedHashMap<>();
+            for (var a : all) firstPerQuestion.putIfAbsent(a.questionId + ":" + a.version, a);
+            for (var a : firstPerQuestion.values()) {
+                var qt = questionTotals.computeIfAbsent(a.questionId, k -> new int[2]);
+                qt[0]++;
+                if (!a.correct) qt[1]++;
+            }
+        }
+        List<ClassSkillStat> skills = skillTotals.entrySet().stream()
+            .filter(e -> e.getValue()[0] > 0)
+            .map(e -> {
+                int valid = e.getValue()[0], correct = e.getValue()[1];
+                return new ClassSkillStat(e.getKey(), RecommendationEngine.label(e.getKey()), valid, correct, (double) correct / valid);
+            }).toList();
+        Map<String, String[]> questionMeta = new HashMap<>();
+        for (var l : catalog.lessons) {
+            for (var q : l.questions()) questionMeta.put(q.id(), new String[] { l.title(), q.prompt() });
+        }
+        List<HardQuestion> hardest = questionTotals.entrySet().stream()
+            .filter(e -> e.getValue()[1] > 0 && questionMeta.containsKey(e.getKey()))
+            .sorted(Comparator.<Map.Entry<String, int[]>>comparingInt(e -> e.getValue()[1]).reversed()
+                .thenComparingDouble(e -> (double) (e.getValue()[0] - e.getValue()[1]) / e.getValue()[0])
+                .thenComparing(Map.Entry::getKey))
+            .limit(3)
+            .map(e -> {
+                var meta = questionMeta.get(e.getKey());
+                return new HardQuestion(e.getKey(), meta[0], meta[1], e.getValue()[0], e.getValue()[1]);
+            }).toList();
+        return new ClassOverview(schoolClass.id, schoolClass.name, members.size(), activeStudents, totalActivities, skills, needsSupport, hardest);
+    }
+    private List<LessonResult> lessonResults(List<Submission> scored) {
         var latest = new LinkedHashMap<String, LessonResult>();
-        for (var s : submissions.findByProfileIdAndResultIsNotNullOrderByIdAsc(profileId)) {
+        for (var s : scored) {
             try {
                 var r = mapper.readValue(s.result, SubmitResult.class);
                 var before = latest.get(s.lessonId);
@@ -97,6 +165,22 @@ class LearningService {
             } catch (Exception e) { throw new IllegalStateException(e); }
         }
         return List.copyOf(latest.values());
+    }
+    private List<RecentSubmission> recentSubmissions(List<Submission> scored) {
+        Map<String, Catalog.Lesson> byId = new HashMap<>();
+        for (var l : catalog.lessons) byId.put(l.id(), l);
+        List<RecentSubmission> list = new ArrayList<>();
+        for (int i = scored.size() - 1; i >= 0 && list.size() < 10; i--) {
+            var s = scored.get(i);
+            try {
+                var r = mapper.readValue(s.result, SubmitResult.class);
+                var l = byId.get(s.lessonId);
+                list.add(new RecentSubmission(s.id, s.lessonId, l != null ? l.title() : s.lessonId,
+                    l != null ? l.skill() : "DETAIL", l != null ? l.level() : "BASIC",
+                    s.mode, s.assistance, r.correct(), r.total(), s.createdAt));
+            } catch (Exception e) { throw new IllegalStateException(e); }
+        }
+        return list;
     }
     private String json(Object value) {
         try { return mapper.writeValueAsString(value); } catch (Exception e) { throw new IllegalStateException(e); }

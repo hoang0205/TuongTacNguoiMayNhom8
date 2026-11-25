@@ -146,7 +146,7 @@ private enum class Page(val label:String,val mark:Mark) {
             if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm,speech,effects) }
             else if(inLesson) LessonScreen(vm,speech=speech,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
                 onEffect={ if(effects.enabled(vm.profile?.id)) effects.play(it) })
-            else if (inGame) GameScreen(gameTopics[gameTopic], activeGame!!, vm.textSize) { activeGame = null }
+            else if (inGame) GameScreen(gameTopics[gameTopic], activeGame!!, vm.textSize, vm.reduceMotion) { activeGame = null }
             else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
                 Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
                     verticalArrangement=Arrangement.spacedBy(18.dp)) {

@@ -73,12 +73,12 @@ internal fun GamesLobby(topicIndex: Int, onTopic: (Int) -> Unit, onPlay: (GameKi
 }
 
 @Composable
-internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, onExit: () -> Unit) {
+internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, reduceMotion: Boolean = false, onExit: () -> Unit) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     var score by rememberSaveable { mutableIntStateOf(0) }
     var practice by rememberSaveable(topic.title, kind) { mutableStateOf(true) }
     var celebrating by remember(topic.title, kind, practice, index) { mutableStateOf(false) }
-    val celebrate = { celebrating = true }
+    val celebrate = { if (!reduceMotion) celebrating = true }
     val count = topic.rounds(kind)
     val scroll = rememberScrollState()
     LaunchedEffect(practice, index) { scroll.scrollTo(0) }
@@ -103,14 +103,14 @@ internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, on
                         WordPuzzle("Chạm “bút”, rồi chạm “chì”.", listOf("bút", "chì"), listOf("chì", "bút")), textSize, celebrate
                     ) { practice = false }
                     GameKind.CARDS -> CardRound(
-                        WordCard("Đôi bạn", "Hai người bạn.", "Đôi bạn cùng đọc sách."), textSize
+                        WordCard("Đôi bạn", "Hai người bạn.", "Đôi bạn cùng đọc sách."), textSize, reduceMotion
                     ) { practice = false }
                     GameKind.SPELL -> SpellRound(
                         SpellingPuzzle("Chọn chữ b để điền vào “__ông hoa”.", listOf("d", "b"), "b", "Em vừa ghép được “bông hoa”."), textSize, celebrate
                     ) { practice = false }
                 }
             } else if (kind == GameKind.CARDS) {
-                FlashDeck(topic.cards, textSize, onExit) { scroll.scrollTo(0) }
+                FlashDeck(topic.cards, textSize, reduceMotion, onExit) { scroll.scrollTo(0) }
             } else if (index == count) {
                 SoftCard(color = Lilac) {
                     LineIcon(Mark.STAR)
@@ -250,6 +250,7 @@ private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onCorrect: () -> Unit
 private fun FlashDeck(
     cards: List<WordCard>,
     size: TextSize,
+    reduceMotion: Boolean,
     onExit: () -> Unit,
     scrollToTop: suspend () -> Unit
 ) {
@@ -290,7 +291,7 @@ private fun FlashDeck(
     }
     LinearProgressIndicator(progress = { rated.size.toFloat() / order.size }, modifier = Modifier.fillMaxWidth())
     key(id) {
-        CardRound(cards[id], size) { remembered ->
+        CardRound(cards[id], size, reduceMotion) { remembered ->
             known = ArrayList(if (remembered) (known + id).distinct() else known - id)
             rated = ArrayList((rated + id).distinct())
             val next = (1..order.size).map { (position + it) % order.size }.firstOrNull { order[it] !in rated }
@@ -304,17 +305,17 @@ private fun FlashDeck(
 }
 
 @Composable
-private fun CardRound(card: WordCard, size: TextSize, onNext: (Boolean) -> Unit) {
+private fun CardRound(card: WordCard, size: TextSize, reduceMotion: Boolean, onNext: (Boolean) -> Unit) {
     var revealed by rememberSaveable { mutableStateOf(false) }
     val angle by animateFloatAsState(
         targetValue = if (revealed) 180f else 0f,
-        animationSpec = tween(240),
+        animationSpec = tween(if (reduceMotion) 0 else 240),
         label = "Lật thẻ"
     )
-    val back = angle >= 90f
+    val back = if (reduceMotion) revealed else angle >= 90f
     Surface(
         onClick = { revealed = !revealed },
-        modifier = Modifier.fillMaxWidth().graphicsLayer {
+        modifier = if (reduceMotion) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().graphicsLayer {
             rotationY = if (back) angle - 180f else angle
             cameraDistance = 14f * density
         },
