@@ -10,7 +10,7 @@ data class ProfileSettings(val textSize: String?, val largeText: Boolean, val tt
 data class SettingsInput(val textSize: String, val largeText: Boolean, val ttsEnabled: Boolean, val goalSkill: String?, val goalLevel: String?, val version: Int)
 data class Question(val id: String, val version: Int, val prompt: String, val options: List<String>)
 data class Lesson(val id: String, val title: String, val skill: String, val skillLabel: String,
-    val level: String, val content: String, val questions: List<Question>)
+    val level: String, val content: String, val questions: List<Question>, val source: String? = null)
 data class Choice(val questionId: String, val version: Int, val selectedIndex: Int)
 data class SubmitRequest(val requestId: String, val lessonId: String, val mode: String,
     val assistance: String, val answers: List<Choice>)

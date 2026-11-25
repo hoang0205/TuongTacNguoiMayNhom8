@@ -89,7 +89,7 @@ import kotlinx.coroutines.delay
                             question.options.forEachIndexed { index,text -> OptionRow(index,text,vm.choices[question.id]==index,!vm.locked && !vm.busy,size,line) { vm.choose(question.id,index) } }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                 OutlinedButton(onClick={showStory=true},modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
-                                    LineIcon(Mark.BOOK,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Xem lại truyện")
+                                    LineIcon(Mark.BOOK,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Xem lại bài đọc")
                                 }
                                 OutlinedButton(onClick=vm::help,enabled=!vm.locked && !vm.busy,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
                                     LineIcon(Mark.HELP,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Em cần giúp")
@@ -97,7 +97,7 @@ import kotlinx.coroutines.delay
                             }
                             if(vm.helped) SoftCard(color=Peach) {
                                 Text("Mình thử từng bước nhé",style=MaterialTheme.typography.titleMedium)
-                                Text("Bấm “Xem lại truyện” để đọc lại, chọn một đáp án rồi sang câu tiếp. Em có thể nhờ người lớn đọc lại hướng dẫn.",fontSize=size,lineHeight=line)
+                                Text("Bấm “Xem lại bài đọc” để đọc lại, chọn một đáp án rồi sang câu tiếp. Em có thể nhờ người lớn đọc lại hướng dẫn.",fontSize=size,lineHeight=line)
                             }
                         }
                         else -> {
@@ -175,7 +175,7 @@ import kotlinx.coroutines.delay
 private fun stepLabel(vm:LearningViewModel,step:Int,count:Int)=when {
     vm.result!=null -> "Hoàn thành"
     vm.paused -> "Đang tạm nghỉ"
-    step==0 -> "Đọc truyện"
+    step==0 -> "Bài đọc"
     step<=count -> "Câu $step/$count"
     else -> "Xem lại bài"
 }

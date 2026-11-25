@@ -478,5 +478,215 @@
         "explanation": "Bài kể cả nhà phối hợp đi qua lối đọng nước."
       }
     ]
+  },
+  {
+    "id": "poem-ban-tay-co-giao",
+    "title": "Bàn tay cô giáo",
+    "skill": "SEQUENCE",
+    "skillLabel": "Nhận biết trình tự",
+    "level": "BASIC",
+    "content": "Một tờ giấy trắng\nCô gấp cong cong\nThoắt cái đã xong\nChiếc thuyền xinh quá!\n\nMột tờ giấy đỏ\nMềm mại tay cô\nMặt trời đã phô\nNhiều tia nắng toả.",
+    "questions": [
+      {
+        "id": "poem-ban-tay-co-giao-q1",
+        "version": 1,
+        "prompt": "Cô dùng tờ giấy màu nào trước?",
+        "options": [
+          "Đỏ",
+          "Trắng",
+          "Xanh"
+        ],
+        "correctIndex": 1,
+        "explanation": "Khổ đầu kể về tờ giấy trắng. Sang khổ sau cô mới dùng giấy đỏ."
+      },
+      {
+        "id": "poem-ban-tay-co-giao-q2",
+        "version": 1,
+        "prompt": "Hình nào xuất hiện sau chiếc thuyền?",
+        "options": [
+          "Mặt trời",
+          "Cánh diều",
+          "Đám mây"
+        ],
+        "correctIndex": 0,
+        "explanation": "Chiếc thuyền xuất hiện ở khổ đầu, mặt trời xuất hiện ở khổ sau."
+      }
+    ],
+    "source": "Trích thơ Nguyễn Trọng Hoàn · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang 59."
+  },
+  {
+    "id": "poem-ngay-em-vao-doi",
+    "title": "Ngày em vào Đội",
+    "skill": "DETAIL",
+    "skillLabel": "Tìm thông tin",
+    "level": "EXTENDED",
+    "content": "Chị đã qua tuổi Đoàn\nEm hôm nay vào Đội\nMàu khăn đỏ dắt em\nBước qua thời thơ dại.\n\nMàu khăn tuổi thiếu niên\nSuốt đời tươi thắm mãi\nNhư lời ru vời vợi\nChẳng bao giờ cách xa.",
+    "questions": [
+      {
+        "id": "poem-ngay-em-vao-doi-q1",
+        "version": 1,
+        "prompt": "Trong lời chị, điều gì dắt em bước qua thời thơ dại?",
+        "options": [
+          "Lời ru",
+          "Lá cờ",
+          "Màu khăn đỏ"
+        ],
+        "correctIndex": 2,
+        "explanation": "Hai dòng cuối khổ đầu nói màu khăn đỏ dắt em bước qua thời thơ dại."
+      },
+      {
+        "id": "poem-ngay-em-vao-doi-q2",
+        "version": 1,
+        "prompt": "Ở khổ thứ hai, màu khăn được ví với điều gì?",
+        "options": [
+          "Lời ru",
+          "Ngọn lửa",
+          "Ánh nắng"
+        ],
+        "correctIndex": 0,
+        "explanation": "Từ “như” nối hình ảnh màu khăn với lời ru."
+      }
+    ],
+    "source": "Trích thơ Xuân Quỳnh · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang 70."
+  },
+  {
+    "id": "poem-nguong-cua",
+    "title": "Ngưỡng cửa",
+    "skill": "SEQUENCE",
+    "skillLabel": "Nhận biết trình tự",
+    "level": "EXTENDED",
+    "content": "Nơi ấy ai cũng quen\nNgay từ thời tấm bé\nKhi tay bà, tay mẹ\nCòn dắt vòng đi men.\n\nNơi bố mẹ ngày đêm\nLúc nào qua cũng vội\nNơi bạn bè chạy tới\nThường lúc nào cũng vui.\n\nNơi ấy đã đưa tôi\nBuổi đầu tiên đến lớp\nNay con đường xa tắp\nVẫn đang chờ tôi đi.",
+    "questions": [
+      {
+        "id": "poem-nguong-cua-q1",
+        "version": 1,
+        "prompt": "Trước buổi đầu đến lớp, bạn nhỏ đã làm gì bên ngưỡng cửa?",
+        "options": [
+          "Đi xa một mình",
+          "Tập đi với bà và mẹ",
+          "Đón các bạn vào lớp"
+        ],
+        "correctIndex": 1,
+        "explanation": "Từ thời tấm bé, bạn đã được bà và mẹ dắt đi men."
+      },
+      {
+        "id": "poem-nguong-cua-q2",
+        "version": 1,
+        "prompt": "Dòng nào đưa lời kể từ buổi đầu đến lớp về hiện tại?",
+        "options": [
+          "“Ngay từ thời tấm bé”",
+          "“Nơi bạn bè chạy tới”",
+          "“Nay con đường xa tắp”"
+        ],
+        "correctIndex": 2,
+        "explanation": "Từ “nay” chuyển lời kể về hiện tại, khi con đường vẫn đang chờ bạn bước tiếp."
+      }
+    ],
+    "source": "Trích thơ Vũ Quần Phương · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang 82."
+  },
+  {
+    "id": "poem-khi-ca-nha-be-ti",
+    "title": "Khi cả nhà bé tí",
+    "skill": "MAIN_IDEA",
+    "skillLabel": "Xác định ý chính",
+    "level": "EXTENDED",
+    "content": "Khi bố còn bé tí\nCó thích lái ô tô\nCó say mê sửa đồ\nCó hay xem bóng đá?\n\nKhi mẹ còn bé tí\nCó mải ngồi cắm hoa\nThích ra chợ gần nhà\nTối khuya ôm cuốn sách?",
+    "questions": [
+      {
+        "id": "poem-khi-ca-nha-be-ti-q1",
+        "version": 1,
+        "prompt": "Em bé muốn biết điều gì về bố mẹ?",
+        "options": [
+          "Ngày nhỏ bố mẹ thích làm gì",
+          "Bố mẹ đang đi đâu",
+          "Bố mẹ sẽ tặng quà gì"
+        ],
+        "correctIndex": 0,
+        "explanation": "Cả hai khổ đều hỏi về sở thích của bố hoặc mẹ khi còn bé."
+      },
+      {
+        "id": "poem-khi-ca-nha-be-ti-q2",
+        "version": 1,
+        "prompt": "Vì sao cả hai khổ đều kết thúc bằng dấu hỏi?",
+        "options": [
+          "Em đang dặn bố mẹ",
+          "Em tò mò về tuổi thơ của bố mẹ",
+          "Em đang kể một việc đã biết rõ"
+        ],
+        "correctIndex": 1,
+        "explanation": "Em hình dung nhiều việc rồi hỏi, vì muốn biết bố mẹ hồi nhỏ ra sao."
+      }
+    ],
+    "source": "Trích thơ Huỳnh Mai Liên · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang 90."
+  },
+  {
+    "id": "poem-toi-yeu-em-toi",
+    "title": "Tôi yêu em tôi",
+    "skill": "MAIN_IDEA",
+    "skillLabel": "Xác định ý chính",
+    "level": "BASIC",
+    "content": "Tôi yêu em tôi\nNó cười rúc rích\nMỗi khi tôi đùa\nNó vui, nó thích.",
+    "questions": [
+      {
+        "id": "poem-toi-yeu-em-toi-q1",
+        "version": 1,
+        "prompt": "Tình cảm nào nổi bật trong khổ thơ?",
+        "options": [
+          "Lo lắng cho em",
+          "Giận em",
+          "Yêu thương em"
+        ],
+        "correctIndex": 2,
+        "explanation": "Bạn nhỏ nói mình yêu em và kể lại niềm vui khi hai bạn nhỏ chơi đùa."
+      },
+      {
+        "id": "poem-toi-yeu-em-toi-q2",
+        "version": 1,
+        "prompt": "Tên nào hợp với cả bốn dòng thơ?",
+        "options": [
+          "Vui đùa cùng em",
+          "Một buổi đến trường",
+          "Chuyến đi xa"
+        ],
+        "correctIndex": 0,
+        "explanation": "Tiếng cười của em và trò đùa của bạn nhỏ cùng nói về niềm vui bên nhau."
+      }
+    ],
+    "source": "Trích thơ Phạm Hổ · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang 104."
+  },
+  {
+    "id": "poem-con-duong-cua-be",
+    "title": "Con đường của bé",
+    "skill": "DETAIL",
+    "skillLabel": "Tìm thông tin",
+    "level": "BASIC",
+    "content": "Đường của chú phi công\nLẫn trong mây cao tít\nKhắp những vùng trời xanh\nNhững vì sao chi chít.\n\nĐường của chú hải quân\nMênh mông trên biển cả\nTới những vùng đảo xa\nVà những bờ bến lạ.",
+    "questions": [
+      {
+        "id": "poem-con-duong-cua-be-q1",
+        "version": 1,
+        "prompt": "Ai có con đường lẫn trong mây?",
+        "options": [
+          "Chú hải quân",
+          "Chú phi công",
+          "Bác lái tàu"
+        ],
+        "correctIndex": 1,
+        "explanation": "Hai dòng đầu cho biết đường của chú phi công ở trong mây cao."
+      },
+      {
+        "id": "poem-con-duong-cua-be-q2",
+        "version": 1,
+        "prompt": "Con đường của chú hải quân đưa chú tới đâu?",
+        "options": [
+          "Rừng sâu",
+          "Đỉnh núi",
+          "Đảo xa"
+        ],
+        "correctIndex": 2,
+        "explanation": "Khổ thơ thứ hai nhắc đến những vùng đảo xa và những bờ bến lạ."
+      }
+    ],
+    "source": "Trích thơ Thanh Thảo · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang 124."
   }
 ]

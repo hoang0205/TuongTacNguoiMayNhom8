@@ -30,14 +30,24 @@ private val printedWord = Regex("\\S+")
 @Composable
 internal fun ReadingPanel(vm: LearningViewModel, speech: ReadAloud, onRead: (List<String>) -> Unit) {
     val story = vm.lesson ?: return
-    val sentences = remember(story.content) { story.content.trim().split(sentenceBreak).filter { it.isNotBlank() } }
-    var focus by rememberSaveable(story.id) { mutableStateOf(false) }
-    var index by rememberSaveable(story.id) { mutableIntStateOf(0) }
-    var rate by rememberSaveable(story.id) { mutableFloatStateOf(speech.choice(vm.profile?.id).rate) }
-    val textSize = vm.textSize
     StoryPicture(story.id)
-    if (!vm.ttsEnabled || sentences.isEmpty()) {
-        Text(story.content, fontSize = textSize.body, lineHeight = textSize.bodyLine)
+    story.source?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Muted) }
+    ReadingPassage(story.id, story.content, vm.textSize, vm.ttsEnabled, speech, speech.choice(vm.profile?.id).rate,
+        onFollow = { vm.selectPresentationMode("AUDIO") }, onRead = onRead)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReadingPassage(
+    id: String, content: String, textSize: TextSize, ttsEnabled: Boolean, speech: ReadAloud,
+    initialRate: Float, onFollow: () -> Unit, onRead: (List<String>) -> Unit
+) {
+    val sentences = remember(content) { content.trim().split(sentenceBreak).filter { it.isNotBlank() } }
+    var focus by rememberSaveable(id) { mutableStateOf(false) }
+    var index by rememberSaveable(id) { mutableIntStateOf(0) }
+    var rate by rememberSaveable(id) { mutableFloatStateOf(initialRate) }
+    if (!ttsEnabled || sentences.isEmpty()) {
+        Text(content, fontSize = textSize.body, lineHeight = textSize.bodyLine)
         return
     }
 
@@ -46,8 +56,8 @@ internal fun ReadingPanel(vm: LearningViewModel, speech: ReadAloud, onRead: (Lis
         SelectChip("Từng câu", focus) { speech.stop(); focus = true }
     }
     if (!focus) {
-        Text(story.content, fontSize = textSize.body, lineHeight = textSize.bodyLine)
-        PrimaryAction("Nghe cả đoạn") { onRead(listOf(story.content)) }
+        Text(content, fontSize = textSize.body, lineHeight = textSize.bodyLine)
+        PrimaryAction("Nghe cả đoạn") { onRead(listOf(content)) }
         return
     }
 
@@ -55,7 +65,7 @@ internal fun ReadingPanel(vm: LearningViewModel, speech: ReadAloud, onRead: (Lis
     val parts = remember(sentence) { printedWord.findAll(sentence).toList() }
     val words = remember(parts) { parts.map { it.value } }
     fun listen(start: Int, single: Boolean) {
-        if (speech.follow(words, start, single, rate)) vm.selectPresentationMode("AUDIO")
+        if (speech.follow(words, start, single, rate)) onFollow()
     }
     Eyebrow("Câu ${index + 1} / ${sentences.size}")
     val current = speech.activeWord?.let(parts::getOrNull)
@@ -86,7 +96,7 @@ internal fun ReadingPanel(vm: LearningViewModel, speech: ReadAloud, onRead: (Lis
     } else {
         Text(sentence, fontSize = textSize.body, lineHeight = textSize.bodyLine)
         Text("Để nghe từng tiếng, hãy bật giọng đọc tiếng Việt trên điện thoại.", color = Muted)
-        OutlinedButton(onClick = { onRead(listOf(story.content)) }) { Text("Nghe cả đoạn") }
+        OutlinedButton(onClick = { onRead(listOf(content)) }) { Text("Nghe cả đoạn") }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(enabled = index > 0, onClick = { speech.stop(); index-- }) { Text("Câu trước") }

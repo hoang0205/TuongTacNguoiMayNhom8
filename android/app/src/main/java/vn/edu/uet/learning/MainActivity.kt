@@ -134,7 +134,7 @@ private enum class Page(val label:String,val mark:Mark) {
                 NavigationBar(containerColor=Color.White,tonalElevation=0.dp) {
                     Page.entries.forEach { item ->
                         NavigationBarItem(selected=page==item,onClick={if(item==Page.PROGRESS && page!=item) requireAdult{page=item} else page=item},
-                            icon={LineIcon(item.mark,color=if(page==item) Purple else Muted)},label={Text(item.label)},
+                            icon={ if (item == Page.LIBRARY) BookSymbol(BookActivity.READ, Modifier.size(28.dp)) else LineIcon(item.mark,color=if(page==item) Purple else Muted) },label={Text(item.label)},
                             colors=NavigationBarItemDefaults.colors(indicatorColor=Lilac,selectedTextColor=Purple,unselectedTextColor=Muted))
                     }
                 }
@@ -157,7 +157,7 @@ private enum class Page(val label:String,val mark:Mark) {
                         vm.isTeacher -> TeacherScreen(vm)
                         vm.profile==null -> ProfilesScreen(vm) { requireAdult(vm::openNewProfile) }
                         page==Page.HOME -> HomeScreen(vm,::openRecommendation) { page=Page.LIBRARY }
-                        page==Page.LIBRARY -> LibraryScreen(vm)
+                        page==Page.LIBRARY -> ExploreLibrary(vm, speech)
                         page==Page.GAMES -> GamesLobby(gameTopic, { gameTopic = it }, { activeGame = it })
                         else -> ProgressScreen(vm.progress,vm.busy,vm::refresh,onSettings={requireAdult(vm::openEditProfile)})
                     }

@@ -1,7 +1,10 @@
 package vn.edu.uet.learning.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -13,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +26,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 internal fun GamesLobby(topicIndex: Int, onTopic: (Int) -> Unit, onPlay: (GameKind) -> Unit) {
@@ -69,6 +77,8 @@ internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, on
     var index by rememberSaveable { mutableIntStateOf(0) }
     var score by rememberSaveable { mutableIntStateOf(0) }
     var practice by rememberSaveable(topic.title, kind) { mutableStateOf(true) }
+    var celebrating by remember(topic.title, kind, practice, index) { mutableStateOf(false) }
+    val celebrate = { celebrating = true }
     val count = topic.rounds(kind)
     val scroll = rememberScrollState()
     LaunchedEffect(practice, index) { scroll.scrollTo(0) }
@@ -78,46 +88,100 @@ internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, on
         index++
     }
 
-    Column(
-        Modifier.widthIn(max = 840.dp).fillMaxSize().verticalScroll(scroll).padding(horizontal = 22.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Eyebrow(topic.title)
-        if (practice) {
-            Heading("Thử một lượt")
-            Text("Lượt này để em làm quen.", color = Muted)
-            GameAction("Bỏ qua hướng dẫn") { practice = false }
-            when (kind) {
-                GameKind.BUILD -> BuildRound(
-                    WordPuzzle("Chạm “bút”, rồi chạm “chì”.", listOf("bút", "chì"), listOf("chì", "bút")), textSize
-                ) { practice = false }
-                GameKind.CARDS -> CardRound(
-                    WordCard("Đôi bạn", "Hai người bạn.", "Đôi bạn cùng đọc sách."), textSize
-                ) { practice = false }
-                GameKind.SPELL -> SpellRound(
-                    SpellingPuzzle("Chọn chữ b để điền vào “__ông hoa”.", listOf("d", "b"), "b", "Em vừa ghép được “bông hoa”."), textSize
-                ) { practice = false }
-            }
-        } else if (kind == GameKind.CARDS) {
-            FlashDeck(topic.cards, textSize, onExit) { scroll.scrollTo(0) }
-        } else if (index == count) {
-            SoftCard(color = Lilac) {
-                LineIcon(Mark.STAR)
-                Heading("Em đã hoàn thành!")
-                Text(
-                    "Em trả lời đúng ngay lần đầu ở $score/$count câu.",
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                PrimaryAction("Chơi lại") { score = 0; index = 0 }
-                GameAction("Chọn trò khác", onClick = onExit)
-            }
-        } else {
-            Pill("Câu ${index + 1}/$count")
-            key(index) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 840.dp).fillMaxSize().verticalScroll(scroll).padding(horizontal = 22.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Eyebrow(topic.title)
+            if (practice) {
+                Heading("Thử một lượt")
+                Text("Lượt này để em làm quen.", color = Muted)
+                GameAction("Bỏ qua hướng dẫn") { practice = false }
                 when (kind) {
-                    GameKind.BUILD -> BuildRound(topic.puzzles[index], textSize, ::finishRound)
-                    GameKind.CARDS -> Unit // Handled by FlashDeck above.
-                    GameKind.SPELL -> SpellRound(topic.spelling[index], textSize, ::finishRound)
+                    GameKind.BUILD -> BuildRound(
+                        WordPuzzle("Chạm “bút”, rồi chạm “chì”.", listOf("bút", "chì"), listOf("chì", "bút")), textSize, celebrate
+                    ) { practice = false }
+                    GameKind.CARDS -> CardRound(
+                        WordCard("Đôi bạn", "Hai người bạn.", "Đôi bạn cùng đọc sách."), textSize
+                    ) { practice = false }
+                    GameKind.SPELL -> SpellRound(
+                        SpellingPuzzle("Chọn chữ b để điền vào “__ông hoa”.", listOf("d", "b"), "b", "Em vừa ghép được “bông hoa”."), textSize, celebrate
+                    ) { practice = false }
+                }
+            } else if (kind == GameKind.CARDS) {
+                FlashDeck(topic.cards, textSize, onExit) { scroll.scrollTo(0) }
+            } else if (index == count) {
+                SoftCard(color = Lilac) {
+                    LineIcon(Mark.STAR)
+                    Heading("Em đã hoàn thành!")
+                    Text(
+                        "Em trả lời đúng ngay lần đầu ở $score/$count câu.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    PrimaryAction("Chơi lại") { score = 0; index = 0 }
+                    GameAction("Chọn trò khác", onClick = onExit)
+                }
+            } else {
+                Pill("Câu ${index + 1}/$count")
+                key(index) {
+                    when (kind) {
+                        GameKind.BUILD -> BuildRound(topic.puzzles[index], textSize, celebrate, ::finishRound)
+                        GameKind.CARDS -> Unit // Handled by FlashDeck above.
+                        GameKind.SPELL -> SpellRound(topic.spelling[index], textSize, celebrate, ::finishRound)
+                    }
+                }
+            }
+        }
+        if (celebrating) {
+            EdgeFireworks(Modifier.matchParentSize()) { celebrating = false }
+        }
+    }
+}
+
+private val fireworkColors = listOf(Purple, Color(0xFF309181), Color(0xFFE69736), Color(0xFFDC7291))
+
+@Composable
+private fun EdgeFireworks(modifier: Modifier, onFinished: () -> Unit) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(900, easing = LinearEasing))
+        onFinished()
+    }
+    Canvas(modifier) {
+        val reach = minOf(size.width * 0.13f, 52.dp.toPx())
+        val rise = minOf(size.height * 0.18f, 96.dp.toPx())
+        val time = progress.value
+        if (time <= 0f || time >= 1f) return@Canvas
+
+        repeat(2) { side ->
+            val edge = if (side == 0) 0f else size.width
+            val direction = if (side == 0) 1f else -1f
+            val baseY = size.height * 0.60f
+            fun launchPoint(t: Float) = Offset(
+                edge + direction * reach * t,
+                baseY - rise * t * (2f - t)
+            )
+
+            if (time < 0.32f) {
+                val t = time / 0.32f
+                drawLine(
+                    fireworkColors[side], launchPoint((t - 0.22f).coerceAtLeast(0f)), launchPoint(t),
+                    strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round
+                )
+            } else {
+                val t = (time - 0.32f) / 0.68f
+                val spread = t * (2f - t)
+                val center = launchPoint(1f) + Offset(0f, 14.dp.toPx() * t * t)
+                repeat(12) { ray ->
+                    val angle = (ray + 0.25) * PI / 6
+                    val radius = reach * (if (ray % 2 == 0) 0.94f else 0.65f)
+                    val vector = Offset(direction * cos(angle).toFloat(), sin(angle).toFloat()) * radius
+                    drawLine(
+                        fireworkColors[(ray + side) % fireworkColors.size],
+                        center + vector * (spread * 0.76f), center + vector * spread,
+                        strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round, alpha = 1f - t
+                    )
                 }
             }
         }
@@ -126,7 +190,7 @@ internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, on
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onNext: (Boolean) -> Unit) {
+private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onCorrect: () -> Unit, onNext: (Boolean) -> Unit) {
     var selection by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
     var feedback by rememberSaveable { mutableStateOf<String?>(null) }
     var hadMistake by rememberSaveable { mutableStateOf(false) }
@@ -170,6 +234,7 @@ private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onNext: (Boolean) -> 
             PrimaryAction("Kiểm tra", enabled = selection.size == puzzle.answer.size) {
                 solved = selection.map { puzzle.pieces[it] } == puzzle.answer
                 if (solved) {
+                    onCorrect()
                     feedback = "Đúng rồi! Em đã ghép được “${puzzle.answer.joinToString(" ")}”."
                 } else {
                     hadMistake = true
@@ -281,7 +346,7 @@ private fun CardRound(card: WordCard, size: TextSize, onNext: (Boolean) -> Unit)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SpellRound(puzzle: SpellingPuzzle, size: TextSize, onNext: (Boolean) -> Unit) {
+private fun SpellRound(puzzle: SpellingPuzzle, size: TextSize, onCorrect: () -> Unit, onNext: (Boolean) -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var hadMistake by rememberSaveable { mutableStateOf(false) }
     val solved = chosen == puzzle.missing
@@ -293,7 +358,7 @@ private fun SpellRound(puzzle: SpellingPuzzle, size: TextSize, onNext: (Boolean)
             puzzle.choices.forEach { option ->
                 GameAction(option, enabled = !solved, size = size) {
                     chosen = option
-                    if (option != puzzle.missing) hadMistake = true
+                    if (option == puzzle.missing) onCorrect() else hadMistake = true
                 }
             }
         }

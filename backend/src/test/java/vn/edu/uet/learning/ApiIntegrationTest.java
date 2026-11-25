@@ -105,9 +105,13 @@ class ApiIntegrationTest {
     }
     @Test void doesNotLeakAnswerKeys() throws Exception {
         mvc.perform(get("/api/lessons").with(httpBasic("parent", "demo12345")))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(12))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(catalog.lessons.size()))
             .andExpect(jsonPath("$[0].questions[0].correctIndex").doesNotExist())
             .andExpect(jsonPath("$[0].questions[0].explanation").doesNotExist());
+        mvc.perform(get("/api/lessons/poem-ban-tay-co-giao").with(httpBasic("parent", "demo12345")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.source").value(org.hamcrest.Matchers.containsString("trang 59")))
+            .andExpect(jsonPath("$.questions[0].correctIndex").doesNotExist());
     }
     @Test void seedProfilesDemonstrateAllThreeStates() throws Exception {
         for (var entry : Map.of("new", "INSUFFICIENT_DATA", "practice", "REINFORCE", "advance", "ADVANCE").entrySet()) {

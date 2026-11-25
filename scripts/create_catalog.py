@@ -1,4 +1,4 @@
-"""Rebuild editable demo learning materials. Original short texts; not teacher-reviewed."""
+"""Rebuild the practice catalog of original stories and attributed textbook poetry."""
 import json
 from pathlib import Path
 
@@ -62,14 +62,53 @@ groups = {
 
 lessons = []
 labels = {'DETAIL': 'Tìm thông tin', 'SEQUENCE': 'Nhận biết trình tự', 'MAIN_IDEA': 'Xác định ý chính'}
+def add_lesson(lesson_id, title, skill, level, content, questions, source=None):
+    lesson = dict(id=lesson_id, title=title, skill=skill, skillLabel=labels[skill], level=level,
+                  content=content, questions=[
+                      dict(id=f'{lesson_id}-q{n}', version=1, prompt=prompt, options=options,
+                           correctIndex=correct, explanation=explanation)
+                      for n, (prompt, options, correct, explanation) in enumerate(questions, 1)
+                  ])
+    if source:
+        lesson['source'] = source
+    lessons.append(lesson)
+
+
 for (skill, level), texts in groups.items():
     for index, (title, content, questions) in enumerate(texts, 1):
-        lesson_id = f'{skill.lower()}-{level.lower()}-{index}'
-        lessons.append(dict(id=lesson_id, title=title, skill=skill, skillLabel=labels[skill], level=level,
-            content=content, questions=[dict(id=f'{lesson_id}-q{n}', version=1, prompt=q[0], options=q[1], correctIndex=q[2], explanation=q[3])
-                for n, q in enumerate(questions, 1)]))
-assert len(lessons) == 12
-assert sum(len(l['questions']) for l in lessons) == 30
+        add_lesson(f'{skill.lower()}-{level.lower()}-{index}', title, skill, level, content, questions)
+
+# Page numbers refer to the printed textbook. The practice questions are original.
+poems = [
+    ('ban-tay-co-giao', 'Bàn tay cô giáo', 'Nguyễn Trọng Hoàn', 59, 'SEQUENCE', 'BASIC',
+     "Một tờ giấy trắng\nCô gấp cong cong\nThoắt cái đã xong\nChiếc thuyền xinh quá!\n\nMột tờ giấy đỏ\nMềm mại tay cô\nMặt trời đã phô\nNhiều tia nắng toả.", [
+        ("Cô dùng tờ giấy màu nào trước?", ["Đỏ", "Trắng", "Xanh"], 1, "Khổ đầu kể về tờ giấy trắng. Sang khổ sau cô mới dùng giấy đỏ."),
+        ("Hình nào xuất hiện sau chiếc thuyền?", ["Mặt trời", "Cánh diều", "Đám mây"], 0, "Chiếc thuyền xuất hiện ở khổ đầu, mặt trời xuất hiện ở khổ sau.")]),
+    ('ngay-em-vao-doi', 'Ngày em vào Đội', 'Xuân Quỳnh', 70, 'DETAIL', 'EXTENDED',
+     "Chị đã qua tuổi Đoàn\nEm hôm nay vào Đội\nMàu khăn đỏ dắt em\nBước qua thời thơ dại.\n\nMàu khăn tuổi thiếu niên\nSuốt đời tươi thắm mãi\nNhư lời ru vời vợi\nChẳng bao giờ cách xa.", [
+        ("Trong lời chị, điều gì dắt em bước qua thời thơ dại?", ["Lời ru", "Lá cờ", "Màu khăn đỏ"], 2, "Hai dòng cuối khổ đầu nói màu khăn đỏ dắt em bước qua thời thơ dại."),
+        ("Ở khổ thứ hai, màu khăn được ví với điều gì?", ["Lời ru", "Ngọn lửa", "Ánh nắng"], 0, "Từ “như” nối hình ảnh màu khăn với lời ru.")]),
+    ('nguong-cua', 'Ngưỡng cửa', 'Vũ Quần Phương', 82, 'SEQUENCE', 'EXTENDED',
+     "Nơi ấy ai cũng quen\nNgay từ thời tấm bé\nKhi tay bà, tay mẹ\nCòn dắt vòng đi men.\n\nNơi bố mẹ ngày đêm\nLúc nào qua cũng vội\nNơi bạn bè chạy tới\nThường lúc nào cũng vui.\n\nNơi ấy đã đưa tôi\nBuổi đầu tiên đến lớp\nNay con đường xa tắp\nVẫn đang chờ tôi đi.", [
+        ("Trước buổi đầu đến lớp, bạn nhỏ đã làm gì bên ngưỡng cửa?", ["Đi xa một mình", "Tập đi với bà và mẹ", "Đón các bạn vào lớp"], 1, "Từ thời tấm bé, bạn đã được bà và mẹ dắt đi men."),
+        ("Dòng nào đưa lời kể từ buổi đầu đến lớp về hiện tại?", ["“Ngay từ thời tấm bé”", "“Nơi bạn bè chạy tới”", "“Nay con đường xa tắp”"], 2, "Từ “nay” chuyển lời kể về hiện tại, khi con đường vẫn đang chờ bạn bước tiếp.")]),
+    ('khi-ca-nha-be-ti', 'Khi cả nhà bé tí', 'Huỳnh Mai Liên', 90, 'MAIN_IDEA', 'EXTENDED',
+     "Khi bố còn bé tí\nCó thích lái ô tô\nCó say mê sửa đồ\nCó hay xem bóng đá?\n\nKhi mẹ còn bé tí\nCó mải ngồi cắm hoa\nThích ra chợ gần nhà\nTối khuya ôm cuốn sách?", [
+        ("Em bé muốn biết điều gì về bố mẹ?", ["Ngày nhỏ bố mẹ thích làm gì", "Bố mẹ đang đi đâu", "Bố mẹ sẽ tặng quà gì"], 0, "Cả hai khổ đều hỏi về sở thích của bố hoặc mẹ khi còn bé."),
+        ("Vì sao cả hai khổ đều kết thúc bằng dấu hỏi?", ["Em đang dặn bố mẹ", "Em tò mò về tuổi thơ của bố mẹ", "Em đang kể một việc đã biết rõ"], 1, "Em hình dung nhiều việc rồi hỏi, vì muốn biết bố mẹ hồi nhỏ ra sao.")]),
+    ('toi-yeu-em-toi', 'Tôi yêu em tôi', 'Phạm Hổ', 104, 'MAIN_IDEA', 'BASIC',
+     "Tôi yêu em tôi\nNó cười rúc rích\nMỗi khi tôi đùa\nNó vui, nó thích.", [
+        ("Tình cảm nào nổi bật trong khổ thơ?", ["Lo lắng cho em", "Giận em", "Yêu thương em"], 2, "Bạn nhỏ nói mình yêu em và kể lại niềm vui khi hai bạn nhỏ chơi đùa."),
+        ("Tên nào hợp với cả bốn dòng thơ?", ["Vui đùa cùng em", "Một buổi đến trường", "Chuyến đi xa"], 0, "Tiếng cười của em và trò đùa của bạn nhỏ cùng nói về niềm vui bên nhau.")]),
+    ('con-duong-cua-be', 'Con đường của bé', 'Thanh Thảo', 124, 'DETAIL', 'BASIC',
+     "Đường của chú phi công\nLẫn trong mây cao tít\nKhắp những vùng trời xanh\nNhững vì sao chi chít.\n\nĐường của chú hải quân\nMênh mông trên biển cả\nTới những vùng đảo xa\nVà những bờ bến lạ.", [
+        ("Ai có con đường lẫn trong mây?", ["Chú hải quân", "Chú phi công", "Bác lái tàu"], 1, "Hai dòng đầu cho biết đường của chú phi công ở trong mây cao."),
+        ("Con đường của chú hải quân đưa chú tới đâu?", ["Rừng sâu", "Đỉnh núi", "Đảo xa"], 2, "Khổ thơ thứ hai nhắc đến những vùng đảo xa và những bờ bến lạ.")]),
+]
+for slug, title, author, page, skill, level, excerpt, questions in poems:
+    source = f'Trích thơ {author} · Tiếng Việt 3, tập một (Kết nối tri thức với cuộc sống), trang {page}.'
+    add_lesson(f'poem-{slug}', title, skill, level, excerpt, questions, source)
+
 target = Path(__file__).resolve().parents[1] / 'backend/src/main/resources/lessons.json'
 target.write_text(json.dumps(lessons, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-print(f'Created {len(lessons)} lessons / 30 questions.')
+print(f"Created {len(lessons)} lessons / {sum(len(l['questions']) for l in lessons)} questions.")

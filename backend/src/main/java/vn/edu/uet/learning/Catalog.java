@@ -12,9 +12,9 @@ import java.util.*;
 @Component
 class Catalog {
     record Question(String id, int version, String prompt, List<String> options, int correctIndex, String explanation) {}
-    record Lesson(String id, String title, String skill, String skillLabel, String level, String content, List<Question> questions) {}
+    record Lesson(String id, String title, String skill, String skillLabel, String level, String content, List<Question> questions, String source) {}
     record PublicQuestion(String id, int version, String prompt, List<String> options) {}
-    record PublicLesson(String id, String title, String skill, String skillLabel, String level, String content, List<PublicQuestion> questions) {}
+    record PublicLesson(String id, String title, String skill, String skillLabel, String level, String content, List<PublicQuestion> questions, String source) {}
     final List<Lesson> lessons;
     Catalog(ObjectMapper mapper) throws IOException {
         try (var in = new ClassPathResource("lessons.json").getInputStream()) {
@@ -27,6 +27,6 @@ class Catalog {
     }
     PublicLesson publicLesson(Lesson l) {
         return new PublicLesson(l.id(), l.title(), l.skill(), l.skillLabel(), l.level(), l.content(),
-            l.questions().stream().map(q -> new PublicQuestion(q.id(), q.version(), q.prompt(), q.options())).toList());
+            l.questions().stream().map(q -> new PublicQuestion(q.id(), q.version(), q.prompt(), q.options())).toList(), l.source());
     }
 }
