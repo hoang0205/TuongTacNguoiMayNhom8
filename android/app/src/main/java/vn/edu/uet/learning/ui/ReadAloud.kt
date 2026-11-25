@@ -1,6 +1,9 @@
 package vn.edu.uet.learning.ui
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.UtteranceProgressListener
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
@@ -50,6 +53,48 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     private var phoneReady by mutableStateOf(false)
     val ready get() = voices.isNotEmpty() || phoneReady
 
+    val followAvailable get() = phoneReady
+    var activeWord by mutableStateOf<Int?>(null)
+        private set
+    var following by mutableStateOf(false)
+        private set
+    var followFailed by mutableStateOf(false)
+        private set
+    private val mainThread = Handler(Looper.getMainLooper())
+    private var session = 0L
+
+    // Each printed unit has its own utterance. Timing follows the engine even on voices
+    // that do not report character boundaries. Whole-story narration stays continuous.
+    fun follow(words: List<String>, start: Int, single: Boolean, rate: Float): Boolean {
+        stop()
+        if (!phoneReady || start !in words.indices) return false
+        val run = session
+        val last = if (single) start else words.lastIndex
+        engine.setSpeechRate(rate)
+        following = true
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            private fun update(id: String?, action: (Int) -> Unit) {
+                if (id?.startsWith("$run/") != true) return
+                val index = id.substringAfter('/').toIntOrNull() ?: return
+                mainThread.post { if (session == run) action(index) }
+            }
+            override fun onStart(id: String?) = update(id) { activeWord = it }
+            override fun onDone(id: String?) = update(id) {
+                if (it == last) { activeWord = null; following = false }
+            }
+            @Deprecated("Android callback")
+            override fun onError(id: String?) = update(id) { stop(); followFailed = true }
+        })
+        for (i in start..last) {
+            if (engine.speak(words[i], TextToSpeech.QUEUE_ADD, null, "$run/$i") == TextToSpeech.ERROR) {
+                stop()
+                followFailed = true
+                return false
+            }
+        }
+        return true
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) phoneReady = engine.setLanguage(vietnamese) >= TextToSpeech.LANG_AVAILABLE
     }
@@ -88,6 +133,12 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         } catch (e: Exception) { next.release(); player = null }
     }
 
-    fun stop() { player?.release(); player = null; engine.stop() }
+    fun stop() {
+        session++
+        following = false
+        followFailed = false
+        activeWord = null
+        player?.release(); player = null; engine.stop()
+    }
     fun shutdown() { stop(); engine.shutdown() }
 }

@@ -144,7 +144,7 @@ private enum class Page(val label:String,val mark:Mark) {
         Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter) {
             // The profile form scrolls on its own so its save button can stay pinned at the bottom.
             if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm,speech,effects) }
-            else if(inLesson) LessonScreen(vm,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
+            else if(inLesson) LessonScreen(vm,speech=speech,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
                 onEffect={ if(effects.enabled(vm.profile?.id)) effects.play(it) })
             else if (inGame) GameScreen(gameTopics[gameTopic], activeGame!!, vm.textSize) { activeGame = null }
             else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {

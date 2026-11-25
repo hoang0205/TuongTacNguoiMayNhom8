@@ -93,12 +93,6 @@ import vn.edu.uet.learning.data.*
     }
 }
 
-@Composable private fun GoalTag(text:String) {
-    Surface(shape=RoundedCornerShape(50),color=Color.White,border=BorderStroke(1.dp,Muted.copy(alpha=.4f))) {
-        Text("Mục tiêu: $text",Modifier.padding(horizontal=12.dp,vertical=6.dp),style=MaterialTheme.typography.bodySmall,color=Ink,fontWeight=FontWeight.Medium)
-    }
-}
-
 @Composable internal fun HomeScreen(vm: LearningViewModel, onRecommend: () -> Unit, onLibrary: () -> Unit) {
     val progress=vm.progress
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
@@ -108,29 +102,23 @@ import vn.edu.uet.learning.data.*
             Text("Hôm nay mình học gì nhỉ?",color=Muted)
         }
     }
-    val goal=goalLabel(vm.settings)
-    if(goal!=null) GoalTag(goal)
-    if(progress!=null) {
-        val recommended=vm.lessons.find { it.id==progress.recommendation.lessonId }
-        val offGoal=vm.settings?.let { s -> recommended!=null && ((s.goalSkill!=null && s.goalSkill!=recommended.skill) || (s.goalLevel!=null && s.goalLevel!=recommended.level)) } ?: false
-        SoftCard(color=Lilac) {
-            Eyebrow("Gợi ý cho em")
-            StudyArtwork(Modifier.height(130.dp))
-            Text(progress.recommendation.title,style=MaterialTheme.typography.headlineSmall)
-            if(recommended!=null) Text("${skillName(recommended.skill) ?: recommended.skillLabel} · ${levelLabel(recommended.level)}",style=MaterialTheme.typography.bodySmall,color=skillInk(recommended.skill))
-            Text(progress.recommendation.childMessage,color=Color(0xFF5E577C),fontSize=vm.textSize.message)
-            // Results outrank the goal once there is enough data; say so rather than look inconsistent.
-            if(offGoal) Text("Gợi ý này dựa trên kết quả gần đây của em, nên có thể khác mục tiêu.",style=MaterialTheme.typography.bodySmall,color=Muted)
-            PrimaryAction("Khám phá bài này",!vm.busy,onRecommend)
+    val suggestion = progress?.recommendation
+    val canOpen = suggestion != null && vm.lessons.any { it.id == suggestion.lessonId }
+    if (canOpen && suggestion != null) {
+        SoftCard(color = Lilac) {
+            Eyebrow("Bài đọc hôm nay")
+            Text(suggestion.title, style = MaterialTheme.typography.headlineMedium)
+            Text(suggestion.childMessage, fontSize = vm.textSize.message)
+            PrimaryAction("Mở bài đọc", !vm.busy, onRecommend)
         }
     }
-    progress?.lessons?.let { results -> Journey(vm.lessons,results.map{it.lessonId}.toSet()) }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        StatCard("${progress?.completedActivities ?: 0}","hoạt động đã lưu",Mark.CHECK,Mint,Modifier.weight(1f))
-        StatCard("${vm.lessons.map{it.skill}.distinct().size}","kỹ năng khám phá",Mark.STAR,Peach,Modifier.weight(1f))
+    OutlinedButton(onClick = onLibrary, enabled = !vm.busy,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        LineIcon(Mark.BOOK)
+        Spacer(Modifier.width(10.dp))
+        Text(if (canOpen) "Chọn bài khác" else "Chọn bài đọc")
     }
-    SectionTitle("Bài ngắn cho em","Xem tất cả",onLibrary)
-    LessonGrid(vm.lessons.filter{it.level=="BASIC"}.distinctBy{it.skill}.take(3),vm.progress,vm.busy,vm::openLesson)
+    progress?.lessons?.let { results -> Journey(vm.lessons, results.map { it.lessonId }.toSet()) }
 }
 
 // Each lesson done at least once lights one station. Only the child's own path: no streaks, no comparison (F2).

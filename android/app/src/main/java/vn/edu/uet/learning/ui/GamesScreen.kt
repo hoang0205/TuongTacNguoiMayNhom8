@@ -1,5 +1,7 @@
 package vn.edu.uet.learning.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -64,9 +68,10 @@ internal fun GamesLobby(topicIndex: Int, onTopic: (Int) -> Unit, onPlay: (GameKi
 internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, onExit: () -> Unit) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     var score by rememberSaveable { mutableIntStateOf(0) }
+    var practice by rememberSaveable(topic.title, kind) { mutableStateOf(true) }
     val count = topic.rounds(kind)
     val scroll = rememberScrollState()
-    LaunchedEffect(index) { scroll.scrollTo(0) }
+    LaunchedEffect(practice, index) { scroll.scrollTo(0) }
 
     fun finishRound(earnedPoint: Boolean) {
         if (earnedPoint) score++
@@ -78,24 +83,40 @@ internal fun GameScreen(topic: GameTopic, kind: GameKind, textSize: TextSize, on
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Eyebrow(topic.title)
-        if (index == count) {
+        if (practice) {
+            Heading("Thử một lượt")
+            Text("Lượt này để em làm quen.", color = Muted)
+            GameAction("Bỏ qua hướng dẫn") { practice = false }
+            when (kind) {
+                GameKind.BUILD -> BuildRound(
+                    WordPuzzle("Chạm “bút”, rồi chạm “chì”.", listOf("bút", "chì"), listOf("chì", "bút")), textSize
+                ) { practice = false }
+                GameKind.CARDS -> CardRound(
+                    WordCard("Đôi bạn", "Hai người bạn.", "Đôi bạn cùng đọc sách."), textSize
+                ) { practice = false }
+                GameKind.SPELL -> SpellRound(
+                    SpellingPuzzle("Chọn chữ b để điền vào “__ông hoa”.", listOf("d", "b"), "b", "Em vừa ghép được “bông hoa”."), textSize
+                ) { practice = false }
+            }
+        } else if (kind == GameKind.CARDS) {
+            FlashDeck(topic.cards, textSize, onExit) { scroll.scrollTo(0) }
+        } else if (index == count) {
             SoftCard(color = Lilac) {
                 LineIcon(Mark.STAR)
-                Heading(if (kind == GameKind.CARDS) "Em đã xem hết thẻ!" else "Em đã hoàn thành!")
+                Heading("Em đã hoàn thành!")
                 Text(
-                    if (kind == GameKind.CARDS) "Em đã chọn “Đã nhớ” cho $score/$count thẻ."
-                    else "Em trả lời đúng ngay lần đầu ở $score/$count câu.",
+                    "Em trả lời đúng ngay lần đầu ở $score/$count câu.",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 PrimaryAction("Chơi lại") { score = 0; index = 0 }
                 GameAction("Chọn trò khác", onClick = onExit)
             }
         } else {
-            Pill("${if (kind == GameKind.CARDS) "Thẻ" else "Câu"} ${index + 1}/$count")
+            Pill("Câu ${index + 1}/$count")
             key(index) {
                 when (kind) {
                     GameKind.BUILD -> BuildRound(topic.puzzles[index], textSize, ::finishRound)
-                    GameKind.CARDS -> CardRound(topic.cards[index], textSize, ::finishRound)
+                    GameKind.CARDS -> Unit // Handled by FlashDeck above.
                     GameKind.SPELL -> SpellRound(topic.spelling[index], textSize, ::finishRound)
                 }
             }
@@ -115,11 +136,16 @@ private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onNext: (Boolean) -> 
         Eyebrow("Chạm các mảnh để ghép từ")
         GamePrompt(puzzle.clue, size)
         Surface(shape = RoundedCornerShape(16.dp), color = Lilac, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (selection.isEmpty()) "Từ em ghép sẽ hiện ở đây" else selection.joinToString(" ") { puzzle.pieces[it] },
-                Modifier.padding(14.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                fontSize = size.body, lineHeight = size.bodyLine
-            )
+            FlowRow(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (selection.isEmpty()) Text("Chạm các mảnh bên dưới", fontSize = size.body)
+                selection.forEach { index ->
+                    OutlinedButton(
+                        onClick = { selection = ArrayList(selection - index); feedback = null },
+                        enabled = !solved,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text(puzzle.pieces[index], fontSize = size.body) }
+                }
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             puzzle.pieces.forEachIndexed { index, piece ->
@@ -147,7 +173,8 @@ private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onNext: (Boolean) -> 
                     feedback = "Đúng rồi! Em đã ghép được “${puzzle.answer.joinToString(" ")}”."
                 } else {
                     hadMistake = true
-                    feedback = "Em thử bỏ mảnh cuối và sắp xếp lại nhé."
+                    val wrong = selection.indices.first { puzzle.pieces[selection[it]] != puzzle.answer[it] }
+                    feedback = "Mảnh thứ ${wrong + 1} chưa khớp. Chạm vào mảnh đã ghép để bỏ và chọn lại nhé."
                 }
             }
         }
@@ -155,24 +182,100 @@ private fun BuildRound(puzzle: WordPuzzle, size: TextSize, onNext: (Boolean) -> 
 }
 
 @Composable
+private fun FlashDeck(
+    cards: List<WordCard>,
+    size: TextSize,
+    onExit: () -> Unit,
+    scrollToTop: suspend () -> Unit
+) {
+    var order by rememberSaveable { mutableStateOf(ArrayList(cards.indices.toList())) }
+    var position by rememberSaveable { mutableIntStateOf(0) }
+    var rated by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
+    var known by rememberSaveable { mutableStateOf(arrayListOf<Int>()) }
+    var finished by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(position, finished) { scrollToTop() }
+
+    fun restart(indices: List<Int>) {
+        order = ArrayList(indices)
+        rated = arrayListOf()
+        position = 0
+        finished = false
+    }
+    if (finished) {
+        val review = cards.indices.filterNot { it in known }
+        SoftCard(color = Mint) {
+            Heading("Em đã ôn xong lượt này!")
+            Text("Đã nhớ ${known.size}/${cards.size} thẻ", fontSize = size.body)
+            if (review.isNotEmpty()) {
+                PrimaryAction("Ôn lại ${review.size} thẻ cần luyện") { restart(review) }
+            }
+            GameAction("Trộn thẻ và học lại") {
+                known = arrayListOf()
+                restart(cards.indices.shuffled())
+            }
+            GameAction("Chọn trò khác", onClick = onExit)
+        }
+        return
+    }
+
+    val id = order[position]
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Eyebrow("Thẻ ${position + 1}/${order.size}")
+        Text("Đã ôn ${rated.size}/${order.size}", color = Muted)
+    }
+    LinearProgressIndicator(progress = { rated.size.toFloat() / order.size }, modifier = Modifier.fillMaxWidth())
+    key(id) {
+        CardRound(cards[id], size) { remembered ->
+            known = ArrayList(if (remembered) (known + id).distinct() else known - id)
+            rated = ArrayList((rated + id).distinct())
+            val next = (1..order.size).map { (position + it) % order.size }.firstOrNull { order[it] !in rated }
+            if (next == null) finished = true else position = next
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        GameAction("Thẻ trước", enabled = position > 0) { position-- }
+        GameAction("Thẻ sau", enabled = position < order.lastIndex) { position++ }
+    }
+}
+
+@Composable
 private fun CardRound(card: WordCard, size: TextSize, onNext: (Boolean) -> Unit) {
     var revealed by rememberSaveable { mutableStateOf(false) }
-    SoftCard(color = Mint) {
-        Eyebrow(if (revealed) "Nghĩa của từ" else "Em biết từ này chưa?")
-        GamePrompt(card.word, size)
-        if (revealed) {
-            Column(
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(card.meaning, fontSize = size.body, lineHeight = size.bodyLine)
-                Text(card.example, fontSize = size.body, lineHeight = size.bodyLine, color = Ink)
+    val angle by animateFloatAsState(
+        targetValue = if (revealed) 180f else 0f,
+        animationSpec = tween(240),
+        label = "Lật thẻ"
+    )
+    val back = angle >= 90f
+    Surface(
+        onClick = { revealed = !revealed },
+        modifier = Modifier.fillMaxWidth().graphicsLayer {
+            rotationY = if (back) angle - 180f else angle
+            cameraDistance = 14f * density
+        },
+        shape = RoundedCornerShape(24.dp),
+        color = if (back) Mint else Lilac,
+        contentColor = Ink
+    ) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 224.dp).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Eyebrow(if (back) "Mặt sau · Nghĩa của từ" else "Mặt trước · Từ vựng")
+            Text(card.word, fontSize = size.prompt, lineHeight = size.promptLine,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            if (back) {
+                Text(card.meaning, fontSize = size.body, lineHeight = size.bodyLine, textAlign = TextAlign.Center)
+                Text(card.example, fontSize = size.body, lineHeight = size.bodyLine, textAlign = TextAlign.Center)
             }
-            PrimaryAction("Đã nhớ") { onNext(true) }
-            GameAction("Cần ôn thêm") { onNext(false) }
-        } else {
-            PrimaryAction("Lật thẻ") { revealed = true }
+            Text(if (back) "Chạm để xem lại từ" else "Chạm vào thẻ để lật",
+                style = MaterialTheme.typography.bodyMedium, color = Ink)
         }
+    }
+    if (revealed) {
+        PrimaryAction("Đã nhớ") { onNext(true) }
+        GameAction("Cần ôn thêm") { onNext(false) }
     }
 }
 

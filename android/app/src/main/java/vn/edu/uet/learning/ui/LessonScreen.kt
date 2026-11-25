@@ -39,7 +39,7 @@ import kotlinx.coroutines.delay
 
 // Focus layout: the lesson fills the screen with its own bar (exit, progress, pause) and a pinned action bar.
 // Steps: 0 = read the story, 1..n = one question each, n+1 = review before sending. Nothing else from the app shows.
-@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(List<String>)->Unit,onPause:()->Unit,onExit:()->Unit,requireAdult:(()->Unit)->Unit,onEffect:(Effect)->Unit) {
+@Composable internal fun LessonScreen(vm:LearningViewModel,speech:ReadAloud,onRead:(List<String>)->Unit,onPause:()->Unit,onExit:()->Unit,requireAdult:(()->Unit)->Unit,onEffect:(Effect)->Unit) {
     val lesson=vm.lesson ?: return
     val count=lesson.questions.size
     var savedStep by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
@@ -54,6 +54,9 @@ import kotlinx.coroutines.delay
     val view=LocalView.current
     DisposableEffect(view,reading) { view.keepScreenOn=reading; onDispose { view.keepScreenOn=false } }
 
+    DisposableEffect(lesson.id, step, showStory, reading) {
+        onDispose { speech.stop() }
+    }
     // The device back key walks back through the steps; on the first step it asks before leaving, like ✕.
     BackHandler(enabled=reading && !vm.locked && step>0 && !vm.busy) { savedStep=step-1 }
 
@@ -74,12 +77,7 @@ import kotlinx.coroutines.delay
                         step==0 -> {
                             Pill("${skillName(lesson.skill) ?: lesson.skillLabel} · ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
                             Text(lesson.title,Modifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-                            SoftCard {
-                                Text(lesson.content,fontSize=size,lineHeight=line)
-                                if(vm.ttsEnabled) ListenButton("Nghe câu chuyện",Modifier.fillMaxWidth()) { onRead(listOf(lesson.content)) }
-                            }
-                            Text(if(vm.ttsEnabled) "Em có thể tự đọc hoặc bấm nghe. Đọc xong thì bấm nút bên dưới." else "Đọc xong thì bấm nút bên dưới.",
-                                style=MaterialTheme.typography.bodyMedium,color=Muted)
+                            SoftCard { ReadingPanel(vm, speech, onRead) }
                         }
                         step<=count -> {
                             val question=lesson.questions[step-1]
@@ -171,7 +169,7 @@ import kotlinx.coroutines.delay
             }
         }
     }
-    if(showStory) StorySheet(lesson.title,lesson.content,size,line,if(vm.ttsEnabled) ({ onRead(listOf(lesson.content)) }) else null) { showStory=false }
+    if (showStory) StorySheet(lesson.title, { showStory = false }) { ReadingPanel(vm, speech, onRead) }
 }
 
 private fun stepLabel(vm:LearningViewModel,step:Int,count:Int)=when {
@@ -296,15 +294,14 @@ private fun stepLabel(vm:LearningViewModel,step:Int,count:Int)=when {
 
 // The story stays one tap away from every question; closing it returns to the same question with its choice kept.
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun StorySheet(title:String,content:String,size:androidx.compose.ui.unit.TextUnit,line:androidx.compose.ui.unit.TextUnit,onListen:(()->Unit)?,onClose:()->Unit) {
+@Composable private fun StorySheet(title: String, onClose: () -> Unit, reader: @Composable () -> Unit) {
     ModalBottomSheet(onDismissRequest=onClose,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),containerColor=Color.White) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start=22.dp,end=22.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Text(title,Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge)
                 OutlinedButton(onClick=onClose,modifier=Modifier.heightIn(min=48.dp),shape=RoundedCornerShape(14.dp)) { Text("Đóng") }
             }
-            Text(content,fontSize=size,lineHeight=line)
-            if(onListen!=null) ListenButton("Nghe câu chuyện",Modifier.fillMaxWidth(),onListen)
+            reader()
         }
     }
 }
