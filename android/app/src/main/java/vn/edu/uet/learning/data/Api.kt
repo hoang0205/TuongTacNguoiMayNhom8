@@ -8,6 +8,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
 interface LearningApi {
+    @POST("register") suspend fun register(@Body input: RegisterRequest): Account
     @GET("me") suspend fun me(): Account
     @GET("profiles") suspend fun profiles(): List<LearnerProfile>
     @POST("profiles") suspend fun createProfile(@Body input: ProfileInput): LearnerProfile
@@ -24,6 +25,13 @@ interface LearningApi {
 }
 
 object ApiFactory {
+    fun createPublic(baseUrl: String): LearningApi {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+            .build()
+        return Retrofit.Builder().baseUrl(baseUrl.trim().trimEnd('/') + "/")
+            .client(client).addConverterFactory(GsonConverterFactory.create()).build().create(LearningApi::class.java)
+    }
     fun create(baseUrl: String, username: String, password: String): LearningApi {
         val credential = Credentials.basic(username, password)
         val client = OkHttpClient.Builder()

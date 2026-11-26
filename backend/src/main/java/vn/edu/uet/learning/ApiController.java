@@ -3,24 +3,49 @@ package vn.edu.uet.learning;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.*;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
 class ApiController {
+    record RegisterRequest(String username, String password, String displayName, String role) {}
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9._-]{3,32}$");
+
     final LearningService service;
     final ProfileRepository profiles;
     final AccountRepository accounts;
     final ProfileAccess access;
     final ProfileService profileService;
     final Catalog catalog;
+    final PasswordEncoder encoder;
     ApiController(LearningService service, ProfileRepository profiles, AccountRepository accounts, ProfileAccess access,
-                  ProfileService profileService, Catalog catalog) {
+                  ProfileService profileService, Catalog catalog, PasswordEncoder encoder) {
         this.service = service; this.profiles = profiles; this.accounts = accounts; this.access = access;
-        this.profileService = profileService; this.catalog = catalog;
+        this.profileService = profileService; this.catalog = catalog; this.encoder = encoder;
     }
     @GetMapping("/health") Map<String, String> health() { return Map.of("status", "UP", "service", "Learning Analytics"); }
+    @PostMapping("/register") @ResponseStatus(HttpStatus.CREATED)
+    Map<String, String> register(@RequestBody RegisterRequest input) {
+        String username = input.username() == null ? "" : input.username().strip();
+        if (!USERNAME_PATTERN.matcher(username).matches())
+            throw LearningService.error(HttpStatus.BAD_REQUEST, "Tên đăng nhập dài 3–32 ký tự, chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối.");
+        String password = input.password() == null ? "" : input.password();
+        if (password.length() < 6 || password.length() > 72)
+            throw LearningService.error(HttpStatus.BAD_REQUEST, "Mật khẩu cần từ 6 đến 72 ký tự.");
+        String displayName = input.displayName() == null ? "" : input.displayName().strip();
+        if (displayName.length() > 40)
+            throw LearningService.error(HttpStatus.BAD_REQUEST, "Tên hiển thị tối đa 40 ký tự.");
+        String role = (input.role() == null || input.role().isBlank()) ? Account.PARENT : input.role().strip().toUpperCase(Locale.ROOT);
+        if (!Account.PARENT.equals(role) && !Account.TEACHER.equals(role))
+            throw LearningService.error(HttpStatus.BAD_REQUEST, "Vai trò chỉ chấp nhận phụ huynh hoặc giáo viên.");
+        if (accounts.findByUsername(username).isPresent())
+            throw LearningService.error(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại. Hãy chọn tên khác.");
+        var saved = accounts.save(new Account(username, encoder.encode(password), displayName.isEmpty() ? username : displayName, role));
+        return Map.of("username", saved.username, "role", saved.role, "displayName", Objects.requireNonNullElse(saved.displayName, saved.username));
+    }
     @GetMapping("/me") Map<String, String> me(Principal user) {
         var a = accounts.findByUsername(user.getName()).orElseThrow();
         return Map.of("username", a.username, "role", a.role, "displayName", Objects.requireNonNullElse(a.displayName, a.username));

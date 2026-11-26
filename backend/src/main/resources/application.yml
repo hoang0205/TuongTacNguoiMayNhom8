@@ -22,6 +22,9 @@ spring:
 app:
   demo-password: ${DEMO_PASSWORD:demo12345}
   seed-demo: ${SEED_DEMO:true}
+  discovery:
+    enabled: ${DISCOVERY_ENABLED:true}
+    port: ${DISCOVERY_PORT:41234}
 server.error.include-message: always
 ---
 spring:

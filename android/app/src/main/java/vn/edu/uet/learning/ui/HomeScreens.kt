@@ -12,6 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import vn.edu.uet.learning.BuildConfig
 import vn.edu.uet.learning.data.*
 
@@ -32,12 +34,57 @@ import vn.edu.uet.learning.data.*
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun LoginScreen(vm: LearningViewModel) {
-    var url by rememberSaveable { mutableStateOf(BuildConfig.API_BASE_URL) }
-    var username by rememberSaveable { mutableStateOf("parent") }
-    var password by remember { mutableStateOf("demo12345") }
+    val context = LocalContext.current
+    val prefs = remember(context) { ConnectionPrefs(context) }
+    val scope = rememberCoroutineScope()
+    var url by rememberSaveable { mutableStateOf(prefs.serverUrl()) }
+    var username by rememberSaveable { mutableStateOf(prefs.username()) }
+    var password by remember { mutableStateOf(if (prefs.username() == "parent") "demo12345" else "") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var displayName by rememberSaveable { mutableStateOf("") }
+    var role by rememberSaveable { mutableStateOf("PARENT") }
+    var registerMode by rememberSaveable { mutableStateOf(false) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var connection by rememberSaveable { mutableStateOf(false) }
+    var discovering by remember { mutableStateOf(false) }
+    var discoveryNote by remember { mutableStateOf<String?>(null) }
+
+    // On a real phone with no saved URL yet, try discovering the backend in the same Wi-Fi once.
+    LaunchedEffect(Unit) {
+        val isEmulator = android.os.Build.FINGERPRINT.contains("generic", true) ||
+            android.os.Build.MODEL.contains("Emulator", true) ||
+            android.os.Build.MODEL.contains("Android SDK built for", true)
+        if (!prefs.hasSavedUrl() && !isEmulator) {
+            discovering = true
+            val found = ServerDiscovery.findInLan()
+            discovering = false
+            if (found != null) {
+                url = found
+                prefs.saveUrl(found)
+                discoveryNote = "Đã tự tìm thấy máy chủ trong Wi-Fi: $found"
+            }
+        }
+    }
+
+    fun scanLan() {
+        if (discovering) return
+        scope.launch {
+            discovering = true
+            discoveryNote = "Đang tìm máy chủ trong cùng Wi-Fi…"
+            val found = ServerDiscovery.findInLan()
+            discovering = false
+            if (found != null) {
+                url = found
+                prefs.saveUrl(found)
+                discoveryNote = "Đã tìm thấy máy chủ: $found"
+            } else {
+                discoveryNote = "Chưa thấy máy chủ trong Wi-Fi. Kiểm tra backend đang chạy cùng mạng hoặc nhập IP thủ công."
+            }
+        }
+    }
+
     SoftCard(color = Lilac) {
         Eyebrow("Một hành trình nhỏ, nhiều khám phá")
         Text("Học theo cách\ncủa con.", style = MaterialTheme.typography.headlineLarge)
@@ -45,23 +92,72 @@ import vn.edu.uet.learning.data.*
         StudyArtwork()
     }
     SoftCard {
-        Text("Chào người đồng hành!", style = MaterialTheme.typography.titleLarge)
-        Text("Đăng nhập để cùng con bắt đầu buổi học.", color = Muted)
-        OutlinedTextField(username, { username=it }, label = { Text("Tên đăng nhập") },
-            modifier = Modifier.fillMaxWidth(), singleLine=true, shape=RoundedCornerShape(16.dp))
-        OutlinedTextField(password, { password=it }, label = { Text("Mật khẩu") }, modifier=Modifier.fillMaxWidth(),
-            singleLine=true, shape=RoundedCornerShape(16.dp),
-            visualTransformation=if(showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = { TextButton(onClick={showPassword=!showPassword}) { Text(if(showPassword) "Ẩn" else "Hiện") } })
-        PrimaryAction(if(vm.busy) "Đang kết nối…" else "Cùng con bắt đầu", !vm.busy && username.isNotBlank() && password.isNotBlank() && url.isNotBlank()) {
-            vm.login(url,username,password)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectChip("Đăng nhập", !registerMode) { registerMode = false; vm.dismissError() }
+            SelectChip("Đăng ký tài khoản", registerMode) {
+                if (!registerMode) {
+                    if (username == "parent" && password == "demo12345") { username = ""; password = "" }
+                    confirmPassword = ""
+                }
+                registerMode = true; vm.dismissError()
+            }
         }
-        TextButton(onClick={connection=!connection}, modifier=Modifier.align(Alignment.CenterHorizontally)) {
-            LineIcon(Mark.SETTINGS, Modifier.size(18.dp), Muted); Spacer(Modifier.width(8.dp));Text("Cài đặt kết nối", color=Muted)
+        Text(if (registerMode) "Tạo tài khoản người lớn" else "Chào người đồng hành!", style = MaterialTheme.typography.titleLarge)
+        Text(if (registerMode) "Đăng ký tài khoản phụ huynh hoặc giáo viên để bắt đầu sử dụng."
+            else "Đăng nhập để cùng con bắt đầu buổi học.", color = Muted)
+        if (registerMode) {
+            OutlinedTextField(displayName, { displayName = it.take(40) }, label = { Text("Tên hiển thị (không bắt buộc)") },
+                placeholder = { Text("Ví dụ: Mẹ bé Na") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
         }
-        if(connection) {
-            OutlinedTextField(url, {url=it}, label={Text("Địa chỉ máy chủ /api/")}, modifier=Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(16.dp))
-            Text("Bản mẫu: parent / demo12345. Địa chỉ mặc định dành cho máy ảo Android.",style=MaterialTheme.typography.bodySmall,color=Muted)
+        OutlinedTextField(username, { username = it }, label = { Text("Tên đăng nhập") },
+            placeholder = { if (registerMode) Text("3–32 ký tự, không dấu cách") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
+        OutlinedTextField(password, { password = it }, label = { Text("Mật khẩu") },
+            placeholder = { if (registerMode) Text("Ít nhất 6 ký tự") },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) { Text(if (showPassword) "Ẩn" else "Hiện") } })
+        if (registerMode) {
+            OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Nhập lại mật khẩu") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp),
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                isError = confirmPassword.isNotEmpty() && confirmPassword != password)
+            if (confirmPassword.isNotEmpty() && confirmPassword != password) {
+                Text("Mật khẩu nhập lại chưa khớp.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Text("Vai trò", style = MaterialTheme.typography.bodySmall, color = Muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SelectChip("Phụ huynh", role == "PARENT") { role = "PARENT" }
+                SelectChip("Giáo viên", role == "TEACHER") { role = "TEACHER" }
+            }
+            val canRegister = !vm.busy && username.trim().length >= 3 && password.length >= 6 && confirmPassword == password && url.isNotBlank()
+            PrimaryAction(if (vm.busy) "Đang tạo tài khoản…" else "Tạo tài khoản và bắt đầu", canRegister) {
+                vm.register(url, username, password, displayName, role) { prefs.save(url, username) }
+            }
+        } else {
+            PrimaryAction(if (vm.busy) "Đang kết nối…" else "Cùng con bắt đầu", !vm.busy && username.isNotBlank() && password.isNotBlank() && url.isNotBlank()) {
+                vm.login(url, username, password) { prefs.save(url, username) }
+            }
+        }
+        discoveryNote?.let { note ->
+            Text(note, style = MaterialTheme.typography.bodySmall, color = Purple)
+        }
+        TextButton(onClick = { connection = !connection }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            LineIcon(Mark.SETTINGS, Modifier.size(18.dp), Muted); Spacer(Modifier.width(8.dp))
+            Text(if (connection) "Ẩn cài đặt kết nối" else "Cài đặt kết nối", color = Muted)
+        }
+        if (connection) {
+            OutlinedButton(onClick = ::scanLan, enabled = !discovering && !vm.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(15.dp)) {
+                Text(if (discovering) "Đang tìm máy chủ trong Wi-Fi…" else "Tự tìm máy chủ trong Wi-Fi")
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SelectChip("Máy ảo", url == BuildConfig.API_BASE_URL) { url = BuildConfig.API_BASE_URL; prefs.saveUrl(url) }
+                SelectChip("USB (127.0.0.1)", url == "http://127.0.0.1:8081/api/") { url = "http://127.0.0.1:8081/api/"; prefs.saveUrl(url) }
+            }
+            OutlinedTextField(url, { url = it; prefs.saveUrl(it) }, label = { Text("Địa chỉ máy chủ /api/") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(16.dp))
+            Text("Địa chỉ được tự động lưu cho các lần mở sau. Tài khoản mẫu: parent / demo12345 hoặc teacher / demo12345.",
+                style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }
 }

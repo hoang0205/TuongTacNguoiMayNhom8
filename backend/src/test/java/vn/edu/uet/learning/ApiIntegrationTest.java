@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.junit.jupiter.api.Assertions.*;
 
 // Schema comes from the Flyway migrations, the same way as a real start.
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:test;DB_CLOSE_DELAY=-1", "app.discovery.enabled=false"})
 @AutoConfigureMockMvc
 class ApiIntegrationTest {
     @Autowired MockMvc mvc;
@@ -284,6 +284,32 @@ class ApiIntegrationTest {
         assertEquals("practice", overview.get("needsSupport").get(0).get("profileId").asText());
         assertTrue(overview.get("hardestQuestions").size() >= 1);
         send("GET", "/api/classes/" + classId + "/overview", "parent", null, 403);
+    }
+    @Test void registrationCreatesAccountAndValidatesInput() throws Exception {
+        String username = "newuser-" + UUID.randomUUID().toString().substring(0, 8);
+        var created = mapper.readTree(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("username", username, "password", "secret123", "displayName", "Phụ huynh mới", "role", "PARENT"))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(username, created.get("username").asText());
+        assertEquals("PARENT", created.get("role").asText());
+        assertEquals("Phụ huynh mới", created.get("displayName").asText());
+        // Can immediately authenticate with the new credentials.
+        mvc.perform(get("/api/me").with(httpBasic(username, "secret123")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.username").value(username));
+        // Duplicate username -> 409, invalid username/password/role -> 400.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/register").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("username", username, "password", "secret123"))))
+            .andExpect(status().isConflict());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/register").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("username", "ab", "password", "secret123"))))
+            .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/register").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("username", "valid_user", "password", "12345"))))
+            .andExpect(status().isBadRequest());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/register").contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("username", "valid_user2", "password", "secret123", "role", "ADMIN"))))
+            .andExpect(status().isBadRequest());
     }
     private String newParent() {
         String username = "creator-" + UUID.randomUUID();

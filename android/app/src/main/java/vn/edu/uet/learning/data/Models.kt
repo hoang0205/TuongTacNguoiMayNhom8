@@ -1,6 +1,7 @@
 package vn.edu.uet.learning.data
 
 data class Account(val username: String, val role: String, val displayName: String?)
+data class RegisterRequest(val username: String, val password: String, val displayName: String?, val role: String)
 data class ClassSummary(val id: Long, val name: String, val profileCount: Long)
 data class LearnerProfile(val id: String, val name: String, val description: String, val simulated: Boolean,
     val avatar: String?, val ageGroup: String?)

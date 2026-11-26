@@ -57,7 +57,16 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     val locked get() = pending != null || result != null
     val canSubmit get() = !busy && !paused && result == null && lesson != null && choices.size == lesson?.questions?.size
 
-    fun login(baseUrl: String, username: String, password: String) = run {
+    fun login(baseUrl: String, username: String, password: String, onSuccess: () -> Unit = {}) = run {
+        authenticate(baseUrl, username, password)
+        onSuccess()
+    }
+    fun register(baseUrl: String, username: String, password: String, displayName: String, role: String, onSuccess: () -> Unit = {}) = run {
+        ApiFactory.createPublic(baseUrl).register(RegisterRequest(username.trim(), password, displayName.trim().ifBlank { null }, role))
+        authenticate(baseUrl, username.trim(), password)
+        onSuccess()
+    }
+    private suspend fun authenticate(baseUrl: String, username: String, password: String) {
         val candidate = ApiFactory.create(baseUrl, username, password)
         val me = candidate.me()
         val loadedProfiles = candidate.profiles()
