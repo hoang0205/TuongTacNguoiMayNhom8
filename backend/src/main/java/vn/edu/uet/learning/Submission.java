@@ -2,6 +2,7 @@ package vn.edu.uet.learning;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import org.hibernate.Length;
 
 @Entity
 @Table(name = "submissions", uniqueConstraints = @UniqueConstraint(columnNames = {"profileId", "requestId"}))
@@ -13,7 +14,7 @@ public class Submission {
     public String mode;
     public String assistance;
     public Instant createdAt;
-    @Lob public String payload;
-    @Lob public String result;
+    @Lob @Column(length = Length.LONG32) public String payload;
+    @Lob @Column(length = Length.LONG32) public String result;
     protected Submission() {}
 }

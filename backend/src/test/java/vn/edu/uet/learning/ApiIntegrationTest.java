@@ -1,6 +1,10 @@
 package vn.edu.uet.learning;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +34,7 @@ class ApiIntegrationTest {
     @Autowired DemoData demoData;
     @Autowired CaregiverLinkRepository caregivers;
     @Autowired SchoolClassRepository classes;
+    @Autowired ClassMemberRepository members;
 
     private long accountId(String username) { return accounts.findByUsername(username).orElseThrow().id; }
 
@@ -115,6 +120,80 @@ class ApiIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.recommendation.type").value(entry.getValue()));
         }
     }
+    @Test void progressChartsCountAllAnswersAndBucketScoredAttemptsByVietnamDate() throws Exception {
+        String profileId = "charts-" + UUID.randomUUID();
+        profiles.save(new Profile(profileId, "parent", "Hồ sơ biểu đồ", "Test-only"));
+        caregivers.save(new CaregiverLink(accountId("parent"), profileId));
+        var lesson = catalog.lessons.get(0);
+        var firstId = service.submit(profileId, "parent", request(lesson, UUID.randomUUID(), true)).submissionId();
+        service.submit(profileId, "parent", request(lesson, UUID.randomUUID(), false));
+
+        var zone = ZoneId.of("Asia/Ho_Chi_Minh");
+        var today = LocalDate.now(zone);
+        var first = submissions.findById(firstId).orElseThrow();
+        first.createdAt = today.atStartOfDay(zone).toInstant().minusSeconds(1);
+        submissions.save(first);
+        var expired = new Submission();
+        expired.profileId = profileId;
+        expired.requestId = UUID.randomUUID().toString();
+        expired.lessonId = lesson.id();
+        expired.result = first.result;
+        expired.createdAt = today.minusDays(7).atStartOfDay(zone).toInstant();
+        submissions.save(expired);
+
+        mvc.perform(get("/api/profiles/" + profileId + "/progress").with(httpBasic("parent", "demo12345")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.completedActivities").value(3))
+            .andExpect(jsonPath("$.charts.correctAnswers").value(3))
+            .andExpect(jsonPath("$.charts.incorrectAnswers").value(3))
+            .andExpect(jsonPath("$.charts.completions.length()").value(7))
+            .andExpect(jsonPath("$.charts.completions[0].date").value(today.minusDays(6).toString()))
+            .andExpect(jsonPath("$.charts.completions[0].completedActivities").value(0))
+            .andExpect(jsonPath("$.charts.completions[5].date").value(today.minusDays(1).toString()))
+            .andExpect(jsonPath("$.charts.completions[5].completedActivities").value(1))
+            .andExpect(jsonPath("$.charts.completions[6].completedActivities").value(1));
+    }
+
+    @Test void aggregatesFirstAttemptsBeforeApplyingEligibilityAndWindow() {
+        String profile = "metric-" + UUID.randomUUID();
+        Instant now = Instant.parse("2026-11-28T00:00:00Z");
+        Instant since = now.minus(Duration.ofDays(14));
+        answers.saveAll(List.of(
+            metricAnswer(profile, "assisted", 1, "HINT", "TEXT", "BASIC", false, since.minusSeconds(10)),
+            metricAnswer(profile, "assisted", 1, "NONE", "TEXT", "BASIC", true, now),
+            metricAnswer(profile, "old", 1, "NONE", "TEXT", "BASIC", false, since.minusSeconds(1)),
+            metricAnswer(profile, "old", 1, "NONE", "TEXT", "BASIC", true, now),
+            metricAnswer(profile, "tie", 1, "NONE", "TEXT", "BASIC", false, since),
+            metricAnswer(profile, "tie", 1, "NONE", "TEXT", "BASIC", true, since),
+            metricAnswer(profile, "tie", 2, "NONE", "TEXT", "BASIC", true, now),
+            metricAnswer(profile, "audio", 1, "NONE", "AUDIO", "BASIC", true, now),
+            metricAnswer(profile, "extended", 1, "NONE", "TEXT", "EXTENDED", true, now),
+            metricAnswer(profile, "unknown", 1, "UNKNOWN", "TEXT", "BASIC", true, now),
+            metricAnswer("another-" + profile, "tie", 2, "ADULT", "TEXT", "BASIC", true, since.minusSeconds(1))
+        ));
+        var rows = answers.countEligibleFirstAnswers(profile, since);
+        assertEquals(List.of("BASIC/AUDIO/1/1", "BASIC/TEXT/1/2", "EXTENDED/TEXT/1/1"),
+            rows.stream().map(r -> r.getLevel() + "/" + r.getMode() + "/" + r.getCorrect() + "/" + r.getTotal()).toList());
+        var counts = new HashMap<String, Long>();
+        answers.countByAssistance(profile).forEach(r -> counts.put(r.getAssistance(), r.getTotal()));
+        assertEquals(Map.of("NONE", 8L, "HINT", 1L, "UNKNOWN", 1L), counts);
+    }
+
+    private Answer metricAnswer(String profile, String question, int version, String assistance,
+                                String mode, String level, boolean correct, Instant at) {
+        var answer = new Answer();
+        answer.profileId = profile;
+        answer.questionId = question;
+        answer.version = version;
+        answer.skill = "DETAIL";
+        answer.level = level;
+        answer.mode = mode;
+        answer.assistance = assistance;
+        answer.correct = correct;
+        answer.createdAt = at;
+        return answer;
+    }
+
     @Test void submitIsAtomicAndIdempotentAndCannotChangePayload() throws Exception {
         var lesson = catalog.lessons.get(0);
         var request = request(lesson, UUID.randomUUID(), true);
@@ -159,7 +238,7 @@ class ApiIntegrationTest {
         var retry = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.submit(profileId, "other-parent", request));
         assertEquals(first.get(10, java.util.concurrent.TimeUnit.SECONDS), retry.get(10, java.util.concurrent.TimeUnit.SECONDS));
         assertEquals(1, submissions.countByProfileId(profileId));
-        assertEquals(3, answers.findByProfileIdOrderByCreatedAtAscIdAsc(profileId).size());
+        assertEquals(3, answers.countByProfileId(profileId));
     }
     @Test void createdProfileIsLinkedAndHasDefaultSettings() throws Exception {
         String user = newParent();
@@ -233,6 +312,197 @@ class ApiIntegrationTest {
         for (int i = 0; i < ProfileService.MAX_PROFILES; i++) send("POST", "/api/profiles", user, Map.of("name", "Bé " + i), 201);
         send("POST", "/api/profiles", user, Map.of("name", "Bé thêm"), 400);
     }
+    @Test void parentCanCreateAndAssignAPracticeLessonToOneProfile() throws Exception {
+        String user = newParent();
+        String profileId = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Bé Na"), 201)).get("id").asText();
+        String siblingId = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Bé Tí"), 201)).get("id").asText();
+        String url = "/api/profiles/" + profileId + "/practice-lessons";
+        var input = new PracticeLessonService.Input(UUID.randomUUID(), "  Mèo Mướp  ",
+            "Na cho mèo Mướp uống nước.", "Ai cho Mướp uống nước?", List.of("Tí", "Na", "Bà"), 1);
+
+        send("POST", url, "other-parent", input, 403);
+        send("POST", url, "teacher", input, 403);
+        send("POST", url, user, new PracticeLessonService.Input(UUID.randomUUID(), input.title(), input.passage(),
+            input.question(), List.of("Tí", "Tí", "Bà"), 1), 400);
+        var created = mapper.readTree(send("POST", url, user, input, 201));
+        assertEquals("Mèo Mướp", created.get("title").asText());
+        var question = created.get("questions").get(0);
+        assertFalse(question.has("correctIndex"));
+        assertFalse(question.has("explanation"));
+        assertEquals(created, mapper.readTree(send("POST", url, user, input, 201)));
+        send("POST", url, user, new PracticeLessonService.Input(input.requestId(), "Tên khác", input.passage(),
+            input.question(), input.options(), 1), 409);
+
+        var listed = mapper.readTree(send("GET", url, user, null, 200));
+        assertEquals(1, listed.size());
+        assertEquals(created, listed.get(0));
+        send("GET", url, "other-parent", null, 403);
+        assertTrue(mapper.readTree(send("GET", "/api/profiles/" + siblingId + "/practice-lessons", user, null, 200)).isEmpty());
+
+        String lessonId = created.get("id").asText();
+        var submission = new LearningService.SubmitRequest(UUID.randomUUID(), lessonId, LearningService.Mode.TEXT,
+            LearningService.Assistance.NONE, List.of(new LearningService.Choice(question.get("id").asText(), 1, 1)));
+        post(siblingId, user, submission, 404);
+        assertEquals(1, mapper.readTree(post(profileId, user, submission, 200)).get("correct").asInt());
+        var progress = mapper.readTree(send("GET", "/api/profiles/" + profileId + "/progress", user, null, 200));
+        assertEquals(lessonId, progress.get("lessons").get(0).get("lessonId").asText());
+    }
+
+    @Test void pathStateUsesProfileAccessAndReturnsCurrentStateOnConflict() throws Exception {
+        String url = "/api/profiles/practice/path-state";
+        send("GET", url, "teacher", null, 204);
+        send("GET", url, "other-parent", null, 403);
+        send("GET", "/api/profiles/missing/path-state", "parent", null, 404);
+        var input = new HashMap<String, Object>(Map.of("stateJson", "{\"sessionIndex\":0}", "contentVersion", "demo-1"));
+        input.put("version", null);
+        send("PUT", url, "teacher", input, 403);
+        var created = mapper.readTree(send("PUT", url, "parent", input, 200));
+        assertEquals(0, created.path("version").asInt());
+        assertEquals(created, mapper.readTree(send("GET", url, "teacher", null, 200)));
+
+        input.put("version", 0);
+        input.put("stateJson", "{\"sessionIndex\":1,\"inserted\":[1]}");
+        var saved = mapper.readTree(send("PUT", url, "parent", input, 200));
+        assertEquals(1, saved.path("version").asInt());
+        assertEquals(saved, mapper.readTree(send("PUT", url, "parent", input, 409)).path("current"));
+        input.put("version", 1);
+        input.put("stateJson", "{\"text\":\"" + "ấ".repeat(90_000) + "\"}");
+        assertTrue(mapper.readTree(send("PUT", url, "parent", input, 400)).path("message").asText().contains("256 KB"));
+        input.put("stateJson", "{} {}");
+        send("PUT", url, "parent", input, 400);
+    }
+
+    @Test void pathResultsDeduplicateAndSummarizeWeekAndChapter() throws Exception {
+        String user = newParent();
+        String profileId = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Bé Na"), 201)).path("id").asText();
+        String url = "/api/profiles/" + profileId;
+        long today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).toEpochDay();
+        send("PUT", url + "/path-state", user, Map.of("stateJson", "{\"sessionIndex\":1,\"inserted\":[1]}", "contentVersion", "demo-1"), 200);
+        var yes = pathResult("a", 0, today, "YES", "TONE");
+        var help = pathResult("b", 1, today - 6, "HELP", "TONE");
+        help.put("sessionBaseNumber", 1);
+        help.put("sessionInserted", true);
+        help.put("example", "bàn → bán");
+        var no = pathResult("c", 1, today, "NO", "TONE");
+        no.put("example", "bàn → bán");
+        var old = pathResult("d", 8, today - 7, "NO", "RHYME");
+        var nextChapter = pathResult("e", 9, today, "YES", null);
+        var nextDay = pathResult("f", 0, today + 1, "HELP", "ONSET");
+        var batch = List.of(yes, help, no, old, nextChapter, nextDay, yes);
+        assertEquals(6, mapper.readTree(send("POST", url + "/path-results", user, batch, 200)).path("inserted").asInt());
+        assertEquals(0, mapper.readTree(send("POST", url + "/path-results", user, batch, 200)).path("inserted").asInt());
+        send("POST", url + "/path-results", "other-parent", batch, 403);
+        send("POST", "/api/profiles/practice/path-results", "teacher", batch, 403);
+        send("POST", url + "/path-results", user, List.of(pathResult("skip", 0, today, "SKIP", null)), 400);
+        send("POST", url + "/path-results", user, Collections.nCopies(201, yes), 400);
+
+        var week = mapper.readTree(send("GET", url + "/path-summary?scope=WEEK", user, null, 200));
+        assertEquals(mapper.valueToTree(Map.of("yes", 2, "help", 1, "no", 1)), week.path("total"));
+        var current = week.path("sessions").get(1);
+        assertTrue(current.path("current").asBoolean());
+        assertEquals("Ôn lại", current.path("label").asText());
+        assertEquals(today, current.path("day").asLong());
+        assertEquals(1, current.path("help").asInt());
+        assertEquals(1, current.path("no").asInt());
+        var tone = week.path("errors").get(0);
+        assertEquals("TONE", tone.path("type").asText());
+        assertEquals(2, tone.path("count").asInt());
+        assertEquals(mapper.valueToTree(List.of("bàn → bán")), tone.path("examples"));
+        assertEquals(mapper.valueToTree(Map.of("help", 1, "no", 1)), tone.path("observations"));
+        assertEquals(mapper.valueToTree(List.of("ONSET", "RHYME", "SENTENCE", "STORY")), week.path("untouchedTypes"));
+
+        var chapter = mapper.readTree(send("GET", url + "/path-summary?scope=CHAPTER&chapter=1", user, null, 200));
+        assertEquals(mapper.valueToTree(Map.of("yes", 1, "help", 2, "no", 2)), chapter.path("total"));
+        assertEquals(8, chapter.path("sessions").get(2).path("index").asInt());
+        assertEquals("TONE", chapter.path("errors").get(0).path("type").asText());
+        send("GET", url + "/path-summary?scope=CHAPTER&chapter=2", user, null, 400);
+        send("GET", "/api/profiles/practice/path-summary?scope=WEEK", "teacher", null, 200);
+        send("GET", url + "/path-summary?scope=WEEK", "other-parent", null, 403);
+    }
+
+    @Test void readingSettingsKeepDefaultsAndPreserveNewFieldsForOldClients() throws Exception {
+        String user = newParent();
+        var profile = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Bé Na", "avatar", "SUN"), 201));
+        assertEquals("SUN", profile.path("avatar").asText());
+        String url = "/api/profiles/" + profile.path("id").asText() + "/settings";
+        var defaults = mapper.readTree(send("GET", url, user, null, 200));
+        assertEquals("NORMAL", defaults.path("readingSpeed").asText());
+        assertTrue(defaults.path("voice").isNull());
+        assertEquals("FULL", defaults.path("sessionLength").asText());
+        assertEquals(10, defaults.path("adultUnlockMinutes").asInt());
+        var input = settings(false, true, null, null, 0);
+        for (var invalid : Map.<String, Object>of("readingSpeed", "RAPID", "voice", "x".repeat(81),
+                "sessionLength", "LONG", "adultUnlockMinutes", 10.5).entrySet()) {
+            input.put(invalid.getKey(), invalid.getValue());
+            assertFalse(mapper.readTree(send("PUT", url, user, input, 400)).path("message").asText().isBlank());
+            input.remove(invalid.getKey());
+        }
+        input.putAll(Map.of("readingSpeed", "SLOW", "voice", "mai_anh", "sessionLength", "SHORT", "adultUnlockMinutes", 30));
+        send("PUT", url, user, input, 200);
+        var saved = mapper.readTree(send("PUT", url, user, settings(false, true, null, null, 1), 200));
+        assertEquals("SLOW", saved.path("readingSpeed").asText());
+        assertEquals("mai_anh", saved.path("voice").asText());
+        assertEquals("SHORT", saved.path("sessionLength").asText());
+        assertEquals(30, saved.path("adultUnlockMinutes").asInt());
+        var reset = settings(false, true, null, null, saved.path("version").asInt());
+        reset.put("voice", null);
+        assertTrue(mapper.readTree(send("PUT", url, user, reset, 200)).path("voice").isNull());
+    }
+
+    @Test void practiceLessonSupportsDraftEditingAssignmentAndCompletion() throws Exception {
+        String user = newParent();
+        String profileId = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Bé Na"), 201)).path("id").asText();
+        String teacher = "practice-teacher-" + UUID.randomUUID();
+        var teacherAccount = accounts.save(new Account(teacher, encoder.encode("demo12345"), null, Account.TEACHER));
+        var schoolClass = classes.save(new SchoolClass("Lớp luyện đọc", teacherAccount.id));
+        members.save(new ClassMember(schoolClass.id, profileId));
+        String url = "/api/profiles/" + profileId + "/practice-lessons";
+        var questions = List.of(
+            Map.of("prompt", "Ai tưới cây?", "options", List.of("Na", "Tí"), "correctIndex", 0),
+            Map.of("prompt", "Na dùng gì?", "options", List.of("Ca", "Bình", "Xô"), "correctIndex", 1));
+        var input = Map.of("requestId", UUID.randomUUID(), "title", "Tưới cây", "passage", "Na tưới cây bằng bình.",
+            "questions", questions, "status", "DRAFT", "focusTag", "TONE");
+        var draft = mapper.readTree(send("POST", url, user, input, 201));
+        assertEquals("DRAFT", draft.path("status").asText());
+        assertTrue(draft.path("assignedAt").isNull());
+        assertEquals(2, draft.path("questions").size());
+        assertFalse(draft.path("questions").get(0).has("correctIndex"));
+        var authoring = mapper.readTree(send("GET", url + "?authoring=true", user, null, 200));
+        assertEquals(0, authoring.get(0).path("questions").get(0).path("correctIndex").asInt(-1));
+        assertTrue(mapper.readTree(send("GET", url, teacher, null, 200)).isEmpty());
+
+        String lessonId = draft.path("id").asText();
+        String lessonUrl = url + "/" + lessonId;
+        send("PUT", lessonUrl, teacher, Map.of("status", "ASSIGNED"), 403);
+        send("POST", lessonUrl + "/assign", teacher, null, 403);
+        send("POST", lessonUrl + "/assign", "other-parent", null, 403);
+        send("PUT", lessonUrl, user, Map.of("title", "x".repeat(61)), 400);
+        send("PUT", lessonUrl, user, Map.of("questions", List.of(
+            Map.of("prompt", "Câu hỏi", "options", List.of("A", "B"), "correctIndex", 2))), 400);
+        var edited = mapper.readTree(send("PUT", lessonUrl, user, Map.of("passage", "Na tưới cây bằng bình màu xanh."), 200));
+        assertEquals(2, edited.path("questions").get(0).path("version").asInt());
+        var assigned = mapper.readTree(send("POST", lessonUrl + "/assign", user, null, 200));
+        assertEquals("ASSIGNED", assigned.path("status").asText());
+        assertTrue(assigned.path("assignedAt").isTextual());
+        assertEquals(assigned, mapper.readTree(send("POST", lessonUrl + "/assign", user, null, 200)));
+        assertEquals(assigned, mapper.readTree(send("GET", url, teacher, null, 200)).get(0));
+
+        var first = assigned.path("questions").get(0);
+        var second = assigned.path("questions").get(1);
+        var submission = new LearningService.SubmitRequest(UUID.randomUUID(), lessonId, LearningService.Mode.TEXT,
+            LearningService.Assistance.NONE, List.of(new LearningService.Choice(first.path("id").asText(), 2, 0),
+                new LearningService.Choice(second.path("id").asText(), 2, 1)));
+        assertEquals(2, mapper.readTree(post(profileId, user, submission, 200)).path("correct").asInt());
+        assertEquals("DONE", mapper.readTree(send("GET", url, user, null, 200)).get(0).path("status").asText());
+    }
+
+    private Map<String, Object> pathResult(String id, int sessionIndex, long day, String observation, String errorType) {
+        var result = new HashMap<String, Object>(Map.of("clientId", id, "itemId", "an", "sessionIndex", sessionIndex,
+            "day", day, "step", "FOCUS", "strand", "M1", "observation", observation, "transfer", false));
+        result.put("errorType", errorType);
+        return result;
+    }
+
     private String newParent() {
         String username = "creator-" + UUID.randomUUID();
         accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));
