@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import vn.edu.uet.learning.ui.components.BookBottomSheet
 import vn.edu.uet.learning.ui.path.PictureSlot
+import vn.edu.uet.learning.ui.path.SessionCornerMay
 import vn.edu.uet.learning.ui.components.MayBubble
 
 // Focus layout: the lesson fills the screen with its own bar (exit, progress, pause) and a pinned action bar.
@@ -85,7 +86,13 @@ import vn.edu.uet.learning.ui.components.MayBubble
                         }
                         step<=count -> {
                             val question=lesson.questions[step-1]
-                            Text(question.prompt,Modifier.semantics{heading()},style = LearnText.copy(fontSize = vm.textSize.prompt, lineHeight = vm.textSize.promptLine))
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    question.prompt, Modifier.weight(1f).semantics { heading() },
+                                    style = LearnText.copy(fontSize = vm.textSize.prompt, lineHeight = vm.textSize.promptLine)
+                                )
+                                SessionCornerMay(listOf("Con chọn câu trả lời.", "Con thử đọc lại nhé."))
+                            }
                             if(vm.ttsEnabled) ListenButton("Nghe câu hỏi") {
                                 // Same segments as scripts/create_audio.py: the prompt, then each option as "A. text".
                                 onRead(listOf(question.prompt)+question.options.mapIndexed{i,o->"${'A'+i}. $o"})
@@ -99,7 +106,13 @@ import vn.edu.uet.learning.ui.components.MayBubble
                                     LineIcon(Mark.HELP,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Em cần giúp")
                                 }
                             }
-                            if(vm.helped) MayBubble("Con đọc lại đoạn văn rồi chọn đáp án. Có thể nhờ người lớn đọc cùng.")
+                            if(vm.helped) {
+                                MayBubble(
+                                    "Con thử đọc lại nhé.",
+                                    spoken = "Con đọc lại đoạn văn rồi chọn đáp án. Có thể nhờ người lớn đọc cùng.",
+                                    showMay = false
+                                )
+                            }
                         }
                         else -> {
                             Text("Xem lại câu trả lời",Modifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)

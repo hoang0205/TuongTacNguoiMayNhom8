@@ -166,10 +166,18 @@ internal object PathStore {
     }
 
     @Synchronized
-    fun save(context: Context, scope: String, next: PathState, from: PathState? = null): PathState {
+    fun save(
+        context: Context,
+        scope: String,
+        next: PathState,
+        from: PathState? = null,
+        fromSession: Boolean = false,
+        completed: Boolean = false
+    ): PathState {
         val (previous, metadata) = readForSync(context, scope)
         val state = if (from != null && previous != null && previous != from) {
-            PathEngine.mergeState(next, previous, preferLocal = true)
+            if (fromSession) PathEngine.mergeSessionUpdate(from, next, previous, completed)
+            else PathEngine.mergeState(next, previous, preferLocal = true)
         } else next
         if (previous == state) return state
         val previousById = previous?.results.orEmpty().associateBy { it.clientId }

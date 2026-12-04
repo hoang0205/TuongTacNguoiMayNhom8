@@ -85,7 +85,9 @@ internal object PathEngine {
         return if (dueReviews(state, today).isNotEmpty()) SessionStep.REVIEW else SessionStep.FOCUS
     }
 
-    fun mergeState(local: PathState, remote: PathState, preferLocal: Boolean): PathState {
+    fun mergeState(
+        local: PathState, remote: PathState, preferLocal: Boolean, keepRemoteCursor: Boolean = false
+    ): PathState {
         val preferred = if (preferLocal) local else remote
         val inserted = (local.inserted + remote.inserted).distinct().sorted()
         // Positions differ when a device has inserted a review. Match the original session and review flag.
@@ -105,6 +107,7 @@ internal object PathEngine {
         val leftIndex = remap(local.sessionIndex, localPositions)
         val rightIndex = remap(remote.sessionIndex, remotePositions)
         val cursor = when {
+            keepRemoteCursor -> remote
             leftIndex > rightIndex -> local
             rightIndex > leftIndex -> remote
             local.step != remote.step -> if (local.step > remote.step) local else remote
@@ -117,7 +120,7 @@ internal object PathEngine {
         val localDays = local.completionsByDay.orEmpty()
         val remoteDays = remote.completionsByDay.orEmpty()
         return preferred.copy(
-            sessionIndex = maxOf(leftIndex, rightIndex),
+            sessionIndex = if (keepRemoteCursor) rightIndex else maxOf(leftIndex, rightIndex),
             step = cursor.step,
             stepProgress = cursor.stepProgress,
             activeReviewIds = cursor.activeReviewIds,
@@ -129,6 +132,25 @@ internal object PathEngine {
                 maxOf(localDays[it] ?: 0, remoteDays[it] ?: 0)
             }
         )
+    }
+
+    fun mergeSessionUpdate(before: PathState, answered: PathState, synced: PathState, completed: Boolean): PathState {
+        // The visible session kept its original plan. Merge its answers into the latest plan on disk.
+        val planChanged = synced.focus != before.focus || synced.shortenSession != before.shortenSession ||
+            synced.activeReviewIds != before.activeReviewIds
+        val earlierReviews = before.reviewQueue.associateBy { it.itemId }
+        val answeredReviews = answered.reviewQueue.associateBy { it.itemId }
+        val changedReviews = (earlierReviews.keys + answeredReviews.keys).filter { earlierReviews[it] != answeredReviews[it] }
+        val queue = synced.reviewQueue.associateBy { it.itemId }.toMutableMap()
+        changedReviews.forEach { id ->
+            val review = answeredReviews[id]
+            if (review == null) queue.remove(id) else queue[id] = review
+        }
+        val merged = mergeState(answered, synced, preferLocal = false, keepRemoteCursor = planChanged && !completed)
+            .copy(reviewQueue = queue.values.toList())
+        return if (completed && merged.stepProgress == 0 && merged.activeReviewIds == null) {
+            merged.copy(step = initialStepForSession(merged))
+        } else merged
     }
 
     fun inferErrorType(observation: Observation, kind: String?): PathErrorType? {

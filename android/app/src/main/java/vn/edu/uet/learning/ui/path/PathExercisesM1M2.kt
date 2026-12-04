@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -24,16 +25,26 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,37 +58,103 @@ internal fun ExerciseFrame(
     instructionText: String?,
     hint: String,
     footer: (@Composable () -> Unit)? = null,
+    bottom: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val reportInstruction = LocalPetInstruction.current
-    val openHelp = LocalOpenSessionHelp.current
+    val petHints = LocalSessionMayHints.current
     SideEffect { reportInstruction(instructionText) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 4.dp),
+            Modifier.fillMaxWidth().heightIn(min = 65.dp).padding(horizontal = 15.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = Muted)
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Text(hint, fontSize = 13.sp, color = Muted, fontWeight = FontWeight.SemiBold)
             }
-            if (openHelp != null) {
-                MayCloud(
-                    modifier = Modifier.background(LocalSessionBuddy.current.backdrop, CircleShape),
-                    diameter = 56.dp,
-                    line = "Cố lên, Mây ở đây với con!",
-                    onHelp = openHelp
-                )
+            val hints = remember(petHints, hint) {
+                (petHints.dropLast(1) + hint + petHints.takeLast(1)).filter { it.isNotBlank() }.distinct()
+            }
+            SessionCornerMay(hints)
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val viewport = maxHeight
+            SessionScroll(Modifier.fillMaxSize(), padding = PaddingValues(horizontal = 15.dp)) {
+                Layout(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = viewport),
+                    content = {
+                        Column(
+                            Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            content = content
+                        )
+                        if (bottom != null) {
+                            Column(
+                                Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                content = bottom
+                            )
+                        }
+                    }
+                ) { measurables, constraints ->
+                    val natural = constraints.copy(minHeight = 0)
+                    val middle = measurables.first().measure(natural)
+                    val lower = measurables.getOrNull(1)?.measure(natural)
+                    val inset = 8.dp.roundToPx()
+                    val lowerHeight = (lower?.height ?: 0) + if (lower != null) inset else 0
+                    val height = maxOf(constraints.minHeight, middle.height + lowerHeight + inset * 2)
+                    layout(constraints.maxWidth, height) {
+                        middle.placeRelative(0, (height - lowerHeight - middle.height) / 2)
+                        lower?.placeRelative(0, height - inset - lower.height)
+                    }
+                }
             }
         }
-        SessionScroll(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            content = content
-        )
-        if (footer != null) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { footer() }
+        if (footer != null) footer()
+    }
+}
+
+internal fun Modifier.sessionSurface(
+    color: Color = Card,
+    shape: Shape = ControlShape,
+    outline: Color = Ink,
+    borderWidth: Dp = 2.5.dp,
+    shadow: Color = outline,
+    shadowX: Dp = 3.dp,
+    shadowY: Dp = 3.dp
+): Modifier = padding(end = shadowX, bottom = shadowY)
+    .drawBehind {
+        val silhouette = shape.createOutline(size, layoutDirection, this)
+        val x = shadowX.toPx()
+        val y = shadowY.toPx()
+        withTransform({ translate(x, y) }) {
+            drawOutline(silhouette, shadow)
+        }
+    }
+    .background(color, shape)
+    .border(borderWidth, outline, shape)
+
+@Composable
+internal fun SessionPrimaryButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 12.dp)) {
+        Box(
+            Modifier.fillMaxWidth().bookClickable(enabled = enabled, onClick = onClick)
+                .sessionSurface(
+                    color = if (enabled) Org else Org.copy(alpha = .65f).compositeOver(Paper),
+                    outline = if (enabled) Ink else Muted,
+                    shadow = if (enabled) OrgDark else Muted,
+                    shadowX = 0.dp, shadowY = 4.dp
+                )
+                .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text, color = Color.White, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         }
     }
 }
@@ -127,42 +204,55 @@ internal fun PathActionBtn(
     modifier: Modifier = Modifier,
     correct: Boolean = false,
     wrong: Boolean = false,
-    supportingText: String? = null,
+    dimmed: Boolean = false,
     textStyle: TextStyle? = null,
     clickEffect: Effect = Effect.SELECT,
+    flat: Boolean = false,
+    leftAligned: Boolean = false,
+    checkmark: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(18.dp)
     val color = when {
         wrong -> PinkBg
         correct -> GrnBg
-        selected -> Soft
-        !enabled -> Paper
+        selected -> Yel.copy(alpha = .5f).compositeOver(Card)
         else -> Card
     }
     val outline = when {
         wrong -> Danger
         correct -> Grn
-        selected -> Org
-        !enabled -> Line
+        selected && !flat -> Ink
         else -> Ink
     }
     Box(
         modifier.fillMaxWidth().heightIn(min = minHeightDp.dp).bookClickable(enabled = enabled, effect = clickEffect, onClick = onClick)
-            .clip(shape).background(color).border(2.dp, outline, shape)
-            .semantics { this.selected = selected }.padding(horizontal = 6.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = text,
-                style = textStyle ?: if (readingText) LearnText.copy(fontSize = 26.sp, lineHeight = 32.sp)
-                else MaterialTheme.typography.labelLarge,
-                color = if (enabled || selected || wrong) Ink else Muted,
-                textAlign = TextAlign.Center
+            .alpha(if (dimmed) .55f else 1f)
+            .sessionSurface(
+                color, shape, outline, if (flat) 1.5.dp else 2.5.dp,
+                shadowX = if (flat) 0.dp else 3.dp,
+                shadowY = if (flat) 0.dp else 3.dp
             )
-            if (supportingText != null) {
-                Text(supportingText, style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.Center)
+            .semantics {
+                this.selected = selected
+                if (dimmed) stateDescription = if (wrong) "Đã thử sai" else "Đã xong"
+            }.padding(horizontal = if (leftAligned) 10.dp else 6.dp, vertical = 4.dp),
+        contentAlignment = if (leftAligned) Alignment.CenterStart else Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = textStyle ?: if (readingText) LearnText.copy(fontSize = 29.sp, lineHeight = 35.sp)
+            else MaterialTheme.typography.labelLarge,
+            color = if (correct) Grn else Ink,
+            textAlign = if (leftAligned) TextAlign.Start else TextAlign.Center
+        )
+        if (checkmark) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-10).dp)
+                    .size(27.dp).background(Grn, CircleShape).border(2.dp, Ink, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                LineIcon(Mark.CHECK, Modifier.size(16.dp), Color.White)
             }
         }
     }
@@ -177,12 +267,14 @@ internal fun SessionSpeaker(
 ) {
     val shape = CircleShape
     Box(
-        Modifier.size(if (large) 104.dp else 48.dp).bookClickable(onClick = onClick).clip(shape)
-            .background(if (primary) Org else Card).border(2.5.dp, Ink, shape)
+        Modifier.bookClickable(onClick = onClick)
+            .sessionSurface(if (primary) Org else Card, shape, shadow = if (primary) OrgDark else Ink,
+                shadowX = if (primary) 0.dp else 3.dp, shadowY = 4.dp)
+            .size(if (large) 112.dp else 44.dp)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        LineIcon(Mark.AUDIO, Modifier.size(if (large) 44.dp else 23.dp), if (primary) Color.White else Ink)
+        SessionAudioMark(if (large) 46.dp else 23.dp, if (primary) Color.White else Ink)
     }
 }
 
@@ -193,33 +285,34 @@ internal fun SessionAudioButton(
     onClick: () -> Unit
 ) {
     Row(
-        modifier.heightIn(min = 48.dp).clip(ControlShape).background(Card)
-            .border(2.dp, Ink, ControlShape).bookClickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier.bookClickable(onClick = onClick).sessionSurface()
+            .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
     ) {
-        LineIcon(Mark.AUDIO, Modifier.size(22.dp), Ink)
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        SessionAudioMark(21.dp, Ink)
+        Text(label, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
+}
+
+private fun Modifier.dashedBorder(color: Color, radius: Dp, width: Dp) = drawBehind {
+    val stroke = width.toPx()
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(stroke / 2, stroke / 2),
+        size = Size(size.width - stroke, size.height - stroke),
+        cornerRadius = CornerRadius(radius.toPx()),
+        style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+    )
 }
 
 @Composable
 internal fun AdultTray(title: String = "Người lớn chấm", content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Card, CardShape).drawBehind {
-            val stroke = 1.5.dp.toPx()
-            drawRoundRect(
-                color = Muted,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(size.width - stroke, size.height - stroke),
-                cornerRadius = CornerRadius(22.dp.toPx()),
-                style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
-            )
-        }.padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().background(Card, ControlShape).dashedBorder(Muted, 16.dp, 2.dp).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
         content = {
-            Text(title, color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text(title, color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             content()
         }
     )
@@ -235,9 +328,9 @@ internal fun ExerciseFeedback(
     val line = if (correct) "Đúng rồi!" else message
     Row(
         Modifier.fillMaxWidth()
-            .background(if (correct) GrnBg else PinkBg, ControlShape)
-            .border(1.5.dp, if (correct) Grn else Danger, ControlShape)
-            .padding(horizontal = 12.dp, vertical = if (onContinue == null) 10.dp else 5.dp),
+            .background(if (correct) GrnBg else PinkBg)
+            .drawBehind { drawLine(Ink, Offset.Zero, Offset(size.width, 0f), 2.dp.toPx()) }
+            .padding(start = 15.dp, end = 15.dp, top = 10.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -245,7 +338,8 @@ internal fun ExerciseFeedback(
             line,
             Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Nghe Mây nói") { say(line, null) }
                 .semantics { liveRegion = LiveRegionMode.Polite },
-            style = if (correct) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+            style = if (correct) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             color = if (correct) Grn else Ink
         )
         if (onContinue != null && correct) {
@@ -257,11 +351,16 @@ internal fun ExerciseFeedback(
                         .clip(ControlShape).background(Grn).border(2.5.dp, Ink, ControlShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("Tiếp", color = Color.White, style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Tiếp", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                        LineIcon(Mark.ARROW, Modifier.size(17.dp), Color.White)
+                    }
                 }
             }
         } else if (onContinue != null) {
-            PrimaryButton("Tiếp", Modifier.width(104.dp), onClick = onContinue)
+            Box(Modifier.width(104.dp)) {
+                PrimaryButton("Tiếp", onClick = onContinue)
+            }
         }
     }
 }
@@ -272,14 +371,15 @@ internal fun StimulusCard(
     size: TextSize,
     singleWord: Boolean = false,
     modifier: Modifier = Modifier,
-    color: Color = if (singleWord) Soft else Card
+    color: Color = Color(0xFFFFF6D6)
 ) {
-    InkCard(modifier = modifier, color = color) {
+    Box(modifier.fillMaxWidth().sessionSurface(color, CardShape, shadowX = 4.dp, shadowY = 4.dp)
+        .padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(
             text = text,
             modifier = Modifier.fillMaxWidth().padding(vertical = if (singleWord) 6.dp else 0.dp),
-            fontSize = if (singleWord) size.prompt * 1.42f else size.prompt,
-            lineHeight = if (singleWord) size.promptLine * 1.4f else size.promptLine,
+            fontSize = if (singleWord) size.prompt * (60f / 23f) else size.prompt * (25f / 23f),
+            lineHeight = if (singleWord) size.promptLine * (69f / 32f) else size.promptLine * (35f / 32f),
             style = LearnText,
             color = Ink,
             textAlign = TextAlign.Center
@@ -318,7 +418,7 @@ internal fun CountSyllablesExercise(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     hintMessage?.let { ExerciseFeedback(correct = false, message = it) }
-                    PrimaryButton("Xong", enabled = litCount > 0) {
+                    SessionPrimaryButton("Xong", enabled = litCount > 0) {
                         if (litCount == item.syllables) {
                             effect(Effect.CORRECT)
                             done = true
@@ -328,7 +428,39 @@ internal fun CountSyllablesExercise(
                             attempts++
                             effect(Effect.RETRY)
                             speak(item.sentence)
-                            hintMessage = "Nghe và đếm lại nhé."
+                            hintMessage = "Con nghe lại và đếm từng tiếng nhé."
+                        }
+                    }
+                }
+            }
+        },
+        bottom = {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 10.dp
+                val columns = if (maxWidth >= 254.dp) 4 else 3
+                val diameter = ((maxWidth - gap * (columns - 1)) / columns - 3.dp).coerceAtMost(56.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    (0 until maxCircles).chunked(columns).forEach { range ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
+                        ) {
+                            for (idx in range) {
+                                val isLit = idx < litCount
+                                Box(
+                                    modifier = Modifier
+                                        .bookClickable(enabled = !done, effect = Effect.SELECT) {
+                                            litCount = if (litCount == idx + 1) idx else idx + 1
+                                            hintMessage = null
+                                        }
+                                        .sessionSurface(if (isLit) Yel else Card, CircleShape)
+                                        .size(diameter)
+                                        .semantics {
+                                            contentDescription = "Chấm ${idx + 1}"
+                                            selected = isLit
+                                        }
+                                )
+                            }
                         }
                     }
                 }
@@ -337,38 +469,6 @@ internal fun CountSyllablesExercise(
     ) {
         StimulusCard(item.sentence, size, color = Color(0xFFFFF6D6))
         SessionAudioButton("Nghe câu mẫu") { speak(item.sentence) }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gap = 10.dp
-            val columns = if (maxWidth >= 254.dp) 4 else 3
-            val diameter = ((maxWidth - gap * (columns - 1)) / columns).coerceAtMost(64.dp)
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                (0 until maxCircles).chunked(columns).forEach { range ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
-                    ) {
-                        for (idx in range) {
-                            val isLit = idx < litCount
-                            Box(
-                                modifier = Modifier
-                                    .size(diameter)
-                                    .bookClickable(enabled = !done, effect = Effect.SELECT) {
-                                        litCount = if (litCount == idx + 1) idx else idx + 1
-                                        hintMessage = null
-                                    }
-                                    .clip(CircleShape)
-                                    .background(if (isLit) Yel else Card)
-                                    .border(2.dp, Ink, CircleShape)
-                                    .semantics {
-                                        contentDescription = "Chấm ${idx + 1}"
-                                        selected = isLit
-                                    }
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -389,10 +489,9 @@ internal fun SoundBoxesExercise(
     var chosenRhyme by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var chosenTone by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
     var selectedSlot by rememberSaveable(item.id) { mutableStateOf<Int?>(null) }
-    var rejectedCard by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
+    var rejectedCards by rememberSaveable(item.id) { mutableStateOf(arrayListOf<String>()) }
     var wrongSlot by rememberSaveable(item.id) { mutableIntStateOf(-1) }
     var wrongCard by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
-    var blended by rememberSaveable(item.id) { mutableStateOf(false) }
     var hint by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
 
     val onsetPool = remember(item.id) {
@@ -424,7 +523,6 @@ internal fun SoundBoxesExercise(
                 else -> chosenTone = cardValue
             }
             selectedSlot = slotIndex.takeIf { chosenParts.count { it == null } == 1 }
-            rejectedCard = null
             hint = null
             effect(Effect.CORRECT)
         } else {
@@ -434,7 +532,7 @@ internal fun SoundBoxesExercise(
             }
             effect(Effect.RETRY)
             speak(item.word)
-            rejectedCard = cardValue
+            rejectedCards = ArrayList(rejectedCards).apply { add("$slotIndex/$cardValue") }
             hint = "Con thử thẻ khác nhé."
         }
     }
@@ -454,54 +552,50 @@ internal fun SoundBoxesExercise(
                     onComplete(if (mistake == null) Observation.YES else Observation.HELP, mistake)
                 }
             }
-        } else if (hint != null) {
-            { ExerciseFeedback(correct = false, message = hint.orEmpty()) }
-        } else null
+        } else {
+            { SessionPrimaryButton("Tiếp", enabled = false) {} }
+        },
+        bottom = {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                chosenParts.forEachIndexed { index, filled ->
+                    SyllableSlot(
+                        index, filled ?: "…", Modifier.weight(1f).fillMaxHeight(),
+                        active = activeSlot == index && !allCorrect,
+                        highlightFill = true,
+                        filled = filled != null,
+                        onClick = if (filled == null) ({
+                            selectedSlot = index
+                            hint = null
+                        }) else null
+                    )
+                }
+            }
+            hint?.let { MayBubble(it, showMay = false) }
+            if (!allCorrect) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pools[activeSlot].forEach { card ->
+                    val rejected = "$activeSlot/$card" in rejectedCards
+                    val used = chosenParts[activeSlot] == card
+                    PathActionBtn(
+                        text = card,
+                        readingText = activeSlot != 2,
+                        modifier = Modifier.weight(1f),
+                        correct = used,
+                        enabled = !allCorrect && !rejected,
+                        wrong = rejected,
+                        dimmed = rejected || used
+                    ) { tryPlaceInSlot(activeSlot, card) }
+                }
+            }
+        }
     ) {
         StimulusCard(item.word, size, singleWord = true)
         if (item.word == "hát") SingingIllustration()
-        SessionSpeaker(if (allCorrect) "Đọc liền" else "Nghe tiếng mẫu") {
-            if (allCorrect) {
-                blended = true
-                effect(Effect.CORRECT)
-            }
+        SessionAudioButton(if (allCorrect) "Đọc liền" else "Nghe tiếng mẫu") {
+            if (allCorrect) effect(Effect.CORRECT)
             speak(item.word)
-        }
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            chosenParts.forEachIndexed { index, filled ->
-                SyllableSlot(
-                    index, filled ?: "…", Modifier.weight(1f).fillMaxHeight(),
-                    active = activeSlot == index && !allCorrect,
-                    filled = filled != null,
-                    onClick = {
-                        if (!blended) {
-                            when (index) {
-                                0 -> chosenOnset = null
-                                1 -> chosenRhyme = null
-                                else -> chosenTone = null
-                            }
-                            selectedSlot = index
-                            hint = null
-                            rejectedCard = null
-                        }
-                    }
-                )
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            pools[activeSlot].forEach { card ->
-                PathActionBtn(
-                    text = card,
-                    readingText = activeSlot != 2,
-                    modifier = Modifier.weight(1f),
-                    selected = allCorrect && chosenParts[activeSlot] == card,
-                    enabled = !allCorrect,
-                    wrong = rejectedCard == card
-                ) { tryPlaceInSlot(activeSlot, card) }
-            }
         }
     }
 }
@@ -515,18 +609,28 @@ private fun SyllableSlot(
     modifier: Modifier,
     active: Boolean,
     filled: Boolean = false,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    highlightFill: Boolean = false
 ) {
     val shape = RoundedCornerShape(18.dp)
     val action = if (onClick == null) Modifier else Modifier.bookClickable(onClick = onClick)
     Column(
-        modifier.heightIn(min = 72.dp).then(action).clip(shape).background(if (filled) GrnBg else Card)
-            .border(2.dp, if (active) Org else Ink, shape).padding(6.dp),
+        modifier.then(action).sessionSurface(
+            color = when {
+                filled -> GrnBg
+                active && highlightFill -> Yel.copy(alpha = .5f).compositeOver(Card)
+                else -> Card
+            },
+            shape = shape,
+            outline = if (active && !highlightFill) Org else Ink,
+            shadow = Ink
+        ).heightIn(min = 56.dp).padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(SlotNames[index], style = MaterialTheme.typography.labelSmall, color = Muted)
-        Text(value, style = LearnText.copy(fontSize = 24.sp, lineHeight = 30.sp))
+        Text(SlotNames[index], style = MaterialTheme.typography.labelMedium, color = Ink, fontWeight = FontWeight.Bold)
+        Text(value, style = if (index == 2 && value.length > 1) MaterialTheme.typography.titleMedium
+            else LearnText.copy(fontSize = 24.sp, lineHeight = 30.sp), textAlign = TextAlign.Center)
     }
 }
 
@@ -553,13 +657,27 @@ internal fun ReadAloudCheckExercise(
     var graded by rememberSaveable(itemId) { mutableStateOf<Observation?>(null) }
     val reportSample = LocalPetSample.current
     val sample = if (!transfer || graded != null)
-        PetPrompt(if (singleWord) "Nghe tiếng mẫu" else "Nghe câu mẫu", displayText) else null
+        displayText else null
     SideEffect { reportSample(sample) }
 
     ExerciseFrame(
         title, instruction, "Con đọc to nhé.",
         footer = {
-            PrimaryButton("Tiếp", enabled = graded != null) { graded?.let(onComplete) }
+            SessionPrimaryButton("Tiếp", enabled = graded != null) { graded?.let(onComplete) }
+        },
+        bottom = {
+            AdultTray {
+                listOf(
+                    Observation.YES to "Tự làm được",
+                    Observation.HELP to "Cần hỗ trợ",
+                    Observation.NO to "Chưa làm được"
+                ).forEach { (obs, label) ->
+                    PathActionBtn(label, selected = graded == obs, minHeightDp = 44, flat = true, leftAligned = true) {
+                        graded = obs
+                        if (obs == Observation.YES) effect(Effect.CORRECT) else effect(Effect.RETRY)
+                    }
+                }
+            }
         }
     ) {
         val picture = pathPictureResource(pictureKey)
@@ -577,21 +695,9 @@ internal fun ReadAloudCheckExercise(
         }
         if (!transfer || graded != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton("Nghe mẫu", Modifier.weight(1f)) { speak(displayText) }
+                SessionAudioButton("Nghe mẫu", Modifier.weight(1f)) { speak(displayText) }
                 if (!spelling.isNullOrBlank()) {
-                    SecondaryButton("Đánh vần", Modifier.weight(1f)) { speak(spelling) }
-                }
-            }
-        }
-        AdultTray {
-            listOf(
-                Observation.YES to "Tự làm được",
-                Observation.HELP to "Cần hỗ trợ",
-                Observation.NO to "Chưa làm được"
-            ).forEach { (obs, label) ->
-                PathActionBtn(label, selected = graded == obs, minHeightDp = 44) {
-                    graded = obs
-                    if (obs == Observation.YES) effect(Effect.CORRECT) else effect(Effect.RETRY)
+                    SessionAudioButton("Đánh vần", Modifier.weight(1f)) { speak(spelling) }
                 }
             }
         }
@@ -625,46 +731,58 @@ internal fun ListenChooseExercise(
         hint = "Chạm loa để nghe tiếng.",
         footer = {
             when {
-                result == Observation.NO -> ExerciseFeedback(false, "Tiếng đúng là “$targetWord”.") { onComplete(result, mistake) }
+                result == Observation.NO -> ExerciseFeedback(false, "Con sẽ gặp lại tiếng này.") { onComplete(result, mistake) }
                 result != null -> ExerciseFeedback(correct = true) { onComplete(result, mistake) }
-                mistakes > 0 -> ExerciseFeedback(false, "Nghe lại nhé, con.")
+                mistakes > 0 -> ExerciseFeedback(false, "Thử lại nhé. Mây nhắc con nghe lại.")
                 else -> Text(
-                    "Chạm tiếng con vừa nghe.", Modifier.fillMaxWidth(),
+                    "Chạm tiếng con vừa nghe.", Modifier.fillMaxWidth().padding(bottom = 16.dp, top = 10.dp),
                     style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.Center
                 )
             }
-        }
-    ) {
-        MayBubble("Con nghe nhé!")
-        SessionSpeaker("Nghe tiếng", large = true, primary = result == null) { speak(targetWord) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item.options.forEachIndexed { idx, option ->
-                val isEliminated = idx in eliminated
-                val isChosenCorrect = resolved != null && idx == item.answer
-                PathActionBtn(
-                    text = option,
-                    readingText = true,
-                    selected = isChosenCorrect,
-                    correct = isChosenCorrect,
-                    wrong = idx == eliminated.lastOrNull() && result == null,
-                    enabled = !isEliminated && resolved == null,
-                    minHeightDp = 72,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (idx == item.answer) {
-                        effect(Effect.CORRECT)
-                        speak(targetWord)
-                        resolved = if (mistakes == 0) Observation.YES else Observation.HELP
-                    } else {
-                        mistakes++
-                        effect(Effect.RETRY)
-                        eliminated = eliminated + idx
-                        speak(targetWord)
-                        if (mistakes >= 2) resolved = Observation.NO
+        },
+        bottom = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item.options.forEachIndexed { idx, option ->
+                    val isEliminated = idx in eliminated
+                    val isChosenCorrect = resolved != null && idx == item.answer
+                    PathActionBtn(
+                        text = option,
+                        readingText = true,
+                        selected = isChosenCorrect,
+                        correct = isChosenCorrect,
+                        wrong = isEliminated,
+                        enabled = !isEliminated && resolved == null,
+                        dimmed = isEliminated,
+                        checkmark = isChosenCorrect && result != Observation.NO,
+                        minHeightDp = 56,
+                        textStyle = LearnText.copy(fontSize = size.prompt * 1.13f, lineHeight = size.promptLine),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (idx == item.answer) {
+                            effect(Effect.CORRECT)
+                            speak(targetWord)
+                            resolved = if (mistakes == 0) Observation.YES else Observation.HELP
+                        } else {
+                            mistakes++
+                            effect(Effect.RETRY)
+                            eliminated = eliminated + idx
+                            speak(targetWord)
+                            if (mistakes >= 2) resolved = Observation.NO
+                        }
                     }
                 }
             }
         }
+    ) {
+        MayBubble(
+            when {
+                result == Observation.YES || result == Observation.HELP -> "Con chọn đúng rồi!"
+                mistakes > 0 -> "Mây đọc lại nhé!"
+                else -> "Con nghe nhé!"
+            },
+            showMay = false
+        )
+        SessionSpeaker("Nghe tiếng", large = true, primary = result == null) { speak(targetWord) }
     }
 }
 
@@ -718,7 +836,7 @@ internal fun ChangeOneExercise(
     val currentWord = chain.steps[stepIndex]
     val nextWord = chain.steps.getOrNull(stepIndex + 1)
 
-    var choiceMissed by rememberSaveable(chain.id, stepIndex) { mutableStateOf(false) }
+    var rejectedChoices by rememberSaveable(chain.id, stepIndex) { mutableStateOf(arrayListOf<String>()) }
     if (nextWord == null) {
         ExerciseFrame(
             "Đổi một phần", instruction, "Con đã đổi hết chuỗi tiếng.",
@@ -760,22 +878,64 @@ internal fun ChangeOneExercise(
     val shownParts = if (cardPicked) nxt else cur
     ExerciseFrame(
         "Đổi một phần", instruction, "Con thay một thẻ rồi đọc.",
-        footer = if (cardPicked) {
-            {
-                PrimaryButton("Bước tiếp theo", enabled = adultGraded != null) {
-                    stepIndex++
-                    cardPicked = false
-                    adultGraded = null
-                    if (stepIndex < chain.steps.lastIndex) nextQuestion(null)
+        footer = {
+            SessionPrimaryButton("Bước tiếp theo", enabled = adultGraded != null) {
+                stepIndex++
+                cardPicked = false
+                adultGraded = null
+                if (stepIndex < chain.steps.lastIndex) nextQuestion(null)
+            }
+        },
+        bottom = {
+            if (rejectedChoices.isNotEmpty() && !cardPicked) {
+                MayBubble("Thử thẻ khác nhé.", showMay = false)
+            }
+            if (!cardPicked) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEach { option ->
+                        val rejected = option in rejectedChoices
+                        PathActionBtn(
+                            option, readingText = changedSlot != 2, modifier = Modifier.weight(1f),
+                            enabled = !rejected, wrong = rejected, dimmed = rejected
+                        ) {
+                            if (option == correctReplacement) {
+                                effect(Effect.CORRECT)
+                                cardPicked = true
+                            } else {
+                                hadHelp = true
+                                rejectedChoices = ArrayList(rejectedChoices).apply { add(option) }
+                                if (mistakeParts == null) {
+                                    val kind = when (changedSlot) {
+                                        0 -> "onset"
+                                        1 -> "rhyme"
+                                        else -> "tone"
+                                    }
+                                    mistakeParts = arrayListOf(kind, correctReplacement, option)
+                                }
+                                effect(Effect.RETRY)
+                            }
+                        }
+                    }
+                }
+            } else {
+                AdultTray {
+                    PathActionBtn("Đúng", selected = adultGraded == true, minHeightDp = 44, flat = true, leftAligned = true) {
+                        adultGraded = true
+                        effect(Effect.CORRECT)
+                        speak(nextWord)
+                    }
+                    PathActionBtn("Chưa", selected = adultGraded == false, minHeightDp = 44, flat = true, leftAligned = true) {
+                        adultGraded = false
+                        hadHelp = true
+                        effect(Effect.RETRY)
+                        speak(nextWord)
+                    }
                 }
             }
-        } else if (choiceMissed) {
-            { ExerciseFeedback(false, "Thử thẻ khác nhé.") }
-        } else null
+        }
     ) {
         ChainHistory(chain.steps.take(stepIndex + if (cardPicked) 1 else 0))
         StimulusCard(shownWord, size, singleWord = true)
-        SessionSpeaker("Nghe tiếng đang đổi") { speak(shownWord) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(shownParts.onset, shownParts.rhyme, shownParts.tone).forEachIndexed { index, value ->
                 SyllableSlot(
@@ -785,46 +945,7 @@ internal fun ChangeOneExercise(
                 )
             }
         }
-        if (!cardPicked) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                options.forEach { option ->
-                    PathActionBtn(option, readingText = changedSlot != 2, modifier = Modifier.weight(1f)) {
-                        if (option == correctReplacement) {
-                            effect(Effect.CORRECT)
-                            cardPicked = true
-                        } else {
-                            hadHelp = true
-                            choiceMissed = true
-                            if (mistakeParts == null) {
-                                val kind = when (changedSlot) {
-                                    0 -> "onset"
-                                    1 -> "rhyme"
-                                    else -> "tone"
-                                }
-                                mistakeParts = arrayListOf(kind, correctReplacement, option)
-                            }
-                            effect(Effect.RETRY)
-                        }
-                    }
-                }
-            }
-        } else {
-            AdultTray {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PathActionBtn("Đúng", selected = adultGraded == true, minHeightDp = 44, modifier = Modifier.weight(1f)) {
-                        adultGraded = true
-                        effect(Effect.CORRECT)
-                        speak(nextWord)
-                    }
-                    PathActionBtn("Chưa", selected = adultGraded == false, minHeightDp = 44, modifier = Modifier.weight(1f)) {
-                        adultGraded = false
-                        hadHelp = true
-                        effect(Effect.RETRY)
-                        speak(nextWord)
-                    }
-                }
-            }
-        }
+        SessionAudioButton("Nghe tiếng đang đổi") { speak(shownWord) }
     }
 }
 
@@ -886,54 +1007,68 @@ internal fun BuildGridExercise(
     effect: (Effect) -> Unit,
     onComplete: (Observation) -> Unit
 ) {
-    var selectedOnset by rememberSaveable(grid.id) { mutableStateOf(grid.onsets.first()) }
+    var selectedOnset by rememberSaveable(grid.id) { mutableStateOf<String?>(null) }
     var selectedTone by rememberSaveable(grid.id) { mutableStateOf<String?>(null) }
     var basket by rememberSaveable(grid.id) { mutableStateOf(arrayListOf<String>()) }
 
-    val builtWord = selectedTone?.let { combineVietnameseWord(selectedOnset, rhyme, it, grid.real) }
+    val onset = selectedOnset
+    val builtWord = if (onset != null) selectedTone?.let { combineVietnameseWord(onset, rhyme, it, grid.real) } else null
     val isReal = builtWord != null && builtWord in grid.real
     val inBasket = builtWord != null && builtWord in basket
 
     ExerciseFrame(
         "Ghép tiếng vào rổ", instruction, "Con chọn âm đầu và thanh.",
-        footer = { PrimaryButton(if (basket.size >= 4) "Tiếp" else "Xong") { onComplete(Observation.YES) } }
-    ) {
-        StimulusCard(builtWord ?: rhyme, size, singleWord = true)
-        GridChoiceRow("Âm đầu", grid.onsets, selectedOnset, readingText = true) { selectedOnset = it }
-        GridChoiceRow(if (selectedTone == null) "Chọn thanh" else "Thanh", grid.tones, selectedTone, readingText = false) { selectedTone = it }
-        InfoCard(color = Meadow) {
-            Text("Rổ tiếng có nghĩa", style = MaterialTheme.typography.labelMedium)
-            (0 until maxOf(4, basket.size)).chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { index ->
-                        Box(
-                            Modifier.weight(1f).heightIn(min = 40.dp).background(Card, ControlShape)
-                                .border(1.dp, Ink, ControlShape).padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(basket.getOrNull(index).orEmpty(), style = LearnText.copy(fontSize = 22.sp), textAlign = TextAlign.Center)
+        footer = { SessionPrimaryButton(if (basket.size >= 4) "Tiếp" else "Xong") { onComplete(Observation.YES) } },
+        bottom = {
+            GridChoiceRow("Âm đầu", grid.onsets, selectedOnset, readingText = true) { selectedOnset = it }
+            val usedTones = if (onset == null) emptyList() else grid.tones.filter {
+                combineVietnameseWord(onset, rhyme, it, grid.real) in basket
+            }
+            GridChoiceRow("Thanh", grid.tones, selectedTone, readingText = false, usedOptions = usedTones) { selectedTone = it }
+            Column(
+                Modifier.fillMaxWidth().semantics { contentDescription = "Rổ tiếng" }
+                    .background(Soft, ControlShape).border(2.5.dp, Ink, ControlShape).padding(9.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                (0 until maxOf(4, basket.size)).chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        row.forEach { index ->
+                            val word = basket.getOrNull(index)
+                            Box(
+                                Modifier.weight(1f).heightIn(min = 30.dp)
+                                    .dashedBorder(Muted, 8.dp, 1.dp)
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (word != null) {
+                                    Text(word, style = LearnText.copy(fontSize = 20.sp, lineHeight = 27.sp), textAlign = TextAlign.Center)
+                                }
+                            }
                         }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-        }
-        SecondaryButton(
-            text = if (inBasket) "Đã có trong rổ" else "Cho vào rổ",
-            enabled = isReal && !inBasket,
-            minHeight = 56.dp
-        ) {
-            if (builtWord != null && !inBasket) {
-                basket = ArrayList(basket).apply { add(builtWord) }
-                effect(Effect.DROP)
-                speak(builtWord)
+            PathActionBtn(
+                text = if (inBasket) "Đã có trong rổ" else "Cho vào rổ",
+                enabled = isReal && !inBasket,
+                dimmed = !isReal || inBasket,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (builtWord != null && !inBasket) {
+                    basket = ArrayList(basket).apply { add(builtWord) }
+                    effect(Effect.DROP)
+                    speak(builtWord)
+                }
             }
         }
-        if (isReal) {
-            SessionAudioButton("Nghe tiếng vừa ghép") { speak(builtWord) }
-        } else if (selectedTone != null) {
-            MayBubble("Thử đổi một phần nhé.")
+    ) {
+        StimulusCard(builtWord ?: rhyme, size, singleWord = true)
+        if (isReal && builtWord != null) {
+            SessionAudioButton("Nghe tiếng", onClick = { speak(builtWord) })
+        } else if (builtWord != null) {
+            MayBubble("Thử đổi một phần nhé.", showMay = false)
         }
-        Text("Người lớn hỏi con tiếng này dùng để nói gì.", style = MaterialTheme.typography.bodySmall, color = Muted)
     }
 }
 
@@ -943,15 +1078,20 @@ private fun GridChoiceRow(
     options: List<String>,
     selected: String?,
     readingText: Boolean,
+    usedOptions: List<String> = emptyList(),
     onSelect: (String) -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(label, color = Muted, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         options.chunked(if (readingText) 4 else 3).forEach { group ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { option ->
+                    val used = option in usedOptions
                     PathActionBtn(
-                        option, selected = option == selected, readingText = readingText, modifier = Modifier.weight(1f)
+                        option, selected = option == selected && !used, readingText = readingText,
+                        modifier = Modifier.widthIn(min = 56.dp, max = 76.dp), correct = used,
+                        textStyle = LearnText.copy(fontSize = 21.sp, lineHeight = 28.sp),
+                        enabled = !used, dimmed = used
                     ) { onSelect(option) }
                 }
             }
@@ -963,11 +1103,11 @@ private fun GridChoiceRow(
 // 5.7 EchoChoral (M2-1, M2-2, M2-3, và M2-7 ở lần 2)
 // =========================================================================
 
-private val FLUENCY_LEVELS = listOf(
-    1 to ("Mức 1, Đọc từng tiếng một" to "Dừng sau hầu hết các tiếng."),
-    2 to ("Mức 2, Đọc cụm 2 tiếng" to "Chủ yếu đọc từng cụm 2 tiếng; ngắt nhiều chỗ không theo nghĩa."),
-    3 to ("Mức 3, Đọc cụm 3–4 tiếng" to "Đọc cụm 3–4 tiếng; vài chỗ ngắt sai; có dừng ở dấu chấm."),
-    4 to ("Mức 4, Đọc theo cụm nghĩa" to "Đọc theo cụm nghĩa, ngắt đúng ở dấu phẩy và dấu chấm, giọng tự nhiên.")
+private val FluencyLevels = listOf(
+    "Mức 1: Đọc từng tiếng một",
+    "Mức 2: Đọc cụm 2 tiếng",
+    "Mức 3: Đọc cụm 3–4 tiếng",
+    "Mức 4: Đọc theo cụm nghĩa"
 )
 
 @Composable
@@ -994,7 +1134,7 @@ internal fun EchoChoralExercise(
         else -> "H10"
     }
 
-    val overlayOpen = LocalSessionOverlay.current
+    val overlayOpen = LocalSessionPlaybackBlocked.current
     LaunchedEffect(choralPlaying, subPhase, overlayOpen) {
         if (overlayOpen || subPhase != 2) {
             choralHighlight = -1
@@ -1012,10 +1152,10 @@ internal fun EchoChoralExercise(
 
     val reportSample = LocalPetSample.current
     val sample = when (subPhase) {
-        0 -> fluency.hardWords.firstOrNull()?.let { PetPrompt("Nghe từ mẫu", it) }
-        1 -> PetPrompt("Nghe cụm từ mẫu", fluency.chunks[chunkIndex])
-        2 -> PetPrompt("Nghe đoạn mẫu", fluency.chunks.joinToString(" "))
-        else -> if (chosenRubric > 0) PetPrompt("Nghe câu mẫu", fluency.fresh) else null
+        0 -> fluency.hardWords.firstOrNull()
+        1 -> fluency.chunks[chunkIndex]
+        2 -> fluency.chunks.joinToString(" ")
+        else -> fluency.fresh.takeIf { chosenRubric > 0 }
     }
     SideEffect { reportSample(sample) }
 
@@ -1035,8 +1175,8 @@ internal fun EchoChoralExercise(
         },
         footer = {
             when (subPhase) {
-                0 -> PrimaryButton("Đọc theo mẫu") { subPhase = 1; chunkIndex = 0 }
-                1 -> PrimaryButton(if (chunkIndex < fluency.chunks.lastIndex) "Cụm tiếp theo" else "Đọc cả đoạn") {
+                0 -> SessionPrimaryButton("Đọc theo mẫu") { subPhase = 1; chunkIndex = 0 }
+                1 -> SessionPrimaryButton(if (chunkIndex < fluency.chunks.lastIndex) "Cụm tiếp theo" else "Đọc cả đoạn") {
                     if (chunkIndex < fluency.chunks.lastIndex) {
                         chunkIndex++
                         speak(fluency.chunks[chunkIndex])
@@ -1044,7 +1184,7 @@ internal fun EchoChoralExercise(
                         subPhase = 2
                     }
                 }
-                2 -> PrimaryButton(if (fluencyPass >= 2) "Thử đọc câu mới" else "Xong phần đọc") {
+                2 -> SessionPrimaryButton(if (fluencyPass >= 2) "Thử đọc câu mới" else "Xong phần đọc") {
                     if (fluencyPass >= 2) {
                         subPhase = 3
                     } else {
@@ -1052,52 +1192,58 @@ internal fun EchoChoralExercise(
                         onComplete(Observation.YES, 3)
                     }
                 }
-                else -> PrimaryButton("Tiếp", enabled = chosenRubric > 0) {
+                else -> SessionPrimaryButton("Tiếp", enabled = chosenRubric > 0) {
                     val obs = if (chosenRubric >= 3) Observation.YES else Observation.HELP
                     onComplete(obs, chosenRubric)
                 }
             }
-        }
+        },
+        bottom = if (subPhase == 3) {
+            {
+                AdultTray {
+                    FluencyLevels.forEachIndexed { index, label ->
+                        val score = index + 1
+                        PathActionBtn(label, selected = chosenRubric == score, minHeightDp = 44, flat = true, leftAligned = true) {
+                            chosenRubric = score
+                            if (score >= 3) effect(Effect.CORRECT) else effect(Effect.RETRY)
+                        }
+                    }
+                }
+            }
+        } else null
     ) {
         when (subPhase) {
             0 -> fluency.hardWords.forEach { word ->
-                StimulusCard(word, size, singleWord = true)
-                SessionSpeaker("Nghe từ mẫu $word") { speak(word) }
+                StimulusCard(word, size)
+                SessionAudioButton("Nghe từ mẫu") { speak(word) }
             }
             1, 2 -> {
-                val highlighted = if (subPhase == 1) chunkIndex else choralHighlight
+                val highlighted = if (subPhase == 1 || choralHighlight == -1) chunkIndex else choralHighlight
                 val passage = buildAnnotatedString {
                     fluency.chunks.forEachIndexed { index, chunk ->
                         if (index != 0) append(' ')
-                        if (index == highlighted) withStyle(SpanStyle(background = Yel)) { append(chunk) }
-                        else append(chunk)
+                        val styles = TextLinkStyles(style = SpanStyle(background = if (index == highlighted) Yel else Color.Transparent))
+                        withLink(LinkAnnotation.Clickable(index.toString(), styles) {
+                            choralPlaying = false
+                            choralHighlight = -1
+                            chunkIndex = index
+                            speak(chunk)
+                        }) { append(chunk) }
                     }
                 }
                 InkCard {
-                    Text(passage, style = LearnText, fontSize = size.prompt, lineHeight = size.promptLine)
+                    Text(passage, style = LearnText, fontSize = size.prompt * (25f / 23f), lineHeight = size.promptLine * 1.25f)
                 }
                 if (subPhase == 1) {
-                    SessionSpeaker("Nghe cụm mẫu") { speak(fluency.chunks[chunkIndex]) }
+                    SessionAudioButton("Nghe cụm mẫu") { speak(fluency.chunks[chunkIndex]) }
                 } else {
-                    SecondaryButton("Đọc đồng thanh") { choralPlaying = true }
+                    SessionAudioButton("Đọc đồng thanh") { choralPlaying = true }
                 }
             }
             else -> {
                 StimulusCard(fluency.fresh, size)
                 if (chosenRubric > 0) {
-                    SecondaryButton("Nghe mẫu câu mới") { speak(fluency.fresh) }
-                }
-            }
-        }
-        if (subPhase == 3) {
-            AdultTray {
-                FLUENCY_LEVELS.forEach { (score, pair) ->
-                    val (headline, description) = pair
-                    val selected = chosenRubric == score
-                    PathActionBtn(headline, selected = selected, minHeightDp = 44, supportingText = description) {
-                        chosenRubric = score
-                        if (score >= 3) effect(Effect.CORRECT) else effect(Effect.RETRY)
-                    }
+                    SessionAudioButton("Nghe mẫu câu mới") { speak(fluency.fresh) }
                 }
             }
         }
