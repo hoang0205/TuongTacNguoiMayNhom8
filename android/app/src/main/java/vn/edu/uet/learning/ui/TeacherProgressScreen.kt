@@ -16,7 +16,7 @@ import vn.edu.uet.learning.ui.adult.rememberPathSummary
 import vn.edu.uet.learning.ui.path.PathEngine
 import vn.edu.uet.learning.ui.path.rememberPathSnapshot
 import vn.edu.uet.learning.ui.components.InfoCard
-import vn.edu.uet.learning.ui.components.MayBubble
+import vn.edu.uet.learning.ui.components.SecondaryButton
 import kotlin.math.roundToInt
 
 @Composable private fun StatCard(value:String,label:String,mark:Mark,color:Color,modifier:Modifier) {
@@ -47,7 +47,12 @@ import kotlin.math.roundToInt
         results = results
     )
 
+    Text("Giáo viên xem tiến độ. Phụ huynh phụ trách làm bài và sửa hồ sơ.",
+        style = MaterialTheme.typography.bodySmall, color = Muted)
     val progress = vm.studentProgress ?: return
+    var expanded by rememberSaveable(student.id) { mutableStateOf(false) }
+    SecondaryButton(if (expanded) "Thu gọn lịch sử bài đọc" else "Xem thêm lịch sử bài đọc") { expanded = !expanded }
+    if (!expanded) return
     ReadingCharts(progress)
     RecentReadingReview(progress)
     SoftCard {
@@ -88,8 +93,8 @@ import kotlin.math.roundToInt
     }
     InfoCard(color = Card, outline = Line) {
         Eyebrow("Bài đọc gợi ý")
-        Text(progress.recommendation.title, style = MaterialTheme.typography.titleLarge)
-        MayBubble(progress.recommendation.reason)
+        Text(progress.recommendation.title.replace('\u00b7', ','), style = MaterialTheme.typography.titleLarge)
+        Text(progress.recommendation.reason.replace('\u00b7', ','), color = Ink)
     }
     SoftCard {
         Text("Lịch sử bài đọc", style = MaterialTheme.typography.titleMedium)

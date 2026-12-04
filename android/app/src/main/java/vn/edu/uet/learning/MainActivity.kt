@@ -118,6 +118,14 @@ private enum class Page(val label: String, val icon: Mark) {
             }
         }
     }
+    val mayProfileKey = pathScope ?: createdProfile?.id?.let(vm::profileStorageKey)
+    var mayColor by remember(context, mayProfileKey) { mutableStateOf(MayColor.load(context, mayProfileKey)) }
+    val setMayColor: (MayColor) -> Unit = { color ->
+        if (mayProfileKey != null) {
+            MayColor.save(context, mayProfileKey, color)
+            mayColor = color
+        }
+    }
     val readingRate = vm.readingRate ?: speech.rate(vm.profile?.id)
     val readingVoice = vm.readingVoice
     val playEffect: (Effect) -> Unit = { effect ->
@@ -191,7 +199,13 @@ private enum class Page(val label: String, val icon: Mark) {
         else Toast.makeText(context,"Bài này cần giọng đọc tiếng Việt của thiết bị.",Toast.LENGTH_LONG).show()
     }
 
-    CompositionLocalProvider(LocalPlayEffect provides playEffect, LocalMaySpeech provides speakMay) {
+    CompositionLocalProvider(
+        LocalPlayEffect provides playEffect,
+        LocalMaySpeech provides speakMay,
+        LocalStopMaySpeech provides speech::stopMay,
+        LocalMayColor provides mayColor,
+        LocalSetMayColor provides setMayColor
+    ) {
         Scaffold(containerColor=Paper,
             topBar = {
                 if (!inLesson && !hideNavigation && bar != null) {
@@ -202,7 +216,7 @@ private enum class Page(val label: String, val icon: Mark) {
                                 modifier = Modifier.semantics { contentDescription = "Cập nhật tiến độ" }
                             ) { LineIcon(Mark.REFRESH, color = Ink) }
                             vm.loggedIn && !vm.editorOpen && createdProfile == null &&
-                                (vm.isTeacher && vm.openedClass == null || !vm.isTeacher && vm.profile == null) ->
+                                !vm.isTeacher && vm.profile == null ->
                                 TextButton(onClick = { confirmLogout = true }, enabled = !vm.busy) { Text("Đăng xuất") }
                         }
                     }
@@ -384,7 +398,7 @@ private enum class Page(val label: String, val icon: Mark) {
                                 ErrorBanner(vm)
                             }
                             when {
-                                vm.isTeacher -> TeacherScreen(vm)
+                                vm.isTeacher -> TeacherScreen(vm, onLogout = { confirmLogout = true })
                                 createdProfile != null -> ProfileCreatedScreen(
                                     createdProfile, vm.busy, { selectCreatedProfile(true) }, { selectCreatedProfile(false) }
                                 )

@@ -1,5 +1,6 @@
 package vn.edu.uet.learning.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -11,31 +12,30 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlin.random.Random
-import vn.edu.uet.learning.ui.components.*
+import vn.edu.uet.learning.ui.components.MayCloud
+import vn.edu.uet.learning.ui.path.AdultHeader
 
 @Composable
 internal fun AdultGate(unlockMinutes: Int, onPass: () -> Unit, onDismiss: () -> Unit) {
     Dialog(onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 360.dp).fillMaxWidth(),
-            shape = CardShape,
-            color = Paper
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    BookBackButton(onDismiss)
-                    Text("Cổng người lớn", style = MaterialTheme.typography.titleLarge)
-                }
-                AdultGateViewport(unlockMinutes, onPass, Modifier.fillMaxWidth().weight(1f, fill = false))
-            }
+        Column(Modifier.fillMaxSize().background(Paper)) {
+            AdultHeader("Cổng người lớn", "Quay lại", onDismiss) { AdultLockedBadge() }
+            AdultGateViewport(unlockMinutes, onPass, Modifier.weight(1f).fillMaxWidth(), showStatus = false)
+        }
+    }
+}
+
+@Composable
+internal fun AdultLockedBadge() {
+    Surface(color = Soft, shape = androidx.compose.foundation.shape.CircleShape) {
+        Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+            Text("Đang khoá", style = MaterialTheme.typography.labelMedium, color = Muted)
         }
     }
 }
@@ -44,13 +44,30 @@ internal fun AdultGate(unlockMinutes: Int, onPass: () -> Unit, onDismiss: () -> 
 internal fun AdultGateViewport(
     unlockMinutes: Int,
     onPass: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showStatus: Boolean = true
 ) {
-    val scroll = rememberScrollState()
-    Box(modifier.bottomScrollFade(Paper) { scroll.canScrollForward }.verticalScroll(scroll),
-        contentAlignment = Alignment.TopCenter) {
-        AdultGateContent(unlockMinutes, onPass)
+    Column(modifier.fillMaxWidth()) {
+        if (showStatus) {
+            AdultLockedBadgeRow()
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val viewportHeight = maxHeight
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight).padding(horizontal = 4.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                AdultGateContent(unlockMinutes, onPass)
+            }
+        }
     }
+}
+
+@Composable
+private fun AdultLockedBadgeRow() {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { AdultLockedBadge() }
 }
 
 @Composable
@@ -77,24 +94,22 @@ private fun AdultGateContent(unlockMinutes: Int, onPass: () -> Unit) {
         }
     }
     Column(
-        Modifier.widthIn(max = 320.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        Modifier.widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        MayCloud(diameter = 86.dp, line = "Nhờ bố mẹ mở nhé.")
+        Text("Nhờ bố mẹ mở nhé", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 66.dp).background(Soft, ControlShape),
+            contentAlignment = Alignment.Center
         ) {
-            MayCloud(diameter = 72.dp, line = "Nhờ bố mẹ mở nhé.")
-            Column {
-                Text("Nhờ bố mẹ mở nhé", style = MaterialTheme.typography.bodyMedium)
-                Text("$first × $second = ?", Modifier.clearAndSetSemantics {
-                    contentDescription = "$first nhân $second bằng bao nhiêu?"
-                }, style = MaterialTheme.typography.headlineMedium)
-            }
+            Text("$first × $second = ?", Modifier.clearAndSetSemantics {
+                contentDescription = "$first nhân $second bằng bao nhiêu?"
+            }, style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp)
         }
         Box(
             Modifier.fillMaxWidth()
-                .background(if (wrong) PinkBg else Soft, ControlShape)
+                .heightIn(min = 37.dp).background(Card, ControlShape)
                 .border(1.dp, if (wrong) Danger.copy(alpha = .45f) else Line, ControlShape)
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .clearAndSetSemantics {
@@ -108,25 +123,48 @@ private fun AdultGateContent(unlockMinutes: Int, onPass: () -> Unit) {
             contentAlignment = Alignment.Center
         ) {
             Text(
-                if (wrong) "Thử phép tính mới nhé." else answer.ifEmpty { "…" },
+                answer.ifEmpty { "…" },
                 style = MaterialTheme.typography.titleLarge
             )
+        }
+        if (wrong) {
+            Text("Thử phép tính mới nhé.", style = MaterialTheme.typography.bodySmall, color = Danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         repeat(3) { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (1..3).forEach { column ->
                     val number = row * 3 + column
-                    SecondaryButton(number.toString(), Modifier.weight(1f), minHeight = 53.dp) { digit(number) }
+                    GateKey(number.toString(), Modifier.weight(1f)) { digit(number) }
                 }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Spacer(Modifier.weight(1f))
-            SecondaryButton("0", Modifier.weight(1f), minHeight = 53.dp) { digit(0) }
-            SecondaryButton("Xoá", Modifier.weight(1f), enabled = answer.isNotEmpty(), minHeight = 53.dp) {
+            GateKey("0", Modifier.weight(1f)) { digit(0) }
+            GateKey(null, Modifier.weight(1f), enabled = answer.isNotEmpty()) {
                 answer = answer.dropLast(1)
             }
         }
         Text("Mở trong $unlockMinutes phút", style = MaterialTheme.typography.bodySmall, color = Muted)
+    }
+}
+
+
+@Composable
+private fun GateKey(digit: String?, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, modifier = modifier, enabled = enabled, color = Card,
+        shape = ControlShape, border = BorderStroke(1.5.dp, Ink)
+    ) {
+        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            if (digit == null) {
+                Box(Modifier.semantics { contentDescription = "Xoá chữ số" }) {
+                    LineIcon(Mark.CLOSE, Modifier.size(20.dp), color = if (enabled) Ink else Muted)
+                }
+            } else {
+                Text(digit, style = MaterialTheme.typography.titleLarge, fontSize = 21.sp, color = Ink)
+            }
+        }
     }
 }
