@@ -1,6 +1,7 @@
 package vn.edu.uet.learning.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import vn.edu.uet.learning.data.*
 import vn.edu.uet.learning.ui.components.*
+import vn.edu.uet.learning.ui.path.AdultFlatButton
+import vn.edu.uet.learning.ui.path.AdultPanel
+import vn.edu.uet.learning.ui.path.AdultSegments
 import vn.edu.uet.learning.ui.path.AdultPageBody
 import vn.edu.uet.learning.ui.path.AdultPageFooter
 import vn.edu.uet.learning.ui.path.AdultPathBar
@@ -155,120 +159,125 @@ internal fun AdultSettingsScreen(
         AdultPathBar("Cài đặt", "Về khu vực người lớn", close)
         AdultPageBody(Modifier.weight(1f)) {
             ErrorBanner(vm)
-            SettingsHeading("Hồ sơ của con")
-            SettingRow("Tên con") { Text(profile.name) }
-            profileAge(vm, profile)?.let { age -> SettingRow("Nhóm tuổi") { Text(age) } }
-            if (profileTint != null) SettingRow("Màu hồ sơ") {
-                Box(Modifier.size(18.dp).background(profileTint.fill, CircleShape).border(1.dp, Line, CircleShape))
-                Text(profileTint.label)
-            }
-            SettingRow("Sửa hồ sơ", enabled = !vm.busy, onClick = vm::openEditProfile) { Text("›") }
-            SettingRow("Đổi hồ sơ", enabled = !vm.busy, onClick = vm::switchProfile) { Text("›") }
-
-            SettingsHeading("Buổi học")
-            SettingRow("Độ dài") {
-                SegmentedControl(listOf(false to "Đầy đủ", true to "Ngắn"), shorten, Modifier.weight(1.55f), enabled = !vm.busy) {
-                    shorten = it
-                    saved = false
+            SettingsGroup("Hồ sơ của con") {
+                SettingsRow("Tên con") { Text(profile.name.replace('\u00b7', ','), fontWeight = FontWeight.Bold) }
+                profileAge(vm, profile)?.let { age -> SettingsRow("Nhóm tuổi") { Text(age, fontWeight = FontWeight.Bold) } }
+                if (profileTint != null) SettingsRow("Màu") {
+                    Box(Modifier.size(13.dp).background(profileTint.fill, CircleShape).border(1.dp, Ink, CircleShape))
+                    Text(profileTint.label, fontWeight = FontWeight.Bold)
                 }
-            }
-            if (shorten) {
-                val queued = state.reviewQueue.size
-                MayBubble(
-                    if (queued == 0) "Buổi ngắn sẽ bỏ bước ôn đầu buổi."
-                    else "Buổi ngắn sẽ bỏ bước ôn. $queued bài ôn đang chờ sẽ được giữ lại.",
-                    spoken = if (queued == 0) "Buổi ngắn sẽ bỏ bước ôn đầu buổi."
-                    else "Buổi ngắn sẽ bỏ bước ôn. Các bài ôn đang chờ sẽ được giữ lại."
-                )
+                SettingsRow("Sửa hồ sơ", enabled = !vm.busy, onClick = vm::openEditProfile) { Text("›") }
+                SettingsRow("Đổi hồ sơ", enabled = !vm.busy, onClick = vm::switchProfile) { Text("›") }
             }
 
-            SettingsHeading("Đọc và nghe")
-            SettingRow("Cỡ chữ") {
-                SegmentedControl(TextSize.entries.map { it to it.label }, size, Modifier.weight(1.75f), enabled = !vm.busy) {
-                    size = it
-                    saved = false
-                }
-            }
-            InfoCard(color = Sky, outline = Line) {
-                Text("Sáng nay trời mưa. Lan mang chiếc ô màu vàng đến trường.",
-                    style = LearnText.copy(fontSize = size.body, lineHeight = size.bodyLine))
-            }
-            SettingRow("Nghe đọc") {
-                Switch(checked = tts, enabled = !vm.busy, onCheckedChange = {
-                    tts = it
-                    saved = false
-                    if (!it) speech.stop()
-                })
-            }
-            SettingRow("Giọng đọc", enabled = !vm.busy && tts, onClick = { voiceMenu = true }) {
-                Box(Modifier.weight(1.5f)) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(ControlShape).background(Paper)
-                            .border(1.dp, Line, ControlShape).padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(voiceLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Ink)
-                        Text("▾", color = Muted)
+            SettingsGroup("Buổi học") {
+                SettingsRow("Độ dài") {
+                    AdultSegments(listOf(false to "Đầy đủ", true to "Ngắn"), shorten,
+                        Modifier.weight(1.4f), enabled = !vm.busy) {
+                        shorten = it
+                        saved = false
                     }
-                    DropdownMenu(expanded = voiceMenu, onDismissRequest = { voiceMenu = false }) {
-                        voiceOptions.forEach { (id, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
-                                voice = id
-                                voiceMenu = false
-                                sampleUnavailable = false
-                                saved = false
-                            })
+                }
+                if (shorten) {
+                    val queued = state.reviewQueue.size
+                    Text(
+                        if (queued == 0) "Bỏ bước ôn đầu buổi. Hiện chưa có bài ôn chờ."
+                        else "Bỏ bước ôn đầu buổi. $queued bài ôn sẽ dồn sang buổi sau.",
+                        style = MaterialTheme.typography.bodySmall, color = Muted
+                    )
+                }
+            }
+
+            SettingsGroup("Đọc và nghe") {
+                SettingsRow("Cỡ chữ") {
+                    AdultSegments(TextSize.entries.map { it to it.label }, size, Modifier.weight(1.75f), enabled = !vm.busy) {
+                        size = it
+                        saved = false
+                    }
+                }
+                Surface(color = Color(0xFFFFF6D6), border = BorderStroke(1.dp, Line), shape = ControlShape) {
+                    Text("Cây bàng có tán lá to.", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                        style = LearnText.copy(fontSize = size.prompt, lineHeight = size.promptLine), color = Ink)
+                }
+                SettingsRow("Giọng đọc", enabled = !vm.busy && tts, onClick = { voiceMenu = true }) {
+                    Box(Modifier.weight(1.5f)) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(ControlShape).background(Paper)
+                                .border(1.dp, Line, ControlShape).padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(voiceLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Ink)
+                            Text("▾", color = Muted)
+                        }
+                        DropdownMenu(expanded = voiceMenu, onDismissRequest = { voiceMenu = false }) {
+                            voiceOptions.forEach { (id, label) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    voice = id
+                                    voiceMenu = false
+                                    sampleUnavailable = false
+                                    saved = false
+                                })
+                            }
                         }
                     }
                 }
-            }
-            SettingRow("Tốc độ đọc") {
-                SegmentedControl(SPEECH_RATES, rate, Modifier.weight(1.75f), enabled = !vm.busy && tts) {
-                    rate = it
-                    saved = false
+                SettingsRow("Tốc độ đọc") {
+                    AdultSegments(SPEECH_RATES, rate, Modifier.weight(1.75f), enabled = !vm.busy && tts) {
+                        rate = it
+                        saved = false
+                    }
                 }
-            }
-            SecondaryButton("Nghe thử", enabled = tts && !vm.busy) {
-                sampleUnavailable = !speech.speak(listOf(VOICE_SAMPLE), rate, voice)
-            }
-            if (sampleUnavailable && tts) MayBubble("Chưa phát được giọng đọc tiếng Việt.")
-            SettingRow("Âm thanh hiệu ứng") {
-                Switch(checked = sounds, enabled = !vm.busy, onCheckedChange = {
-                    sounds = it
-                    effects.setEnabled(profile.id, it)
-                })
-            }
-            SettingRow("Mây nói") {
-                Switch(checked = maySpeaks, enabled = !vm.busy, onCheckedChange = {
-                    maySpeaks = it
-                    mayVoice.setEnabled(profile.id, it)
-                })
-            }
-
-            SettingsHeading("Khoá người lớn")
-            SettingRow("Thời gian mở") {
-                SegmentedControl(listOf(5, 10, 30).map { it to "$it phút" }, unlockMinutes,
-                    Modifier.weight(1.75f), enabled = !vm.busy) {
-                    unlockMinutes = it
-                    saved = false
+                Box(Modifier.widthIn(max = 124.dp)) {
+                    AdultFlatButton("Nghe thử", enabled = tts && !vm.busy) {
+                        sampleUnavailable = !speech.speak(listOf("Cây bàng có tán lá to."), rate, voice)
+                    }
+                }
+                if (sampleUnavailable && tts) Text("Chưa phát được giọng đọc tiếng Việt.", color = Danger,
+                    style = MaterialTheme.typography.bodySmall)
+                SettingsRow("Nghe đọc") {
+                    Switch(checked = tts, enabled = !vm.busy, onCheckedChange = {
+                        tts = it
+                        saved = false
+                        if (!it) speech.stop()
+                    })
+                }
+                SettingsRow("Âm thanh hiệu ứng") {
+                    Switch(checked = sounds, enabled = !vm.busy, onCheckedChange = {
+                        sounds = it
+                        effects.setEnabled(profile.id, it)
+                    })
                 }
             }
 
-            SettingsHeading("Tài khoản")
-            SettingRow("Đăng xuất", enabled = !vm.busy, onClick = onLogout) { Text("›") }
+            SettingsGroup("Mây của con") {
+                MayColorPicker(enabled = !vm.busy)
+                SettingsRow("Mây nói") {
+                    Switch(checked = maySpeaks, enabled = !vm.busy, onCheckedChange = {
+                        maySpeaks = it
+                        mayVoice.setEnabled(profile.id, it)
+                    })
+            }
+
+            }
+
+            SettingsGroup("Khoá người lớn") {
+                SettingsRow("Thời gian mở") {
+                    AdultSegments(listOf(5, 10, 30).map { it to "$it phút" }, unlockMinutes,
+                        Modifier.weight(1.75f), enabled = !vm.busy) {
+                        unlockMinutes = it
+                        saved = false
+                    }
+            }
+
+            }
+
+            SettingsGroup("Tài khoản") {
+                SettingsRow("Đăng xuất", enabled = !vm.busy, onClick = onLogout) { Text("›") }
+            }
             if (saved) Text("Đã lưu cài đặt.", color = Grn)
-            HorizontalDivider(color = Line)
-            val resetOutline = Color(0xFFDFB7A8)
-            Row(
-                Modifier.fillMaxWidth().clip(ControlShape).background(PinkBg)
-                    .border(1.dp, resetOutline, ControlShape)
-                    .clickable(enabled = !vm.busy, role = Role.Button, onClick = onReset)
-                    .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Xoá tiến độ", Modifier.weight(1f), color = Danger, fontWeight = FontWeight.SemiBold)
-                Text("›", color = Danger)
+            AdultPanel(outline = Danger.copy(alpha = .55f)) {
+                SettingsRow("Xoá tiến độ", enabled = !vm.busy, onClick = onReset, tint = Danger) { Text("›", color = Danger) }
             }
         }
         AdultPageFooter {
@@ -301,6 +310,35 @@ internal fun AdultSettingsScreen(
 }
 
 @Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    AdultPanel(outline = Line) {
+        SettingsHeading(title)
+        content()
+    }
+}
+
+@Composable
+private fun SettingsRow(
+    label: String,
+    enabled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    tint: Color = Ink,
+    value: @Composable RowScope.() -> Unit
+) {
+    val action = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().then(action).heightIn(min = 44.dp).padding(vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = tint)
+            value()
+        }
+        HorizontalDivider(color = Line)
+    }
+}
+
+@Composable
 private fun SettingsHeading(title: String) {
     Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
 }
@@ -308,26 +346,52 @@ private fun SettingsHeading(title: String) {
 @Composable
 internal fun DeleteProgressScreen(name: String, onBack: () -> Unit, onDelete: () -> Unit) {
     var confirmation by rememberSaveable(name) { mutableStateOf("") }
+    val shownName = name.replace('\u00b7', ',')
+    val confirmed = name.isNotBlank() && confirmation.trim() in setOf(name.trim(), shownName.trim())
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().imePadding()) {
         AdultPathBar("Xoá tiến độ", "Về cài đặt", onBack)
         AdultPageBody(Modifier.weight(1f)) {
-            InfoCard(color = PinkBg, outline = Color(0xFFDFB7A8)) {
-                SettingsHeading("Tiến độ sẽ xoá")
-                Text("Tiến độ lộ trình, kết quả đã ghi và các bài ôn đang chờ trên thiết bị này.")
+            AdultPanel(outline = Danger) {
+                Text("Tiến độ sẽ xoá", style = MaterialTheme.typography.titleMedium, color = Danger)
+                Text("Tiến độ lộ trình, kết quả đã ghi và các bài ôn đang chờ trên thiết bị này.", color = Ink)
             }
-            InfoCard(color = Card, outline = Line) {
+            AdultPanel {
                 SettingsHeading("Dữ liệu được giữ")
-                Text("Hồ sơ $name, bài kiểm tra đầu vào và các bài luyện thêm đã tạo.")
+                Text("Hồ sơ $shownName, bài kiểm tra đầu vào và các bài luyện thêm đã tạo.", color = Ink)
             }
-            Text("Gõ tên con “$name” để xác nhận.")
-            OutlinedTextField(confirmation, { confirmation = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text("Tên con") }, singleLine = true, shape = ControlShape)
-            SecondaryButton("Giữ lại", onClick = onBack)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                val label = "Gõ tên con “$shownName” để xác nhận"
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = Ink)
+                OutlinedTextField(
+                    confirmation, { confirmation = it },
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                    singleLine = true, shape = ControlShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Card, unfocusedContainerColor = Card,
+                        unfocusedBorderColor = Ink, focusedBorderColor = Danger
+                    )
+                )
+            }
+            AdultFlatButton("Giữ lại", onClick = onBack)
         }
         AdultPageFooter {
-            PrimaryButton("Xoá tiến độ", enabled = name.isNotBlank() && confirmation.trim() == name.trim(),
-                color = Danger, onClick = onDelete)
+            if (confirmed) {
+                PrimaryButton("Xoá tiến độ", color = Danger, onClick = onDelete)
+            } else {
+                Box(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    Box(Modifier.matchParentSize().offset(y = 4.dp).background(Danger.copy(alpha = .38f), ControlShape))
+                    Surface(
+                        onClick = onDelete, enabled = false, modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFFC4796D), shape = ControlShape,
+                        border = BorderStroke(2.5.dp, Ink.copy(alpha = .45f))
+                    ) {
+                        Box(Modifier.heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+                            Text("Xoá tiến độ", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                }
+            }
         }
     }
 }
