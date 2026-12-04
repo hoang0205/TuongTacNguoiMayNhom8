@@ -26,7 +26,6 @@ HPLvn/edu/uet/learning/ui/path/PathStore;->load(Landroid/content/Context;Ljava/l
 HPLvn/edu/uet/learning/ui/LearningViewModel$startPathSync$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 HPLvn/edu/uet/learning/data/PathSync;->download(Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 HPLvn/edu/uet/learning/ui/components/GardenSceneKt;->GardenScene(Landroidx/compose/ui/Modifier;ZLandroidx/compose/runtime/Composer;II)V
-HPLvn/edu/uet/learning/ui/components/GardenSceneKt;->gardenBackdrop(Landroidx/compose/ui/graphics/drawscope/DrawScope;Z)V
 
 # Chuyển tab và mở buổi học
 HPLvn/edu/uet/learning/ui/components/MotionKt;->ActiveBookScreen(Ljava/lang/Object;Ljava/lang/Object;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
