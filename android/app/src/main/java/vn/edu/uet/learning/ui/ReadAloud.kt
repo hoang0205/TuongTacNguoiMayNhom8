@@ -4,19 +4,20 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.TextToSpeech
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.util.Locale
-import org.json.JSONArray
 
-internal data class VoiceChoice(val voice: String?, val rate: Float)
-internal data class BundledVoice(val id: String, val name: String, val detail: String?)
+internal const val RECORDED_VOICE = "quynh_anh"
 internal val SPEECH_RATES = listOf(.75f to "Chậm", 1f to "Vừa", 1.25f to "Nhanh")
+private const val PATH_AUDIO = "path/audio/$RECORDED_VOICE"
 // Must match SAMPLE in scripts/create_audio.py, which records it for every voice.
 internal const val VOICE_SAMPLE = "Chào em! Mình cùng đọc truyện nhé."
 
@@ -31,63 +32,175 @@ internal fun segmentKey(text: String): String {
     return MessageDigest.getInstance("SHA-1").digest(normal.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
 }
 
-// Reads lesson text aloud with the voices made in advance by scripts/create_audio.py (VieNeu-TTS, in assets/audio).
-// A reading is a list of segments (the story, or a question and its options), played one after another. If any
-// segment has no file, for example after a lesson was edited, the whole reading uses the phone's Vietnamese voice
-// instead, so one reading never switches voice halfway. Voice and speed are kept per profile on this device only.
+// Uses the offline recordings when every segment is available, or the device voice for the whole reading.
+internal data class SpeechClip(val text: String, val asset: String? = null)
+
 internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     private val prefs = context.getSharedPreferences("read_aloud", Context.MODE_PRIVATE)
     private val assets = context.assets
     private val vietnamese = Locale.forLanguageTag("vi-VN")
     private val engine = TextToSpeech(context.applicationContext, this)
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-    val voices: List<BundledVoice> = runCatching {
-        val list = JSONArray(assets.open("audio/voices.json").bufferedReader().use { it.readText() })
-        List(list.length()) { i -> list.getJSONObject(i).let { BundledVoice(it.getString("id"), it.getString("name"), it.optString("detail").ifBlank { null }) } }
-    }.getOrDefault(emptyList())
-    private val files = voices.associate { v -> v.id to assets.list("audio/${v.id}").orEmpty().toSet() }
+    private val pathFiles by lazy { assets.list(PATH_AUDIO).orEmpty().toSet() }
     private var player: MediaPlayer? = null
+    private val main = Handler(Looper.getMainLooper())
+    private var utterance = 0L
+    private var pendingUtterance: String? = null
+    private var onUtteranceDone: (() -> Unit)? = null
+    private var reading = false
+    private var queuedMay: (() -> Unit)? = null
+    private var onFinished: (() -> Unit)? = null
     private var phoneReady by mutableStateOf(false)
-    val ready get() = voices.isNotEmpty() || phoneReady
+    val voiceOptions: List<Pair<String?, String>>
+        get() = listOf(null to "Tiếng Việt mặc định", RECORDED_VOICE to "Quỳnh Anh") +
+            if (phoneReady) engine.voices.orEmpty().filter {
+                it.locale.language == vietnamese.language && it.name.length <= 80 && it.name != RECORDED_VOICE
+            }.sortedBy { it.name }.map { it.name to it.name } else emptyList()
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) phoneReady = engine.setLanguage(vietnamese) >= TextToSpeech.LANG_AVAILABLE
+        if (status != TextToSpeech.SUCCESS) return
+        phoneReady = engine.setLanguage(vietnamese) >= TextToSpeech.LANG_AVAILABLE
+        engine.setAudioAttributes(attributes)
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+            override fun onDone(utteranceId: String?) = complete(utteranceId)
+            @Deprecated("Deprecated by Android")
+            override fun onError(utteranceId: String?) = complete(utteranceId)
+            override fun onError(utteranceId: String?, errorCode: Int) = complete(utteranceId)
+
+            private fun complete(id: String?) {
+                main.post {
+                    if (id != null && id == pendingUtterance) {
+                        pendingUtterance = null
+                        val done = onUtteranceDone
+                        onUtteranceDone = null
+                        done?.invoke()
+                    }
+                }
+            }
+        })
     }
 
-    // A saved voice that is no longer bundled shows and plays as the first one.
-    fun voiceFor(choice: VoiceChoice) = voices.find { it.id == choice.voice } ?: voices.firstOrNull()
-    fun choice(profileId: String?) = VoiceChoice(profileId?.let { prefs.getString("voice:$it", null) }, profileId?.let { prefs.getFloat("rate:$it", 1f) } ?: 1f)
-    fun save(profileId: String, choice: VoiceChoice) {
-        prefs.edit { putString("voice:$profileId", choice.voice); putFloat("rate:$profileId", choice.rate) }
+    fun rate(profileId: String?): Float = profileId?.let { prefs.getFloat("rate:$it", 1f) } ?: 1f
+
+    fun speak(segments: List<String>, rate: Float, voice: String? = null): Boolean {
+        if (segments.isEmpty()) return false
+        val recorded = segments.map { lessonClip(it, voice) }
+        val clips = if (recorded.all { it.asset != null }) recorded
+            else listOf(SpeechClip(segments.joinToString(". ")))
+        return playClips(clips, rate, voice, lesson = true)
     }
 
-    // False when neither a bundled file set nor the phone's voice can read it.
-    fun speak(segments: List<String>, choice: VoiceChoice): Boolean {
+    fun lessonClip(text: String, voice: String?): SpeechClip {
+        val name = "${segmentKey(text)}.ogg"
+        val path = if (deviceVoice(voice) == null && name in pathFiles) "$PATH_AUDIO/$name" else null
+        return SpeechClip(text, path)
+    }
+
+    private fun deviceVoice(voice: String?) =
+        if (phoneReady && voice != null && voice != RECORDED_VOICE) {
+            engine.voices.orEmpty().firstOrNull { it.name == voice && it.locale.language == vietnamese.language }
+        } else null
+
+    fun playClips(
+        clips: List<SpeechClip>,
+        rate: Float,
+        voice: String?,
+        lesson: Boolean,
+        onPlayback: ((Boolean) -> Unit)? = null
+    ): Boolean {
+        if (clips.isEmpty()) return false
+        if (!lesson && reading) {
+            queuedMay = { playClips(clips, rate, voice, lesson = false, onPlayback = onPlayback) }
+            return true
+        }
         stop()
-        val voice = voiceFor(choice)
-        val paths = voice?.let { v -> segments.map { "${segmentKey(it)}.ogg" }.takeIf { names -> names.all { it in files[v.id].orEmpty() } }?.map { "audio/${v.id}/$it" } }
-        if (paths != null) { play(paths, 0, choice.rate); return true }
+        reading = lesson
+        onFinished = onPlayback?.let { callback -> { callback(false) } }
+        return playNext(clips, 0, rate, voice).also { started ->
+            if (started) onPlayback?.invoke(true)
+        }
+    }
+
+    private fun playNext(clips: List<SpeechClip>, index: Int, rate: Float, voice: String?): Boolean {
+        if (index >= clips.size) {
+            finish()
+            return false
+        }
+        val clip = clips[index]
+        val advance: () -> Unit = { playNext(clips, index + 1, rate, voice) }
+        if (clip.asset != null) {
+            val next = MediaPlayer()
+            try {
+                assets.openFd(clip.asset).use { next.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                next.setAudioAttributes(attributes)
+                next.setOnCompletionListener { done ->
+                    if (player === done) {
+                        player = null
+                        done.release()
+                        advance()
+                    }
+                }
+                next.setOnErrorListener { failed, _, _ ->
+                    if (player === failed) {
+                        player = null
+                        failed.release()
+                        if (!speakOnDevice(clip.text, rate, voice, advance)) advance()
+                    }
+                    true
+                }
+                next.prepare()
+                player = next
+                if (rate != 1f) next.playbackParams = PlaybackParams().setSpeed(rate) else next.start()
+                return true
+            } catch (_: Exception) {
+                player = null
+                next.release()
+            }
+        }
+        if (speakOnDevice(clip.text, rate, voice, advance)) return true
+        return playNext(clips, index + 1, rate, voice)
+    }
+
+    private fun speakOnDevice(text: String, rate: Float, voice: String?, done: () -> Unit): Boolean {
         if (!phoneReady) return false
         engine.setLanguage(vietnamese)
-        engine.setSpeechRate(choice.rate)
-        engine.speak(segments.joinToString(". "), TextToSpeech.QUEUE_FLUSH, null, "lesson")
+        deviceVoice(voice)?.let { engine.voice = it }
+        engine.setSpeechRate(rate)
+        val id = "speech-${++utterance}"
+        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) return false
+        pendingUtterance = id
+        onUtteranceDone = done
         return true
     }
 
-    private fun play(paths: List<String>, index: Int, rate: Float) {
-        if (index >= paths.size) return
-        val next = MediaPlayer()
-        try {
-            assets.openFd(paths[index]).use { next.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            next.setAudioAttributes(attributes)
-            next.setOnCompletionListener { done -> done.release(); if (player === done) { player = null; play(paths, index + 1, rate) } }
-            next.prepare()
-            player = next
-            // A non-zero speed starts playback; the pitch stays the same.
-            if (rate != 1f) next.playbackParams = PlaybackParams().setSpeed(rate) else next.start()
-        } catch (e: Exception) { next.release(); player = null }
+    private fun finish() {
+        reading = false
+        val done = onFinished
+        val next = queuedMay
+        onFinished = null
+        queuedMay = null
+        done?.invoke()
+        next?.invoke()
     }
 
-    fun stop() { player?.release(); player = null; engine.stop() }
-    fun shutdown() { stop(); engine.shutdown() }
+    fun stopMay() {
+        queuedMay = null
+        if (!reading) stop()
+    }
+
+    fun stop() {
+        queuedMay = null
+        player?.release()
+        player = null
+        pendingUtterance = null
+        onUtteranceDone = null
+        engine.stop()
+        finish()
+    }
+
+    fun shutdown() {
+        stop()
+        engine.shutdown()
+    }
 }
