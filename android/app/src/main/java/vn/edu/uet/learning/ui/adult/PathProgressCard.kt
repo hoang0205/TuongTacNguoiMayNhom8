@@ -1,16 +1,22 @@
 package vn.edu.uet.learning.ui.adult
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -68,19 +74,12 @@ internal fun PathProgressCard(
     val note = if (total == 0 || counts == null) "Mây sẽ ghi nhận khi con học." else {
         val prefix = selected?.let { "Ở ${it.label.replace('\u00b7', ',').lowercase()}, $name" } ?: name
         if (topic == null) "$prefix tự làm ${counts.yes}/$total bài."
-        else "$prefix tự làm ${counts.yes}/$total bài, còn vướng nhiều nhất ở ${topic.label.lowercase()}."
+        else "$prefix tự làm ${counts.yes}/$total bài. Chỗ còn vướng chủ yếu là ${topic.label.lowercase()}."
     }
 
     val content: @Composable () -> Unit = {
         InfoCard(color = Color(0xFFDDEEF6), outline = Color(0xFFAFCEDC)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SegmentedControl(
-                    listOf(PathSummaryScope.WEEK to "Tuần này", PathSummaryScope.CHAPTER to "Chặng 1"),
-                    scope, Modifier.weight(1.22f), onSelect = onScope
-                )
-                LockedChapter(2, Modifier.weight(.55f))
-                LockedChapter(3, Modifier.weight(.55f))
-            }
+            ProgressScopes(scope, onScope)
             if (report.loading) {
                 Text("Đang tải tiến độ…", style = MaterialTheme.typography.labelSmall, color = Muted)
             }
@@ -104,41 +103,61 @@ internal fun PathProgressCard(
                     session.index, label,
                     if (week) label.substringBefore(',') else label.removePrefix("Buổi ").substringBefore(','),
                     session.counts,
-                    weekday?.let { if (it == 7) "CN" else "T${it + 1}" }
+                    weekday?.let { if (it == 7) "CN" else "T${it + 1}" },
+                    session.current
                 )
-            }, selected?.index, onSelect)
+            }, selected?.index, byChapter = scope == PathSummaryScope.CHAPTER, onSelect = onSelect)
             val unplaced = total - sessions.sumOf { it.yes + it.help + it.no }
             if (selected == null && unplaced > 0) {
                 Text("$unplaced kết quả cũ chưa rõ buổi.", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            HorizontalDivider(color = Color(0xFFAFCEDC))
-            Text("Vì sao còn vướng", style = MaterialTheme.typography.titleMedium)
-            if (errors.isEmpty()) {
-                Text(
-                    if (selected != null && counts != null && counts.help + counts.no > 0)
-                        "Chưa có ví dụ lỗi của buổi này." else "Chưa ghi nhận bài cần giúp.",
-                    color = Muted
-                )
+            val relevantResults = remember(selected, selectedResults, results) {
+                if (selected != null) selectedResults else results.values.flatten()
             }
-            errors.forEachIndexed { index, error ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (error.help > 0) ObservationDot(Observation.HELP, Observation.HELP.chartLabel)
-                        if (error.no > 0) ObservationDot(Observation.NO, Observation.NO.chartLabel)
-                        Text(error.topic.label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text("${error.count} lần", style = MaterialTheme.typography.bodySmall, color = Muted)
-                    }
-                    error.examples.forEach {
-                        Text(it.replace('\u00b7', ','), style = LearnText.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
-                    }
-                    if (index == 0 && onAssign != null) {
-                        PrimaryButton("Giao bài luyện phần này") { onAssign(error.topic) }
+            InfoCard(color = Color(0xFFFBE3DC), outline = Color(0xFFD7A89C)) {
+                Text("Vì sao còn vướng", style = MaterialTheme.typography.titleMedium, color = Ink)
+                if (errors.isEmpty()) {
+                    Text(
+                        if (selected != null && counts != null && counts.help + counts.no > 0)
+                            "Chưa có ví dụ lỗi của buổi này." else "Chưa ghi nhận lỗi.",
+                        style = MaterialTheme.typography.bodySmall, color = Muted
+                    )
+                }
+                errors.forEachIndexed { index, error ->
+                    val shape = RoundedCornerShape(11.dp)
+                    val highlight = if (index == 0) Modifier.background(Color(0xFFF5C4B6), shape) else Modifier
+                    Column(
+                        Modifier.fillMaxWidth().then(highlight).padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(error.topic.label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ink)
+                            Text("${error.count} lần", style = MaterialTheme.typography.labelMedium, color = Ink)
+                        }
+                        error.examples.forEach { example ->
+                            val statuses = relevantResults.asSequence()
+                                .filter { it.topic == error.topic && it.sample == example && scope.includes(it.day) }
+                                .map { it.observation }.filter { it == Observation.HELP || it == Observation.NO }.distinct().toList()
+                            val markers = statuses.ifEmpty {
+                                buildList {
+                                    if (error.help > 0) add(Observation.HELP)
+                                    if (error.no > 0) add(Observation.NO)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                markers.singleOrNull()?.let { ObservationDot(it, it.chartLabel) }
+                                Text(example.replace('\u00b7', ','), style = LearnText.copy(fontSize = 18.sp), color = Ink)
+                            }
+                        }
+                        if (index == 0 && onAssign != null) {
+                            PrimaryButton("Giao bài luyện phần này") { onAssign(error.topic) }
+                        }
                     }
                 }
             }
             if (selected != null && onDetail != null) {
                 val label = selected.label.replace('\u00b7', ',').substringBefore(',')
-                SecondaryButton("Xem chi tiết ${label.replaceFirstChar(Char::lowercaseChar)}", minHeight = 44.dp) {
+                SecondaryButton("Xem chi tiết $label", minHeight = 44.dp) {
                     onDetail(selected.index)
                 }
             }
@@ -154,24 +173,35 @@ internal fun PathProgressCard(
 }
 
 @Composable
-private fun LockedChapter(chapter: Int, modifier: Modifier) {
-    val label = "Chặng $chapter"
-    Surface(
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = "$label, đang khoá"
-            disabled()
-        },
-        color = Card,
-        shape = ControlShape,
-        border = BorderStroke(1.dp, Line)
+private fun ProgressScopes(scope: PathSummaryScope, onScope: (PathSummaryScope) -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    val options = listOf(
+        PathSummaryScope.WEEK to "Tuần này", PathSummaryScope.CHAPTER to "Chặng 1",
+        null to "Chặng 2", null to "Chặng 3"
+    )
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFCBDFE9), ControlShape)
+            .border(1.dp, Color(0xFFA3BFCE), ControlShape).selectableGroup().padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Column(
-            Modifier.heightIn(min = 44.dp).padding(horizontal = 2.dp, vertical = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            LineIcon(Mark.LOCK, Modifier.size(13.dp), color = Muted)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Muted)
+        options.forEach { (value, label) ->
+            val selected = value == scope
+            val action = if (value != null) Modifier.selectable(selected, role = Role.RadioButton) { onScope(value) }
+                else Modifier.clearAndSetSemantics {
+                    contentDescription = "$label, đang khoá"
+                    disabled()
+                }
+            Row(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(shape).then(action)
+                    .then(if (selected) Modifier.background(Card).border(1.dp, Color(0xFF4A626E), shape) else Modifier)
+                    .padding(horizontal = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center,
+                    color = if (value == null) Muted else Ink)
+                if (value == null) LineIcon(Mark.LOCK, Modifier.size(11.dp), color = Muted)
+            }
         }
     }
 }

@@ -51,14 +51,15 @@ internal fun AdultTabScreen(
     var editingDraftId by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var localDraftKey by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var viewingDetail by remember { mutableStateOf(false) }
-    val lastAssessmentLabel = remember(context, scope, page, hasPlacement) {
-        if (hasPlacement) {
-            val assessedOn = runCatching {
-                val raw = context.getSharedPreferences(ReadingPlanPreferences, 0).getString(scope, null)
-                Gson().fromJson(raw, ReadingPlan::class.java)?.assessedOn
-            }.getOrNull()
-            assessmentDateLabel(assessedOn)
-        } else null
+    val assessment = remember(context, scope, page, hasPlacement) {
+        if (hasPlacement) runCatching {
+            val raw = context.getSharedPreferences(ReadingPlanPreferences, 0).getString(scope, null)
+            Gson().fromJson(raw, ReadingPlan::class.java)
+        }.getOrNull() else null
+    }
+    val lastAssessmentLabel = if (hasPlacement) assessmentDateLabel(assessment?.assessedOn) else null
+    val suggestedFocus = remember(assessment) {
+        assessment?.baseline?.let { suggestPath(it).first }?.let(::focusToStrand)
     }
     val pageState = rememberSaveableStateHolder()
     val notice = remember { SnackbarHostState() }
@@ -82,109 +83,112 @@ internal fun AdultTabScreen(
     SideEffect { onFocused(page != AdultDestination.OVERVIEW || viewingDetail) }
     DisposableEffect(Unit) { onDispose { onFocused(false) } }
     Box(Modifier.fillMaxSize()) {
-        BookScreenTransition(page, Modifier.fillMaxSize()) { destination ->
-            pageState.SaveableStateProvider(destination.name) {
-                when (destination) {
-                    AdultDestination.OVERVIEW -> AdultPathScreen(
-                        vm = vm,
-                        pkg = pkg,
-                        state = state,
-                        sessions = sessions,
-                        learnerName = name,
-                        requireAdult = requireAdult,
-                        onUpdateState = {
-                            updateState(it)
-                            onPathSessionReset()
-                        },
-                        onOpenAssessmentReport = { page = AdultDestination.REPORT },
-                        hasAssessment = hasPlacement,
-                        lastAssessmentLabel = lastAssessmentLabel,
-                        onCheckAgain = { page = AdultDestination.CHECK },
-                        onBack = onBack,
-                        onSettings = { page = AdultDestination.SETTINGS },
-                        onLock = vm::lockAdult,
-                        onAssign = {
-                            vm.dismissError()
-                            topic = it
-                            page = AdultDestination.ASSIGN
-                        },
-                        onReplay = onReplaySession,
-                        assignedCount = vm.assignedPracticeLessons.size,
-                        onDetailVisibilityChanged = { viewingDetail = it }
-                    )
-                    AdultDestination.ASSIGN -> AssignPracticeScreen(vm, scope, topic, requireAdult,
-                        onBack = {
-                            pageState.removeState(AdultDestination.ASSIGN.name)
-                            showOverview()
-                        },
-                        onCompose = { lesson, key ->
-                            vm.dismissError()
-                            editingDraftId = lesson?.id
-                            localDraftKey = key
-                            pageState.removeState(AdultDestination.COMPOSE.name)
-                            page = AdultDestination.COMPOSE
-                        },
-                        onAssigned = ::assigned
-                    )
-                    AdultDestination.COMPOSE -> PracticeLessonEditor(
-                        vm,
-                        vm.practiceAuthoring.firstOrNull { it.id == editingDraftId },
-                        localDraftKey,
-                        requireAdult,
-                        onClose = {
-                            vm.dismissError()
-                            pageState.removeState(AdultDestination.COMPOSE.name)
-                            page = AdultDestination.ASSIGN
-                        },
-                        onSaved = {
-                            pageState.removeState(AdultDestination.COMPOSE.name)
-                            assigned()
-                        }
-                    )
-                    AdultDestination.SETTINGS -> AdultSettingsScreen(vm, scope, speech, effects, mayVoice, state,
-                        onSave = { input, onSaved -> requireAdult { onSaveReadingSettings(input, onSaved) } },
-                        onLogout = { requireAdult(onRequestLogout) },
-                        onReset = { requireAdult { page = AdultDestination.DELETE } },
-                        onBack = ::showOverview
-                    )
-                    AdultDestination.DELETE -> {
-                        val backToSettings = {
-                            pageState.removeState(AdultDestination.DELETE.name)
-                            page = AdultDestination.SETTINGS
-                        }
-                        DeleteProgressScreen(name, onBack = backToSettings) {
-                            requireAdult {
-                                state = PathStore.clear(context, scope)
+        CompositionLocalProvider(LocalAdultLock provides vm::lockAdult) {
+            BookScreenTransition(page, Modifier.fillMaxSize()) { destination ->
+                pageState.SaveableStateProvider(destination.name) {
+                    when (destination) {
+                        AdultDestination.OVERVIEW -> AdultPathScreen(
+                            vm = vm,
+                            pkg = pkg,
+                            state = state,
+                            sessions = sessions,
+                            learnerName = name,
+                            requireAdult = requireAdult,
+                            onUpdateState = {
+                                updateState(it)
                                 onPathSessionReset()
-                                pageState.removeState(AdultDestination.OVERVIEW.name)
-                                backToSettings()
+                            },
+                            onOpenAssessmentReport = { page = AdultDestination.REPORT },
+                            hasAssessment = hasPlacement,
+                            lastAssessmentLabel = lastAssessmentLabel,
+                            suggestedFocus = suggestedFocus,
+                            onCheckAgain = { page = AdultDestination.CHECK },
+                            onBack = onBack,
+                            onSettings = { page = AdultDestination.SETTINGS },
+                            onLock = vm::lockAdult,
+                            onAssign = {
+                                vm.dismissError()
+                                topic = it
+                                page = AdultDestination.ASSIGN
+                            },
+                            onReplay = onReplaySession,
+                            assignedCount = vm.assignedPracticeLessons.size,
+                            onDetailVisibilityChanged = { viewingDetail = it }
+                        )
+                        AdultDestination.ASSIGN -> AssignPracticeScreen(vm, scope, topic, requireAdult,
+                            onBack = {
+                                pageState.removeState(AdultDestination.ASSIGN.name)
+                                showOverview()
+                            },
+                            onCompose = { lesson, key ->
+                                vm.dismissError()
+                                editingDraftId = lesson?.id
+                                localDraftKey = key
+                                pageState.removeState(AdultDestination.COMPOSE.name)
+                                page = AdultDestination.COMPOSE
+                            },
+                            onAssigned = ::assigned
+                        )
+                        AdultDestination.COMPOSE -> PracticeLessonEditor(
+                            vm,
+                            vm.practiceAuthoring.firstOrNull { it.id == editingDraftId },
+                            localDraftKey,
+                            requireAdult,
+                            onClose = {
+                                vm.dismissError()
+                                pageState.removeState(AdultDestination.COMPOSE.name)
+                                page = AdultDestination.ASSIGN
+                            },
+                            onSaved = {
+                                pageState.removeState(AdultDestination.COMPOSE.name)
+                                assigned()
+                            }
+                        )
+                        AdultDestination.SETTINGS -> AdultSettingsScreen(vm, scope, speech, effects, mayVoice, state,
+                            onSave = { input, onSaved -> requireAdult { onSaveReadingSettings(input, onSaved) } },
+                            onLogout = { requireAdult(onRequestLogout) },
+                            onReset = { requireAdult { page = AdultDestination.DELETE } },
+                            onBack = ::showOverview
+                        )
+                        AdultDestination.DELETE -> {
+                            val backToSettings = {
+                                pageState.removeState(AdultDestination.DELETE.name)
+                                page = AdultDestination.SETTINGS
+                            }
+                            DeleteProgressScreen(name, onBack = backToSettings) {
+                                requireAdult {
+                                    state = PathStore.clear(context, scope)
+                                    onPathSessionReset()
+                                    pageState.removeState(AdultDestination.OVERVIEW.name)
+                                    backToSettings()
+                                }
                             }
                         }
+                        AdultDestination.REPORT, AdultDestination.CHECK -> ReadingPathScreen(
+                            vm = vm,
+                            scope = scope,
+                            adult = requireAdult,
+                            play = { speech.speak(it, vm.readingRate ?: speech.rate(vm.profile?.id), vm.readingVoice) },
+                            stop = speech::stop,
+                            effect = { if (effects.enabled(vm.profile?.id)) effects.play(it) },
+                            onBack = {
+                                pageState.removeState(destination.name)
+                                showOverview()
+                            },
+                            onFocusSelected = { focus ->
+                                hasPlacement = true
+                                val updated = state.copy(focus = focusToStrand(focus), stepProgress = 0, activeReviewIds = null)
+                                updateState(updated.copy(step = PathEngine.initialStepForSession(updated)))
+                                onPathSessionReset()
+                                pageState.removeState(destination.name)
+                                showOverview()
+                                onPlacementSaved()
+                            },
+                            startFollowUp = destination == AdultDestination.CHECK && hasPlacement,
+                            showAssessmentReport = destination == AdultDestination.REPORT,
+                            reportBackLabel = "Về điều chỉnh"
+                        )
                     }
-                    AdultDestination.REPORT, AdultDestination.CHECK -> ReadingPathScreen(
-                        vm = vm,
-                        scope = scope,
-                        adult = requireAdult,
-                        play = { speech.speak(it, vm.readingRate ?: speech.rate(vm.profile?.id), vm.readingVoice) },
-                        stop = speech::stop,
-                        effect = { if (effects.enabled(vm.profile?.id)) effects.play(it) },
-                        onBack = {
-                            pageState.removeState(destination.name)
-                            showOverview()
-                        },
-                        onFocusSelected = { focus ->
-                            hasPlacement = true
-                            val updated = state.copy(focus = focusToStrand(focus), stepProgress = 0, activeReviewIds = null)
-                            updateState(updated.copy(step = PathEngine.initialStepForSession(updated)))
-                            onPathSessionReset()
-                            pageState.removeState(destination.name)
-                            showOverview()
-                            onPlacementSaved()
-                        },
-                        startFollowUp = destination == AdultDestination.CHECK && hasPlacement,
-                        showAssessmentReport = destination == AdultDestination.REPORT,
-                        reportBackLabel = "Về điều chỉnh"
-                    )
                 }
             }
         }
