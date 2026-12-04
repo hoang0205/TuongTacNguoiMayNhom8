@@ -3,12 +3,13 @@
 Each lesson is cut into segments the app reads one by one: the story, each question, and each option as "A. <text>".
 A segment's file is named after a hash of its displayed text, so editing a lesson only regenerates the changed
 segments, and the app can never play audio for text it no longer shows (it falls back to the phone's voice).
-Every voice gets its own folder; voices.json lists the voices the app offers.
+The lộ trình audio is packaged with the app. Catalog recordings are kept in .tools for review.
 
     python scripts/create_audio.py --check                 # what is missing or out of date; exit 1 if anything is
     .tools/tts/venv/bin/python scripts/create_audio.py --voice "Quỳnh Anh" --voice "Hải Đăng"   # add or update voices
     .tools/tts/venv/bin/python scripts/create_audio.py     # update every voice already bundled
     .tools/tts/venv/bin/python scripts/create_audio.py --prune                  # also delete files no lesson uses
+    .tools/tts/venv/bin/python scripts/create_audio.py --path  # update the offline Lộ trình voice
     python scripts/create_audio.py --review .tools/audio-review.html          # page to listen lesson by lesson
 
 File names are hashes, so a file never plays for text that has changed. Each voice's manifest.json maps every file
@@ -23,7 +24,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LESSONS = ROOT / "backend/src/main/resources/lessons.json"
 PRONUNCIATION = ROOT / "scripts/pronunciation.json"
-OUT = ROOT / "android/app/src/main/assets/audio"
+OUT = ROOT / ".tools/catalog-audio"
+PATH_CONTENT = ROOT / "android/app/src/main/assets/path/demo.json"
+ASSESSMENTS = PATH_CONTENT.with_name("assessments.json")
+PATH_VOICE = "Quỳnh Anh"
 MODEL = "VieNeu-TTS v3 Turbo"
 RATE = 24000  # 24 kHz mono is plenty for speech.
 # Ogg Vorbis rather than Opus: Android plays Opus in an Ogg file only from Android 10, the app supports Android 8.
@@ -59,6 +63,47 @@ def segments(lessons):
         for text in texts:
             found.setdefault(segment_key(text), normalize(text))
     return found
+
+
+def path_segments(package):
+    """Text spoken in the Lộ trình exercises, including whole passages and individual sentences."""
+    texts = [SAMPLE, "Mình học buổi này sau nhé!", *package["instructions"].values(), *package["praise"].values(),
+             *package.get("pet", {}).values()]
+    for unit in package["units"]:
+        texts += [unit["count"]["sentence"], *unit["chain"]["steps"][1:], *unit["grid"]["real"]]
+        for item in unit["samples"]:
+            texts += [item["word"], item["spelling"]]
+        for item in [*unit["newWords"], unit["spare"]]:
+            texts += [item["word"], item["sentence"]]
+        for item in unit["boxes"]:
+            texts.append(item["word"])
+        for item in unit["listenSets"]:
+            texts.append(item["options"][item["answer"]])
+    for unit in package["fluency"]:
+        texts += [*unit["hardWords"], *unit["chunks"], " ".join(unit["chunks"]), unit["fresh"]]
+    for story in package["stories"]:
+        texts += [*story["sentences"], " ".join(story["sentences"]), *story["dialogic"]]
+        for item in story["keyWords"]:
+            texts += [item["word"], item["meaning"], item["example"], item["ask"]]
+        for item in story["pictures"]:
+            texts.append(item["word"])
+        for item in story["listenQuestions"] + story["readQuestions"]:
+            texts += [item["prompt"], item["explain"]]
+    return {segment_key(text): normalize(text) for text in texts if text}
+
+
+def assessment_segments(assessments):
+    # Matches PathItem.listeningSegments. Self-reading passages are never read aloud.
+    texts = [assessments["readInstruction"]]
+    for item in assessments["placement"] + assessments["followUp"]:
+        skill = item["skill"]
+        if skill != "READ":
+            texts.append(item["prompt"])
+        if skill in ("LISTEN", "VOCAB"):
+            texts.extend(item["options"])
+        if skill == "LISTEN":
+            texts.append(item["passage"])
+    return {segment_key(text): normalize(text) for text in texts}
 
 
 def spoken(text, rules):
@@ -175,22 +220,30 @@ def main():
     parser.add_argument("--voice", action="append", help="preset voice name, e.g. 'Quỳnh Anh'; repeat for several. "
                         "Defaults to every voice already bundled")
     parser.add_argument("--prune", action="store_true", help="delete audio files no lesson uses any more")
-    parser.add_argument("--out", type=Path, default=OUT, help="output folder (default: the app's assets/audio)")
+    parser.add_argument("--path", action="store_true", help="build the offline audio for Lộ trình")
+    parser.add_argument("--out", type=Path, help="output folder (default: .tools/catalog-audio, or assets/path/audio with --path)")
     parser.add_argument("--only", nargs="+", metavar="LESSON_ID", help="limit to these lessons, e.g. for a trial run")
     parser.add_argument("--review", type=Path, metavar="HTML", help="only write a page to listen to every segment by lesson")
     args = parser.parse_args()
     if args.prune and args.only:
         parser.error("--prune with --only would delete the audio of every other lesson")
-    OUT = args.out
+    if args.path and (args.only or args.review):
+        parser.error("--path cannot be combined with --only or --review")
+    OUT = args.out or (PATH_CONTENT.parent / "audio" if args.path else OUT)
 
-    lessons = json.loads(LESSONS.read_text(encoding="utf-8"))
-    if args.only:
-        lessons = [l for l in lessons if l["id"] in args.only]
-    if args.review:
-        return review(lessons, args.review.resolve())
-    needed = segments(lessons)
+    if args.path:
+        needed = path_segments(json.loads(PATH_CONTENT.read_text(encoding="utf-8")))
+        needed.update(assessment_segments(json.loads(ASSESSMENTS.read_text(encoding="utf-8"))))
+        names = args.voice or [PATH_VOICE]
+    else:
+        lessons = json.loads(LESSONS.read_text(encoding="utf-8"))
+        if args.only:
+            lessons = [l for l in lessons if l["id"] in args.only]
+        if args.review:
+            return review(lessons, args.review.resolve())
+        needed = segments(lessons)
+        names = args.voice or [m["voice"] for m in bundled()] or [PATH_VOICE]
     rules = json.loads(PRONUNCIATION.read_text(encoding="utf-8"))["rules"]
-    names = args.voice or [m["voice"] for m in bundled()]
     if not names:
         sys.exit("No voice bundled yet: pass --voice.")
 
@@ -220,7 +273,8 @@ def main():
             print(f"  removed {len(unused)} unused segments")
     if args.check:
         sys.exit(1 if missing else 0)
-    save_voices(names)
+    if not args.path:
+        save_voices(names)
 
 
 if __name__ == "__main__":
