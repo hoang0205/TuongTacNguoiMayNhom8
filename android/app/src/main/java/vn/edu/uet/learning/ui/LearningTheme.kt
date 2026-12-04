@@ -4,43 +4,76 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import vn.edu.uet.learning.R
 
-internal val Ink = Color(0xFF292742)
-internal val Muted = Color(0xFF716F81)
-internal val Purple = Color(0xFF6854CB)
-internal val Lilac = Color(0xFFEFEBFF)
-internal val Mint = Color(0xFFE3F3EB)
-internal val Peach = Color(0xFFFFEEE3)
-internal val Line = Color(0xFFEAE7F1)
-internal val Paper = Color(0xFFFAF9FD)
+internal val Paper = Color(0xFFFBF3E4)
+internal val Ink = Color(0xFF3B2516)
+internal val Muted = Color(0xFF7A5A40)
+internal val Card = Color(0xFFFFFAF1)
+internal val Soft = Color(0xFFF6E2C4)
+internal val Org = Color(0xFFC94A20)
+internal val OrgDark = Color(0xFF8F3417)
+internal val Yel = Color(0xFFFFD66B)
+internal val Grn = Color(0xFF3F7D4E)
+internal val GrnBg = Color(0xFFE3F1DF)
+internal val PinkBg = Color(0xFFFDE7E1)
+internal val Sky = Color(0xFFCFE8F3)
+internal val Meadow = Color(0xFFDCEDB9)
+internal val Danger = Color(0xFF982E25)
+internal val Line = Color(0xFFDCC7AA)
+internal val ControlShape = RoundedCornerShape(16.dp)
+internal val CardShape = RoundedCornerShape(22.dp)
+
+// Existing lesson and progress screens share the palette during the migration.
+internal val Purple = OrgDark
+internal val Lilac = Soft
+internal val Mint = GrnBg
+internal val Peach = Yel
+internal val Leaf = Grn
+internal val Ochre = Muted
+
+@OptIn(ExperimentalTextApi::class)
+private val Lexend = FontFamily(
+    listOf(400, 600, 700, 800).map { weight ->
+        Font(R.font.lexend, weight = FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight)))
+    }
+)
+private val Andika = FontFamily(
+    Font(R.font.andika_regular, FontWeight.Normal),
+    Font(R.font.andika_bold, FontWeight.Bold)
+)
+internal val LearnText = TextStyle(fontFamily = Andika, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 39.sp)
+
+private fun uiStyle(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+    TextStyle(fontFamily = Lexend, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
 
 @Composable
 fun LearningTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Purple, onPrimary = Color.White, primaryContainer = Lilac,
-            onPrimaryContainer = Ink, secondary = Color(0xFF35765F), secondaryContainer = Mint,
-            background = Paper, onBackground = Ink, surface = Color.White, onSurface = Ink,
-            onSurfaceVariant = Muted, outline = Line, outlineVariant = Line,
-            error = Color(0xFFB4454A), errorContainer = Color(0xFFFFECEC)
+            primary = Org, onPrimary = Color.White, primaryContainer = Soft, onPrimaryContainer = Ink,
+            secondary = Grn, secondaryContainer = GrnBg, background = Paper, onBackground = Ink,
+            surface = Card, surfaceVariant = Soft, onSurface = Ink, onSurfaceVariant = Muted, outline = Muted,
+            outlineVariant = Line, error = Danger, onError = Color.White, errorContainer = PinkBg, onErrorContainer = Ink
         ),
         typography = Typography(
-            headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 43.sp, letterSpacing = (-1).sp),
-            headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 37.sp, letterSpacing = (-.5).sp),
-            headlineSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp),
-            titleLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp),
-            titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 25.sp),
-            bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 27.sp),
-            bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 24.sp),
-            bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 20.sp),
-            labelLarge = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp)
+            displayLarge = uiStyle(57, 64, FontWeight.ExtraBold), displayMedium = uiStyle(45, 52, FontWeight.ExtraBold),
+            displaySmall = uiStyle(36, 44, FontWeight.ExtraBold), headlineLarge = uiStyle(32, 40, FontWeight.ExtraBold),
+            headlineMedium = uiStyle(27, 35, FontWeight.Bold), headlineSmall = uiStyle(24, 32, FontWeight.Bold),
+            titleLarge = uiStyle(20, 28, FontWeight.Bold), titleMedium = uiStyle(17, 25, FontWeight.SemiBold),
+            titleSmall = uiStyle(15, 22, FontWeight.SemiBold), bodyLarge = uiStyle(17, 27),
+            bodyMedium = uiStyle(16, 24), bodySmall = uiStyle(14, 20), labelLarge = uiStyle(16, 22, FontWeight.SemiBold),
+            labelMedium = uiStyle(14, 20, FontWeight.SemiBold), labelSmall = uiStyle(13, 18, FontWeight.SemiBold)
         ),
-        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp)),
+        shapes = Shapes(small = ControlShape, medium = CardShape, large = CardShape),
         content = content
     )
 }
