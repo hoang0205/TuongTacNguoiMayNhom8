@@ -13,19 +13,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import vn.edu.uet.learning.R
 import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.components.InfoCard
+import vn.edu.uet.learning.ui.components.StorybookSticker
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -70,35 +67,8 @@ private fun longestStreak(completions: Map<Long, Int>): Int {
 }
 
 @Composable
-private fun StreakFlame(modifier: Modifier, active: Boolean) {
-    Spacer(modifier.drawWithCache {
-        val unit = size.minDimension / 48f
-        val outline = Stroke(1.7f)
-        val body = Path().apply {
-            moveTo(26f, 3f)
-            cubicTo(27f, 15f, 38f, 16f, 40f, 28f)
-            cubicTo(43f, 38f, 34f, 45f, 24f, 45f)
-            cubicTo(7f, 45f, 3f, 30f, 15f, 19f)
-            cubicTo(15f, 24f, 17f, 26f, 19f, 26f)
-            cubicTo(17f, 16f, 24f, 13f, 26f, 3f)
-            close()
-        }
-        val inside = Path().apply {
-            moveTo(25f, 22f)
-            cubicTo(25f, 28f, 33f, 30f, 33f, 37f)
-            cubicTo(33f, 45f, 15f, 45f, 16f, 35f)
-            cubicTo(17f, 38f, 20f, 35f, 20f, 32f)
-            cubicTo(20f, 27f, 24f, 25f, 25f, 22f)
-            close()
-        }
-        onDrawBehind {
-            scale(unit, unit, Offset.Zero) {
-                drawPath(body, if (active) Org else Soft)
-                drawPath(body, Ink, style = outline)
-                drawPath(inside, if (active) Yel else Card)
-            }
-        }
-    })
+internal fun StreakFlame(modifier: Modifier, active: Boolean) {
+    StorybookSticker(R.drawable.st_ngon_lua, modifier, alpha = if (active) 1f else .42f)
 }
 
 @Composable
@@ -169,7 +139,7 @@ private fun StudyCalendar(today: LocalDate, completions: Map<Long, Int>) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (!monthView && count > 0) {
-                                    LineIcon(Mark.STAR, Modifier.size(17.dp), OrgDark)
+                                    PathStar(Modifier.size(20.dp))
                                 } else Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.labelSmall)
                             }
                         }

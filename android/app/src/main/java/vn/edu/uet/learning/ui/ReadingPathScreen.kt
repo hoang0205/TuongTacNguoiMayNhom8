@@ -2,36 +2,40 @@ package vn.edu.uet.learning.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
 import kotlinx.coroutines.delay
-import vn.edu.uet.learning.ui.components.InfoCard
-import vn.edu.uet.learning.ui.components.MayBubble
-import vn.edu.uet.learning.ui.components.PrimaryButton
-import vn.edu.uet.learning.ui.components.SegmentedControl
-import vn.edu.uet.learning.ui.path.AdultPathBar
-import vn.edu.uet.learning.ui.path.AdultPageBody
-import vn.edu.uet.learning.ui.path.AdultPageFooter
-import vn.edu.uet.learning.ui.path.pathPictureResource
+import vn.edu.uet.learning.ui.components.*
+import vn.edu.uet.learning.ui.path.*
 
-private enum class PathPage { CHECK, REVIEW, REPORT }
+private enum class PathPage { INTRO, CHECK, REVIEW, REVIEW_REPORT, REPORT }
+private val ReportBlue = Color(0xFFDDEEF6)
+private val ReportBlueOutline = Color(0xFFAFCEDC)
 
 @Composable
 internal fun ReadingPathScreen(
@@ -65,32 +69,37 @@ internal fun ReadingPathScreen(
     }
 
     var page by rememberSaveable(scope, showAssessmentReport, startFollowUp) {
-        mutableStateOf(
-            when {
-                startFollowUp && plan != null -> PathPage.CHECK
-                showAssessmentReport -> PathPage.REPORT
-                else -> PathPage.CHECK
-            }
-        )
+        mutableStateOf(if (showAssessmentReport) PathPage.REPORT else PathPage.INTRO)
     }
     var first by rememberSaveable(scope, startFollowUp) { mutableStateOf(!startFollowUp || plan?.baseline.isNullOrEmpty()) }
+    var introAllowed by rememberSaveable(scope) { mutableStateOf(false) }
     var returnToReport by rememberSaveable(scope) { mutableStateOf(false) }
     var answers by rememberSaveable(scope) { mutableStateOf(arrayListOf<String>()) }
     var savedFocus by rememberSaveable(scope) { mutableStateOf<Focus?>(null) }
+    var placementFocus by rememberSaveable(scope) { mutableStateOf<Focus?>(null) }
     fun home() {
         stop()
         onBack()
+    }
+    fun openIntro() = adult { introAllowed = true }
+    LaunchedEffect(scope) {
+        if (page == PathPage.INTRO && !introAllowed) openIntro()
     }
     fun begin(initial: Boolean) = adult {
         returnToReport = page == PathPage.REPORT
         first = initial
         answers = arrayListOf()
-        page = PathPage.CHECK
+        introAllowed = true
+        page = PathPage.INTRO
     }
-
     fun leaveAssessment() {
         stop()
-        if (returnToReport && page != PathPage.REPORT) page = PathPage.REPORT else home()
+        when (page) {
+            PathPage.REVIEW_REPORT -> page = PathPage.REVIEW
+            PathPage.CHECK -> page = PathPage.INTRO
+            PathPage.INTRO, PathPage.REVIEW -> if (returnToReport) page = PathPage.REPORT else home()
+            PathPage.REPORT -> home()
+        }
     }
 
     BackHandler { if (savedFocus == null) leaveAssessment() }
@@ -102,7 +111,6 @@ internal fun ReadingPathScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { stop() } }
-    val isAdultReport = (showAssessmentReport || startFollowUp) && page == PathPage.REPORT
     Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (confirmedFocus != null) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -111,6 +119,24 @@ internal fun ReadingPathScreen(
         } else key(page, if (page == PathPage.CHECK) answers.size else 0) {
             val current = plan
             when (page) {
+                PathPage.INTRO -> {
+                    AdultPathBar(if (first) "Bài kiểm tra đầu vào" else "Bài kiểm tra lại",
+                        "Quay lại", ::leaveAssessment, showLock = false)
+                    if (introAllowed) {
+                        AssessmentIntro(Modifier.weight(1f))
+                        AdultPageFooter {
+                            PrimaryButton("Bắt đầu kiểm tra") {
+                                stop()
+                                answers = arrayListOf()
+                                page = PathPage.CHECK
+                            }
+                        }
+                    } else {
+                        AdultPageBody(Modifier.weight(1f)) {
+                            SecondaryButton("Mở cổng người lớn", onClick = ::openIntro)
+                        }
+                    }
+                }
                 PathPage.CHECK -> {
                     val items = if (first) assessments.placement else assessments.followUp
                     val item = items.getOrNull(answers.size)
@@ -121,6 +147,7 @@ internal fun ReadingPathScreen(
                         stop()
                         answers = ArrayList(answers).apply { add(observation.name) }
                         if (answers.size == items.size) {
+                            if (first) placementFocus = suggestPath(answers.map(Observation::valueOf)).first
                             effect(Effect.CHEER)
                             page = PathPage.REVIEW
                         }
@@ -129,59 +156,56 @@ internal fun ReadingPathScreen(
                 PathPage.REVIEW -> {
                     val results = remember(answers) { answers.map(Observation::valueOf) }
                     val (suggested, reason) = remember(results) { suggestPath(results) }
-                    var focus by rememberSaveable { mutableStateOf(suggested) }
-                    var showDetails by rememberSaveable { mutableStateOf(!first) }
-                    AdultPathBar("Kết quả kiểm tra", "Quay lại", ::leaveAssessment)
-                    AdultPageBody(Modifier.weight(1f), spacing = 8.dp) {
+                    AdultPathBar(if (first) "Lộ trình gợi ý" else "Báo cáo kiểm tra", "Quay lại",
+                        ::leaveAssessment, showLock = !first)
+                    AdultPageBody(Modifier.weight(1f)) {
                         ErrorBanner(vm)
-                        if (results.any { it != Observation.SKIP }) {
-                            AssessmentSuccess("Con đã làm xong bài kiểm tra!")
-                        }
                         if (first) {
-                            PathHeading("Chọn mục tiêu cùng con")
-                            Text(reason, color = Muted, style = MaterialTheme.typography.bodyMedium)
-                            FocusOptions(suggested, focus) { focus = it }
-                            TextButton(onClick = { showDetails = !showDetails }) {
-                                Text(if (showDetails) "Ẩn kết quả từng mục" else "Xem kết quả từng mục")
+                            AdultPanel {
+                                PathHeading("Con đã làm xong!")
+                                Text("Kết quả bài đầu vào từ hai mẫu.", style = MaterialTheme.typography.bodySmall, color = Muted)
                             }
-                        }
-                        if (showDetails) {
-                            Report(if (first) results else current?.baseline.orEmpty(), if (first) emptyList() else results)
+                            PathHeading("Chọn mục tiêu cùng con")
+                            Text(reason, color = Ink, style = MaterialTheme.typography.bodyMedium)
+                            FocusOptions(suggested, placementFocus) { placementFocus = it }
+                            SecondaryButton("Xem báo cáo") { page = PathPage.REVIEW_REPORT }
+                        } else {
+                            Report(current?.baseline.orEmpty(), results, current?.baselineDate(), assessmentToday())
                         }
                     }
-                    if (first) {
-                        AdultPageFooter {
-                            PrimaryButton("Lưu lộ trình", enabled = focus != null) {
-                                focus?.let {
-                                    save(ReadingPlan(it, baseline = results, assessedOn = assessmentToday()))
+                    AdultPageFooter {
+                        if (first) {
+                            PrimaryButton("Lưu và về lộ trình", enabled = placementFocus != null) {
+                                placementFocus?.let {
+                                    val today = assessmentToday()
+                                    save(ReadingPlan(it, baseline = results, assessedOn = today, baselineOn = today))
                                     savedFocus = it
                                 }
                             }
-                        }
-                    } else if (current != null) {
-                        AdultPageFooter {
+                        } else if (current != null) {
                             PrimaryButton("Lưu lần kiểm tra") {
-                                save(current.copy(followUp = results, assessedOn = assessmentToday()))
-                                if (showAssessmentReport || startFollowUp) page = PathPage.REPORT else leaveAssessment()
+                                save(current.copy(followUp = results, assessedOn = assessmentToday(), baselineOn = current.baselineDate()))
+                                page = PathPage.REPORT
                             }
                         }
                     }
                 }
-                PathPage.REPORT -> {
-                    if (isAdultReport) AdultPathBar("Báo cáo kiểm tra", reportBackLabel, ::home)
+                PathPage.REVIEW_REPORT, PathPage.REPORT -> {
+                    val preview = page == PathPage.REVIEW_REPORT
+                    AdultPathBar("Báo cáo kiểm tra", if (preview) "Về lộ trình gợi ý" else reportBackLabel,
+                        if (preview) ::leaveAssessment else ::home, showLock = !preview)
                     AdultPageBody(Modifier.weight(1f)) {
                         ErrorBanner(vm)
-                        if (current != null) {
-                            Text(assessmentDateLabel(current.assessedOn), style = MaterialTheme.typography.bodyMedium, color = Muted)
+                        if (preview) {
+                            Report(answers.map(Observation::valueOf), emptyList(), assessmentToday(), null)
+                        } else {
+                            Report(current?.baseline.orEmpty(), current?.followUp.orEmpty(), current?.baselineDate(), current?.assessedOn)
                         }
-                        Report(current?.baseline.orEmpty(), current?.followUp.orEmpty())
                     }
-                    AdultPageFooter {
-                        if (isAdultReport) {
-                            PrimaryButton(if (current?.baseline.isNullOrEmpty()) "Làm bài đầu vào" else "Kiểm tra lại") {
-                                begin(current?.baseline.isNullOrEmpty())
-                            }
-                        } else Secondary("Về lộ trình", ::home)
+                    if (!preview) AdultPageFooter {
+                        PrimaryButton(if (current?.baseline.isNullOrEmpty()) "Làm bài đầu vào" else "Kiểm tra lại") {
+                            begin(current?.baseline.isNullOrEmpty())
+                        }
                     }
                 }
             }
@@ -200,32 +224,40 @@ private fun AssessmentSuccess(message: String) {
 }
 
 @Composable
-private fun PathHeading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge, color = Ink)
-
-@Composable
-private fun Secondary(text: String, action: () -> Unit) {
-    OutlinedButton(
-        action, Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        border = BorderStroke(1.dp, Purple.copy(alpha = .60f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White)
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+private fun AssessmentIntro(modifier: Modifier = Modifier) {
+    AdultPageBody(modifier, spacing = 12.dp) {
+        val invitation = "Mời người lớn ngồi cạnh con. Có hai mẫu ngắn, mỗi mẫu quan sát năm kỹ năng."
+        Column(
+            Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            MayCloud(diameter = 110.dp, line = invitation)
+            Text("Tìm điểm bắt đầu cho con", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, color = Ink)
+            Text(invitation, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = Ink)
+        }
+        AdultPanel {
+            PathHeading("Quan sát cách con đọc")
+            Text("Ghi lại lúc con tự làm, cần hỗ trợ hoặc chưa làm được.", style = MaterialTheme.typography.bodySmall, color = Muted)
+            HorizontalDivider(color = Line)
+            PathHeading("Chọn mục tiêu cùng con")
+            Text("Dựa vào hai mẫu để tìm bài luyện vừa sức.", style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
     }
 }
 
 @Composable
+private fun PathHeading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium, color = Ink)
+
+@Composable
 private fun ReadingBox(text: String, size: TextSize, singleWord: Boolean, modifier: Modifier = Modifier) {
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Line)
-    ) {
+    InkCard(modifier = modifier, color = Color(0xFFFFF6D6)) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            fontSize = if (singleWord) 32.sp else size.prompt,
-            lineHeight = if (singleWord) 40.sp else size.promptLine,
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = if (singleWord) 60.sp else size.prompt,
+            lineHeight = if (singleWord) 69.sp else size.promptLine,
+            textAlign = TextAlign.Center,
             style = LearnText,
             color = Ink
         )
@@ -234,12 +266,19 @@ private fun ReadingBox(text: String, size: TextSize, singleWord: Boolean, modifi
 
 @Composable
 private fun FocusOptions(suggested: Focus?, selection: Focus?, action: (Focus) -> Unit) {
-    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Focus.entries.forEach { focus ->
-            AssessmentOption(
-                if (focus == suggested) "${focus.title} (gợi ý)" else focus.title,
-                selected = focus == selection
-            ) { action(focus) }
+    val shape = RoundedCornerShape(17.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).background(Card).border(1.5.dp, Ink, shape).selectableGroup()) {
+        Focus.entries.forEachIndexed { index, focus ->
+            if (index > 0) HorizontalDivider(color = Line)
+            Column(
+                Modifier.fillMaxWidth().selectable(focus == selection, role = Role.RadioButton) { action(focus) }
+                    .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                PathHeading(focus.title + if (focus == selection) " (đang chọn)" else "")
+                Text((if (focus == suggested) "Gợi ý: " else "") + focus.description,
+                    style = MaterialTheme.typography.bodySmall, color = Muted)
+            }
         }
     }
 }
@@ -248,29 +287,38 @@ private fun FocusOptions(suggested: Focus?, selection: Focus?, action: (Focus) -
 private fun AssessmentOption(
     label: String,
     selected: Boolean,
-    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    style: TextStyle = MaterialTheme.typography.labelLarge,
     onClick: () -> Unit
 ) {
     val playEffect = LocalPlayEffect.current
     val shape = ControlShape
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        color = if (selected) GrnBg else Card,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Grn else Line)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = {
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .selectable(selected, role = Role.RadioButton, onClick = {
                 playEffect(Effect.SELECT)
                 onClick()
             })
-                .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Grn))
-            Text(label, color = Ink, style = style)
-        }
+            .background(if (selected) Color(0xFFFFF0DA) else Card)
+            .border(1.5.dp, if (selected) OrgDark else Ink, shape)
+            .heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Ink, style = style)
+    }
+}
+
+@Composable
+private fun AssessmentTray(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(ControlShape).background(Card).drawBehind {
+            drawRoundRect(
+                color = Muted, cornerRadius = CornerRadius(16.dp.toPx()),
+                style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+            )
+        }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text("Người lớn chấm", style = MaterialTheme.typography.labelMedium, color = Muted)
+        content()
     }
 }
 
@@ -292,36 +340,27 @@ private fun ColumnScope.CheckItem(
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     var support by rememberSaveable { mutableStateOf(false) }
     val options = item.options.orEmpty()
-    val scrollState = remember { ScrollState(0) }
-    if (pause) {
-        AdultPageBody(Modifier.weight(1f)) {
-            PathHeading("Mình nghỉ một chút nhé")
-            Text("Mây giữ nguyên câu con đang làm.")
-            PrimaryButton("Tiếp tục") { pause = false }
-            Secondary("Rời bài kiểm tra", onExit)
-        }
-        return
-    }
-
     val count = Skill.entries.size
-    TopBar(TopBarSpec(
-        item.skill.title, onBack = onExit, adult = true, backLabel = "Rời bài kiểm tra",
-        subtitle = "Mẫu ${index / count + 1}, Mục ${index % count + 1}/$count"
-    )) {
-        TextButton(onClick = { stop(); pause = true }) { Text("Nghỉ", color = Ink) }
-    }
-    AdultPageBody(
-        Modifier.weight(1f), scrollState,
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), spacing = 6.dp
-    ) {
+    AdultPathBar("Câu kiểm tra", "Quay lại", onExit, showLock = false)
+    AdultPageBody(Modifier.weight(1f), spacing = 10.dp) {
         banner()
+        Text("Mẫu ${index / count + 1}, mục ${index % count + 1}/$count", style = MaterialTheme.typography.labelMedium, color = Muted)
+        Text(item.skill.title, style = MaterialTheme.typography.headlineSmall, color = Ink)
         if (audioEnabled) {
             val label = when (item.skill) {
                 Skill.LISTEN -> "Nghe đoạn và câu hỏi"
                 Skill.VOCAB -> "Nghe câu hỏi và lựa chọn"
                 else -> "Nghe hướng dẫn"
             }
-            ListenButton(label, Modifier.fillMaxWidth()) { play(item.listeningSegments(readInstruction)) }
+            InkCard(onClick = { play(item.listeningSegments(readInstruction)) }) {
+                Row(
+                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LineIcon(Mark.AUDIO, Modifier.size(20.dp), color = Ink)
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = Ink)
+                }
+            }
         }
         if (item.skill == Skill.LISTEN) {
             if (!audioEnabled) Text("Người lớn đọc đoạn và câu hỏi cho con nghe.", color = Muted)
@@ -339,35 +378,51 @@ private fun ColumnScope.CheckItem(
                 ReadingBox(item.passage.forAssessment(), size, singleWord = item.skill == Skill.WORD, modifier = Modifier.weight(1f))
             }
         }
-        Text(item.prompt.forAssessment(), fontSize = size.message, color = Ink)
-        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val choices = if (options.isEmpty()) ReportObservations.map { it.label } else options
-            val style = if (options.isEmpty()) MaterialTheme.typography.bodyMedium
-                else LearnText.copy(fontSize = size.body, lineHeight = size.bodyLine)
-            choices.forEachIndexed { choice, label ->
-                AssessmentOption(label.forAssessment(), selected == choice, style) { selected = choice }
+        Text(item.prompt.forAssessment(), style = if (options.isEmpty()) MaterialTheme.typography.bodyMedium
+            else LearnText.copy(fontSize = size.prompt, lineHeight = size.promptLine), color = Ink)
+        if (options.isEmpty()) {
+            AssessmentTray {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    (ReportObservations + Observation.SKIP).forEachIndexed { choice, observation ->
+                        AssessmentOption(observation.label, selected == choice) { selected = choice }
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                options.forEachIndexed { choice, label ->
+                    AssessmentOption(label.forAssessment(), selected == choice,
+                        LearnText.copy(fontSize = size.body, lineHeight = size.bodyLine)) { selected = choice }
+                }
+            }
+            AssessmentTray {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(support, { support = it })
+                    Text("Có gợi ý thêm hoặc đọc hộ ngoài yêu cầu", Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall, color = Ink)
+                }
             }
         }
-        if (options.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(support, { support = it })
-                Text("Có gợi ý thêm hoặc đọc hộ ngoài yêu cầu", Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall, color = Ink)
-            }
-        }
+        SecondaryButton("Nghỉ một chút") { stop(); pause = true }
     }
     AdultPageFooter {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PrimaryButton("Lưu và tiếp tục", Modifier.weight(1.25f), enabled = selected >= 0) {
-                record(
-                    if (options.isEmpty()) ReportObservations[selected]
-                    else if (support) Observation.HELP
-                    else if (selected == item.answer) Observation.YES
-                    else Observation.NO
-                )
-            }
-            TextButton(onClick = { record(Observation.SKIP) }, modifier = Modifier.weight(1f)) {
-                Text("Bỏ qua", maxLines = 1)
+        PrimaryButton("Lưu và tiếp tục", enabled = selected >= 0) {
+            record(
+                if (options.isEmpty()) (ReportObservations + Observation.SKIP)[selected]
+                else if (support) Observation.HELP
+                else if (selected == item.answer) Observation.YES
+                else Observation.NO
+            )
+        }
+    }
+    if (pause) {
+        BookBottomSheet(onDismissRequest = { pause = false }, containerColor = Paper) { closeThen ->
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PathHeading("Nghỉ một chút")
+                Text("Mây giữ nguyên câu con đang làm.", color = Ink)
+                PrimaryButton("Tiếp tục") { closeThen { pause = false } }
+                AdultFlatButton("Bỏ qua mục này") { closeThen { pause = false; record(Observation.SKIP) } }
+                AdultFlatButton("Rời bài kiểm tra") { closeThen { pause = false; onExit() } }
             }
         }
     }
@@ -377,40 +432,49 @@ private fun String.forAssessment() = replace("Người lớn nghe trẻ", "Ngư�
     .replace("cách trẻ", "cách con").replace('\u00b7', ',')
 
 @Composable
-private fun Report(baseline: List<Observation>, followUp: List<Observation>) {
+private fun Report(
+    baseline: List<Observation>,
+    followUp: List<Observation>,
+    baselineOn: String?,
+    followUpOn: String?
+) {
     var showLatest by rememberSaveable(baseline.size, followUp.size) { mutableStateOf(followUp.isNotEmpty()) }
     val results = if (showLatest) followUp else baseline
-    val (focus, reason) = remember(results) { suggestPath(results) }
-
-    if (followUp.isNotEmpty()) {
-        SegmentedControl(listOf(false to "Bài đầu vào", true to "Kiểm tra lại"), showLatest) { showLatest = it }
+    val (focus, reason) = remember(baseline) { suggestPath(baseline) }
+    val date = if (showLatest) followUpOn else baselineOn
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Text(if (showLatest) "Kiểm tra lại" else "Bài đầu vào", Modifier.weight(1f),
+            style = MaterialTheme.typography.titleMedium, color = Ink)
+        Text(if (results.isEmpty()) "Chưa kiểm tra" else assessmentDateLabel(date, prefix = ""),
+            style = MaterialTheme.typography.bodySmall, color = Muted)
     }
-    InfoCard(color = Card, outline = Line) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (showLatest) "Kiểm tra lại" else "Bài đầu vào", Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium, color = Ink)
-            Text("Mẫu 1", Modifier.width(58.dp), style = MaterialTheme.typography.labelSmall, color = Muted)
-            Text("Mẫu 2", Modifier.width(58.dp), style = MaterialTheme.typography.labelSmall, color = Muted)
-        }
+    InfoCard(color = ReportBlue, outline = ReportBlueOutline) {
         Skill.entries.forEach { skill ->
-            HorizontalDivider(color = Line)
-            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(skill.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(skill.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = Ink)
                 repeat(2) { sample ->
                     val observation = results.getOrElse(sample * Skill.entries.size + skill.ordinal) { Observation.SKIP }
-                    Box(Modifier.width(58.dp), contentAlignment = Alignment.Center) {
-                        ObservationDot(observation, "${skill.title}, mẫu ${sample + 1}, ${observation.chartLabel}")
-                    }
+                    ObservationDot(observation, "${skill.title}, mẫu ${sample + 1}, ${observation.label}")
                 }
             }
         }
-        ObservationLegend(includeSkipped = results.size < 2 * Skill.entries.size || Observation.SKIP in results)
     }
-    MayBubble(
-        when {
-            results.isEmpty() -> "Mây sẽ nhận xét khi con làm xong bài kiểm tra."
-            focus == null -> reason
-            else -> "$reason Mây gợi ý luyện ${focus.title.lowercase()}."
+    ObservationLegend(includeSkipped = results.size < 2 * Skill.entries.size || Observation.SKIP in results, fullLabels = true)
+    InfoCard(color = GrnBg) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(30.dp).background(Color(0xFFC5E7CD), CircleShape), contentAlignment = Alignment.Center) {
+                LineIcon(Mark.CHECK, Modifier.size(18.dp), color = Grn)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                PathHeading("Kết luận")
+                Text(if (baseline.isEmpty()) "Chưa có kết quả đầu vào để đưa ra nhận xét." else reason, color = Ink)
+                Text("Trọng tâm gợi ý: ${focus?.title ?: "Cần quan sát thêm"}",
+                    style = MaterialTheme.typography.labelLarge, color = Ink)
+            }
         }
-    )
+    }
+    if (followUp.isNotEmpty()) {
+        AdultFlatButton(if (showLatest) "Xem bài đầu vào" else "Xem lần kiểm tra lại") { showLatest = !showLatest }
+    }
 }

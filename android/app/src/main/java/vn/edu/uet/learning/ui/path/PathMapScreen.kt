@@ -12,33 +12,43 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import vn.edu.uet.learning.R
 import vn.edu.uet.learning.data.Lesson
 import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.components.*
 
-private enum class PathRoute { MAP, SESSION, COMPLETION, LEVEL_UP, PRACTICE_LESSONS, PLACEMENT, ASSESSMENT_REPORT }
+private enum class PathRoute { MAP, PREPARING, SESSION, COMPLETION, LEVEL_UP, PRACTICE_LESSONS, PLACEMENT, ASSESSMENT_REPORT }
 internal enum class PathEntry { MAP, SESSION, REPLAY }
 
 @Composable
@@ -65,7 +75,13 @@ internal fun PathHostScreen(
     val context = LocalContext.current
     val snapshot = rememberPathSnapshot(scope)
     if (snapshot == null) {
-        PathLoading()
+        if (entry == PathEntry.SESSION) {
+            BackHandler {
+                onEntryOpened()
+                onExit()
+            }
+            PathSessionPreparing()
+        } else PathLoading()
         return
     }
     val pkg = snapshot.pkg
@@ -76,6 +92,7 @@ internal fun PathHostScreen(
     var route by rememberSaveable(scope, assessmentOnly) {
         mutableStateOf(
             when {
+                !assessmentOnly && entry == PathEntry.SESSION -> PathRoute.PREPARING
                 !assessmentOnly -> PathRoute.MAP
                 hasPlacement -> PathRoute.ASSESSMENT_REPORT
                 else -> PathRoute.PLACEMENT
@@ -87,6 +104,7 @@ internal fun PathHostScreen(
     val sessionUi = rememberSaveableStateHolder()
     var replayIndex by rememberSaveable(scope) { mutableStateOf<Int?>(null) }
     var replayCursor by rememberSaveable(scope) { mutableIntStateOf(0) }
+    var sessionPlan by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var completedIndex by rememberSaveable(scope) { mutableIntStateOf(0) }
     var newStars by rememberSaveable(scope) { mutableIntStateOf(0) }
     var newSticker by rememberSaveable(scope) { mutableStateOf(false) }
@@ -105,25 +123,49 @@ internal fun PathHostScreen(
     val activeSession = current ?: sessions[state.sessionIndex.coerceIn(sessions.indices)]
 
     fun startCurrent() {
-        if (current == null || !state.canStudy(hasPlacement)) {
-            route = PathRoute.MAP
-            return
-        }
         stopSpeech()
+        route = PathRoute.PREPARING
+    }
+
+    LaunchedEffect(scope, route) {
+        if (route != PathRoute.PREPARING) return@LaunchedEffect
+        vm.awaitInitialPathDownload(scope)
+        // Read after the download because the snapshot collector can still be reloading.
+        val (local, placement) = withContext(Dispatchers.IO) {
+            PathStore.load(context, scope) to PathStore.hasPlacement(context, scope)
+        }
+        if (route != PathRoute.PREPARING) return@LaunchedEffect
+        storedState = local
+        hasPlacement = placement
+        val latest = local.withSessionLength(vm.shortenedPathSession)
+        val nextSession = latest.nextSession(PathEngine.buildSessions(pkg, latest))
+        if (nextSession == null || !latest.canStudy(placement)) {
+            route = PathRoute.MAP
+            return@LaunchedEffect
+        }
+
         if (replayIndex != null) sessionUi.removeState("replay")
         replayIndex = null
-        var next = state
-        if (state.sessionIndex != current.index) {
-            next = next.copy(sessionIndex = current.index, stepProgress = 0, activeReviewIds = null)
-            next = next.copy(step = PathEngine.initialStepForSession(next))
+        var draft = latest
+        if (latest.sessionIndex != nextSession.index) {
+            draft = latest.copy(sessionIndex = nextSession.index, stepProgress = 0, activeReviewIds = null)
+            draft = draft.copy(step = PathEngine.initialStepForSession(draft))
         }
-        if (next.activeReviewIds == null) {
-            val reviewIds = if (next.shortenSession) emptyList()
-                else PathEngine.dueReviews(next).map { it.itemId }
-            next = next.copy(activeReviewIds = reviewIds)
+        if (draft.activeReviewIds == null) {
+            val reviewIds = if (draft.shortenSession) emptyList()
+                else PathEngine.dueReviews(draft).map { it.itemId }
+            draft = draft.copy(activeReviewIds = reviewIds)
         }
-        updateState(next)
+        val plan = "${nextSession.baseNumber}:${nextSession.isInserted}:${draft.focus}:${draft.activeReviewIds}"
+        if (sessionPlan != plan) sessionUi.removeState("session")
+        sessionPlan = plan
+        vm.openPathSession = OpenPathSession(scope, nextSession, draft, savedFrom = local)
         route = PathRoute.SESSION
+    }
+
+    fun saveSessionUpdate(open: OpenPathSession, next: PathState, completed: Boolean = false) {
+        storedState = PathStore.save(context, scope, next, from = open.savedFrom, fromSession = true, completed = completed)
+        if (!completed) vm.openPathSession = open.copy(state = next, savedFrom = next)
     }
 
     fun startReplay(index: Int) {
@@ -135,6 +177,7 @@ internal fun PathHostScreen(
         sessionUi.removeState("replay")
         replayIndex = index
         replayCursor = 0
+        vm.openPathSession = OpenPathSession(scope, sessions[index], state, replay = true)
         route = PathRoute.SESSION
     }
 
@@ -188,17 +231,29 @@ internal fun PathHostScreen(
                     )
                 }
             }
+            PathRoute.PREPARING -> {
+                BackHandler { route = PathRoute.MAP }
+                PathSessionPreparing()
+            }
             PathRoute.SESSION -> {
-                val replaySession = replayIndex?.let(sessions::getOrNull)
-                val displayedSession = replaySession ?: activeSession
-                val buddyKey = PathBuddy.preferenceKey(scope, displayedSession)
-                var buddy by remember(buddyKey) { mutableStateOf(PathBuddy.load(context, buddyKey)) }
-                val sessionState = if (replaySession == null) state else state.copy(
-                    sessionIndex = replaySession.index,
+                val open = vm.openPathSession?.takeIf { it.scope == scope }
+                if (open == null) {
+                    // A retained draft survives rotation. Restore from storage after process death.
+                    LaunchedEffect(Unit) {
+                        val replay = replayIndex?.let(sessions::getOrNull)
+                        if (replay != null) vm.openPathSession = OpenPathSession(scope, replay, state, replay = true)
+                        else route = PathRoute.PREPARING
+                    }
+                    PathSessionPreparing()
+                    return@BookScreenTransition
+                }
+                val displayedSession = open.session
+                val sessionState = if (open.replay) open.state.copy(
+                    sessionIndex = displayedSession.index,
                     stepProgress = replayCursor,
                     activeReviewIds = emptyList()
-                )
-                val uiKey = if (replaySession == null) "session" else "replay"
+                ) else open.state
+                val uiKey = if (open.replay) "replay" else "session"
                 sessionUi.SaveableStateProvider(uiKey) {
                     SessionScreen(
                         pkg = pkg,
@@ -207,23 +262,18 @@ internal fun PathHostScreen(
                         size = vm.textSize,
                         voiceEnabled = vm.ttsEnabled,
                         mayEnabled = mayEnabled,
-                        buddy = buddy,
-                        onPickBuddy = {
-                            buddy = it
-                            PathBuddy.save(context, buddyKey, it)
-                        },
                         speak = speakSession,
                         stopSpeech = stopSpeech,
                         effect = effect,
                         onUpdateState = { next ->
-                            if (replaySession == null) updateState(next) else replayCursor = next.stepProgress
+                            if (open.replay) replayCursor = next.stepProgress else saveSessionUpdate(open, next)
                         },
                         onComplete = { finished ->
                             if (route == PathRoute.SESSION) {
                                 advancedStrand = null
                                 newStars = 0
                                 newSticker = false
-                                streakMilestone = if (replaySession == null) {
+                                streakMilestone = if (!open.replay) {
                                     val today = PathEngine.currentEpochDay()
                                     val completed = PathEngine.completeSession(pkg, finished, today)
                                         .withSessionLength(shortened, startingNext = true)
@@ -231,22 +281,26 @@ internal fun PathHostScreen(
                                         (completed.strandLevel[strand] ?: 1) > (finished.strandLevel[strand] ?: 1)
                                     }
                                     newStars = completed.stars - finished.stars
-                                    val unitSessions = sessions.filter { !it.isInserted && it.unitId == displayedSession.unitId }
+                                    val unitSessions = PathEngine.buildSessions(pkg, finished)
+                                        .filter { !it.isInserted && it.unitId == displayedSession.unitId }
                                     newSticker = unitSessions.isNotEmpty() &&
                                         unitSessions.any { it.index !in finished.done } &&
                                         unitSessions.all { it.index in completed.done }
-                                    updateState(completed)
-                                    celebratedIndex = finished.sessionIndex.takeIf { it !in finished.done }
+                                    saveSessionUpdate(open, completed, completed = true)
+                                    celebratedIndex = PathEngine.buildSessions(pkg, storedState).firstOrNull {
+                                        it.baseNumber == displayedSession.baseNumber && it.isInserted == displayedSession.isInserted
+                                    }?.index?.takeIf { finished.sessionIndex !in finished.done }
                                     PathEngine.reachedStreakMilestone(finished, completed, today)
                                 } else null
                                 completedIndex = sessionState.sessionIndex
                                 sessionUi.removeState(uiKey)
-                                route = if (advancedStrand == null) PathRoute.COMPLETION else PathRoute.LEVEL_UP
+                                route = PathRoute.COMPLETION
                             }
                         },
                         onExitToMap = {
                             stopSpeech()
-                            if (replaySession != null) sessionUi.removeState(uiKey)
+                            if (open.replay) sessionUi.removeState(uiKey)
+                            vm.openPathSession = null
                             replayIndex = null
                             route = PathRoute.MAP
                         }
@@ -257,13 +311,13 @@ internal fun PathHostScreen(
                 fun returnToMap() {
                     stopSpeech()
                     replayIndex = null
+                    vm.openPathSession = null
                     mapPage = MapPage.GARDEN
                     route = PathRoute.MAP
                 }
                 BackHandler(onBack = ::returnToMap)
-                val completedSession = sessions.getOrNull(completedIndex) ?: activeSession
-                val buddyKey = PathBuddy.preferenceKey(scope, completedSession)
-                val buddy = remember(buddyKey) { PathBuddy.load(context, buddyKey) }
+                val completedSession = vm.openPathSession?.takeIf { it.scope == scope }?.session
+                    ?: sessions.getOrNull(completedIndex) ?: activeSession
                 SessionCompletionScreen(
                     pkg = pkg,
                     state = state,
@@ -273,8 +327,9 @@ internal fun PathHostScreen(
                     newStars = newStars,
                     newSticker = newSticker,
                     streakMilestone = streakMilestone,
-                    buddy = buddy,
-                    onMap = ::returnToMap,
+                    onMap = {
+                        if (advancedStrand == null) returnToMap() else route = PathRoute.LEVEL_UP
+                    },
                     onAdultResults = {
                         requireAdult {
                             returnToMap()
@@ -284,13 +339,16 @@ internal fun PathHostScreen(
                 )
             }
             PathRoute.LEVEL_UP -> {
-                fun continueToCompletion() {
+                fun returnToMap() {
                     stopSpeech()
                     advancedStrand = null
-                    route = PathRoute.COMPLETION
+                    replayIndex = null
+                    vm.openPathSession = null
+                    mapPage = MapPage.GARDEN
+                    route = PathRoute.MAP
                 }
-                BackHandler(onBack = ::continueToCompletion)
-                PathLevelUp(advancedStrand ?: Strand.M1, ::continueToCompletion)
+                BackHandler(onBack = ::returnToMap)
+                PathLevelUp(advancedStrand ?: Strand.M1, ::returnToMap)
             }
             PathRoute.PRACTICE_LESSONS -> PracticeLessonsScreen(
                 lessons = vm.assignedPracticeLessons,
@@ -332,8 +390,8 @@ internal fun PathHostScreen(
 
 private enum class MapPage { GARDEN, CHAPTERS, SESSIONS }
 private enum class SessionStatus(val label: String, val color: Color) {
-    CURRENT("Đang học", Yel),
-    DONE("Đã xong", GrnBg),
+    CURRENT("Đang học", Color(0xFFFFE5A0)),
+    DONE("Xong", GrnBg),
     LOCKED("Khoá", Soft)
 }
 
@@ -368,7 +426,7 @@ private fun PathMapScreen(
     val baseSessions = remember(sessions) { sessions.filterNot { it.isInserted } }
     val baseDone = remember(baseSessions, state.done) { baseSessions.count { it.index in state.done } }
     val rhymes = remember(pkg, baseSessions) { baseSessions.map { pkg.unit(it.unitId).rhyme }.distinct() }
-    var expandedIndex by rememberSaveable { mutableStateOf(current?.index) }
+    var expandedIndex by rememberSaveable(current?.index) { mutableStateOf(current?.index) }
     var previewIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var showLockNotice by rememberSaveable { mutableStateOf(false) }
     val playEffect = LocalPlayEffect.current
@@ -392,6 +450,13 @@ private fun PathMapScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (!ready) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // The large Mây below is the interactive mascot for this page.
+                Text("Lộ trình", style = MaterialTheme.typography.headlineSmall)
+            }
             FirstPathScreen(Modifier.weight(1f))
             if (practiceLessonCount > 0) {
                 SecondaryButton("Bài luyện thêm", onClick = onOpenPractice)
@@ -406,6 +471,7 @@ private fun PathMapScreen(
                             MapPage.GARDEN -> {
                                 GardenHeader(learnerName, state)
                                 GardenMap(
+                                    pkg = pkg,
                                     sessions = sessions,
                                     state = state,
                                     current = current,
@@ -452,7 +518,9 @@ private fun PathMapScreen(
                 }
             }
         }
-        if (showLockNotice && ready) MayBubble(LockedSessionNotice, Modifier.fillMaxWidth())
+        if (showLockNotice && ready) {
+            MayBubble(LockedSessionNotice, Modifier.fillMaxWidth(), showMay = page != MapPage.GARDEN)
+        }
     }
 
     sessions.getOrNull(previewIndex ?: -1)?.let { session ->
@@ -461,6 +529,7 @@ private fun PathMapScreen(
             state = state,
             session = session,
             done = session.index in state.done,
+            showMay = page == MapPage.SESSIONS,
             onDismiss = { previewIndex = null },
             onStart = {
                 previewIndex = null
@@ -477,26 +546,39 @@ private fun GardenHeader(name: String?, state: PathState) {
     val streak = remember(state.completionsByDay, today) {
         PathEngine.currentStreak(state.completionsByDay.orEmpty(), today)
     }
-    val stars = remember(state.done) { state.stars }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 54.dp),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        MayCloud(diameter = 48.dp, line = "Chào con!")
+        MayCloud(diameter = 44.dp, line = "Chào con!")
         Text(
             name?.trim()?.takeIf { it.isNotEmpty() }?.let { "Chào $it" } ?: "Chào con",
-            Modifier.weight(1f), style = LearnText.copy(fontSize = 23.sp, lineHeight = 28.sp),
-            maxLines = 2, overflow = TextOverflow.Ellipsis
+            Modifier.weight(1f), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            maxLines = 1, overflow = TextOverflow.Ellipsis
         )
-        Text("$streak ngày liền", style = MaterialTheme.typography.labelSmall, color = Muted)
-        LineIcon(Mark.STAR, Modifier.size(19.dp), OrgDark)
-        Text("$stars sao", style = MaterialTheme.typography.labelSmall)
+        GardenCounter(streak, "$streak ngày liền") { StreakFlame(Modifier.size(18.dp), streak > 0) }
+        GardenCounter(state.stars, "${state.stars} sao") { PathStar(Modifier.size(18.dp)) }
+    }
+}
+
+@Composable
+private fun GardenCounter(value: Int, description: String, icon: @Composable () -> Unit) {
+    Row(
+        Modifier.background(Card, CircleShape).border(1.5.dp, Ink, CircleShape)
+            .padding(horizontal = 7.dp, vertical = 5.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        icon()
+        Text(value.toString(), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold))
     }
 }
 
 @Composable
 private fun GardenMap(
+    pkg: PathPackage,
     sessions: List<GeneratedSession>,
     state: PathState,
     current: GeneratedSession?,
@@ -508,18 +590,50 @@ private fun GardenMap(
     onSession: (GeneratedSession) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val rowHeight = 76.dp
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+    val labels = remember(sessions) {
+        sessions.map { session ->
+            when {
+                session.isInserted -> "Ôn lại"
+                session.mode == StoryMode.READ -> "Đọc"
+                else -> "Nghe"
+            }
+        }
+    }
+    val labelSizes = remember(labels, textMeasurer, labelStyle, density) {
+        labels.map { label ->
+            val size = textMeasurer.measure(label, labelStyle, softWrap = false).size
+            with(density) { DpSize(size.width.toDp() + 12.dp, size.height.toDp() + 4.dp) }
+        }
+    }
+    val milestones = remember(sessions) {
+        sessions.filterNot { it.isInserted }.distinctBy { it.unitId }.mapNotNull { session ->
+            val detail = when (session.unitId) {
+                "an" -> VillageDetail.FENCE
+                "at" -> VillageDetail.WINDMILL
+                "om" -> VillageDetail.POND
+                "op" -> VillageDetail.BRIDGE
+                else -> null
+            }
+            detail?.let { session.index to it }
+        }.toMap()
+    }
     val target = remember { BringIntoViewRequester() }
     val scroll = rememberScrollState()
     val destination = current?.index ?: celebratedIndex
     val motion = rememberDecorationMotion()
     val doneIndices = remember(state.done) { state.done.toSet() }
+    val upcomingIndex = current?.let { active ->
+        sessions.firstOrNull { it.index > active.index && it.index !in doneIndices }?.index
+    }
     val transition = remember { Animatable(1f) }
     var activeCelebration by remember { mutableStateOf(celebratedIndex) }
     var positioned by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (activeCelebration != null) onCelebrationStarted()
-        if (destination != null && destination > 1 && scroll.value == 0) {
+        if (destination != null && destination > 1 && (scroll.value == 0 || activeCelebration != null)) {
             withFrameNanos { }
             target.bringIntoView()
         }
@@ -537,57 +651,92 @@ private fun GardenMap(
 
     Column(modifier.fillMaxWidth().clip(CardShape).background(Meadow).border(2.dp, Ink, CardShape)) {
         Row(
-            Modifier.fillMaxWidth().background(Meadow).padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            SecondaryButton("Chặng 1 ▾", Modifier.widthIn(max = 148.dp), onClick = onChapters)
-            Text(baseProgress, Modifier.weight(1f), textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
+            Row(
+                Modifier.clip(CircleShape).background(Card).border(2.5.dp, Ink, CircleShape)
+                    .bookClickable(onClick = onChapters)
+                    .heightIn(min = 56.dp).padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Chặng 1 ▾", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold))
+            }
+            Text(
+                baseProgress,
+                Modifier.background(Card, CircleShape).border(1.5.dp, Ink, CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold)
+            )
         }
-        Column(Modifier.fillMaxWidth().weight(1f)
-            .bottomScrollFade(Meadow) { scroll.canScrollForward }
-            .verticalScroll(scroll)) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(rowHeight * sessions.size)) {
-                val mapWidth = maxWidth
-                VillageMapCanvas(
-                    nodeCount = sessions.size,
-                    currentIndex = current?.index ?: -1,
-                    doneIndices = doneIndices,
-                    celebratedIndex = activeCelebration.takeIf { motion },
-                    transition = { transition.value },
-                    modifier = Modifier.matchParentSize()
-                )
-                Column(Modifier.fillMaxSize()) {
-                    sessions.forEach { session ->
-                        key(session.index) {
-                            val status = session.status(state, current)
-                            val offset = mapWidth * (villageNodeBias(session.index) / 2f)
-                            val focusModifier = if (session.index == destination) {
-                                Modifier.bringIntoViewRequester(target)
-                            } else Modifier
-                            Box(Modifier.fillMaxWidth().height(rowHeight).then(focusModifier), contentAlignment = Alignment.Center) {
-                                SessionMapNode(
-                                    session, status, Modifier.offset(x = offset),
-                                    onClick = { onSession(session) }
-                                )
-                                val label = when {
-                                    status == SessionStatus.CURRENT && session.isInserted -> "Hôm nay\nÔn lại"
-                                    status == SessionStatus.CURRENT -> "Hôm nay"
-                                    session.isInserted -> "Ôn lại"
-                                    else -> null
-                                }
-                                if (label != null) {
-                                    MapNodeLabel(label, Modifier.offset(
-                                        x = offset + if (offset < 0.dp) 76.dp else (-76).dp
-                                    ))
-                                }
-                                if (session.index == 0 && onPractice != null) {
-                                    IconButton(
-                                        onClick = onPractice,
-                                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)
-                                            .background(Yel, CircleShape).border(2.dp, Ink, CircleShape)
-                                            .semantics { contentDescription = "Bài luyện thêm" }
-                                    ) { LineIcon(Mark.STAR, Modifier.size(29.dp), OrgDark) }
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().weight(1f)
+                .bottomScrollFade(Meadow) { scroll.canScrollForward }
+                .verticalScroll(scroll)
+        ) {
+            val mapWidth = maxWidth
+            val rowHeight = with(density) {
+                val labelHeight = labelSizes.maxOfOrNull { it.height } ?: 0.dp
+                maxOf(150.dp, mapNodeDiameter(current = true) / 2 + MapLabelGap + labelHeight + 45.dp).roundToPx().toDp()
+            }
+            val practiceIndex = 1.coerceAtMost(sessions.lastIndex)
+            Box(Modifier.fillMaxWidth().height(rowHeight * sessions.size + 18.dp)) {
+                Box(Modifier.fillMaxWidth().height(rowHeight * sessions.size)) {
+                    VillageMapCanvas(
+                        nodeCount = sessions.size,
+                        currentIndex = current?.index ?: -1,
+                        doneIndices = doneIndices,
+                        celebratedIndex = activeCelebration.takeIf { motion },
+                        transition = { transition.value },
+                        modifier = Modifier.matchParentSize(),
+                        labelSizes = labelSizes,
+                        milestones = milestones,
+                        practiceIndex = practiceIndex.takeIf { onPractice != null },
+                        motion = motion
+                    )
+                    Column(Modifier.fillMaxSize()) {
+                        sessions.forEach { session ->
+                            key(session.index) {
+                                val status = session.status(state, current)
+                                val offset = mapWidth * (villageNodeBias(session.index) / 2f)
+                                val focusModifier = if (session.index == destination) {
+                                    Modifier.bringIntoViewRequester(target)
+                                } else Modifier
+                                Box(
+                                    Modifier.fillMaxWidth().height(rowHeight).then(focusModifier),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    val nodeSize = mapNodeDiameter(status == SessionStatus.CURRENT)
+                                    val rhyme = pkg.unit(session.unitId).rhyme
+                                    SessionMapNode(
+                                        session, rhyme, labels[session.index], status, session.index == upcomingIndex,
+                                        Modifier.absoluteOffset(x = offset),
+                                        onClick = { onSession(session) }
+                                    )
+                                    val labelSize = labelSizes[session.index]
+                                    Text(
+                                        labels[session.index],
+                                        Modifier.absoluteOffset(
+                                            x = offset, y = nodeSize / 2 + MapLabelGap + labelSize.height / 2
+                                        ).background(Card, CircleShape).border(1.dp, Ink, CircleShape)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            .clearAndSetSemantics {},
+                                        style = labelStyle, softWrap = false
+                                    )
+                                    if (status == SessionStatus.CURRENT && mapWidth >= 280.dp &&
+                                        (session.index != practiceIndex || onPractice == null)
+                                    ) {
+                                        val away = if (offset < 0.dp) 1 else -1
+                                        MayBubble("Hôm nay", Modifier.absoluteOffset(x = offset + 108.dp * away),
+                                            showMay = false)
+                                    }
+                                    if (session.index == practiceIndex && onPractice != null) {
+                                        MapPracticeMarker(
+                                            Modifier.align(AbsoluteAlignment.CenterLeft).absolutePadding(left = 12.dp),
+                                            onPractice
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -599,48 +748,68 @@ private fun GardenMap(
 }
 
 @Composable
-private fun SessionMapNode(session: GeneratedSession, status: SessionStatus, modifier: Modifier, onClick: () -> Unit) {
-    val fill = when {
-        status == SessionStatus.DONE -> GrnBg
-        session.isInserted -> ReviewPurple
-        else -> status.color
-    }
-    val outline = if (session.isInserted && status == SessionStatus.CURRENT) OrgDark else Ink
-    val mode = if (session.mode == StoryMode.READ) "đọc" else "nghe"
-    val badge = when (status) {
-        SessionStatus.DONE -> Mark.CHECK
-        SessionStatus.LOCKED -> Mark.LOCK
-        SessionStatus.CURRENT -> if (session.mode == StoryMode.READ) Mark.BOOK else null
-    }
-    Box(
-        modifier.size(66.dp).bookClickable(onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = "${session.displayLabel}, vần ${session.unitId}, $mode"
-                stateDescription = status.label
-                role = Role.Button
-            },
-        contentAlignment = Alignment.Center
+private fun MapPracticeMarker(modifier: Modifier, onOpen: () -> Unit) {
+    Column(
+        modifier.bookClickable(onClick = onOpen).semantics { contentDescription = "Bài luyện thêm" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Box(
-            Modifier.size(62.dp).background(fill, CircleShape).border(2.5.dp, outline, CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Text(session.unitId, style = LearnText.copy(fontSize = 26.sp)) }
-        Box(
-            Modifier.align(Alignment.BottomEnd).size(23.dp).background(Card, CircleShape).border(1.dp, Ink, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            if (badge == null) ListenBadge(Modifier.size(15.dp))
-            else LineIcon(badge, Modifier.size(14.dp), if (status == SessionStatus.DONE) Grn else Ink)
+        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.matchParentSize().offset(2.dp, 3.dp).background(Ink, CircleShape))
+            Box(Modifier.matchParentSize().background(Yel, CircleShape).border(2.5.dp, Ink, CircleShape))
+            PathStar(Modifier.size(40.dp))
         }
+        Text(
+            "Bài thêm", Modifier.background(Card, CircleShape).border(1.5.dp, Ink, CircleShape)
+                .padding(horizontal = 7.dp, vertical = 3.dp).clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }
 
 @Composable
-private fun MapNodeLabel(label: String, modifier: Modifier) {
-    Text(
-        label, modifier.background(Card, ControlShape).border(1.5.dp, Ink, ControlShape)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        style = LearnText.copy(fontSize = 15.sp, lineHeight = 20.sp)
+private fun SessionMapNode(
+    session: GeneratedSession,
+    rhyme: String,
+    label: String,
+    status: SessionStatus,
+    upcoming: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val current = status == SessionStatus.CURRENT
+    val done = status == SessionStatus.DONE
+    val locked = status == SessionStatus.LOCKED && !upcoming
+    val fill = when {
+        session.isInserted && locked -> Color(0xFFF0E7F6)
+        session.isInserted -> ReviewPurple
+        done -> Grn
+        current -> Yel
+        locked -> Color(0xFFF9F4E9)
+        else -> Color(0xFFF4EBD9)
+    }
+    val textColor = when {
+        locked -> Muted
+        done && !session.isInserted -> Card
+        else -> Ink
+    }
+    MapLessonDisc(
+        rhyme = rhyme,
+        current = current,
+        fill = fill,
+        textColor = textColor,
+        mode = session.mode,
+        statusMark = when {
+            done -> Mark.CHECK
+            locked -> Mark.LOCK
+            else -> null
+        },
+        modifier = modifier.size(mapNodeDiameter(current)).bookClickable(onClick = onClick)
+            .semantics {
+                contentDescription = if (session.isInserted) "$label $rhyme" else "${session.displayLabel}, $label $rhyme"
+                stateDescription = if (upcoming) "Sắp tới, khoá" else status.label
+                role = Role.Button
+            }
     )
 }
 
@@ -650,8 +819,36 @@ private fun RouteHeading(title: String, onBack: () -> Unit) {
         Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        BookBackButton(onBack)
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        RouteIconButton(Mark.BACK, "Quay lại", onBack)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+    }
+}
+
+@Composable
+private fun RouteIconButton(icon: Mark, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp).bookClickable(onClick = onClick)
+            .semantics { contentDescription = description }
+    ) {
+        Spacer(Modifier.matchParentSize().padding(end = 3.dp, bottom = 3.dp)
+            .offset(3.dp, 3.dp).background(Ink, ControlShape))
+        Box(
+            Modifier.matchParentSize().padding(end = 3.dp, bottom = 3.dp)
+                .background(Card, ControlShape).border(2.dp, Ink, ControlShape),
+            contentAlignment = Alignment.Center
+        ) { LineIcon(icon, color = Ink) }
+    }
+}
+
+@Composable
+private fun RouteCard(color: Color = Card, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp)) {
+        Spacer(Modifier.matchParentSize().offset(4.dp, 4.dp).background(Ink, CardShape))
+        Column(
+            Modifier.fillMaxWidth().background(color, CardShape).border(2.5.dp, Ink, CardShape)
+                .padding(horizontal = 13.dp, vertical = 11.dp),
+            content = content
+        )
     }
 }
 
@@ -668,27 +865,29 @@ private fun ChapterList(
     Column(
         modifier.fillMaxWidth().bottomScrollFade(Paper) { scroll.canScrollForward }
             .verticalScroll(scroll).padding(bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        InkCard {
+        RouteCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Chặng 1", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                RouteStatus(if (chapterDone) SessionStatus.DONE else SessionStatus.CURRENT)
+                Text("Chặng 1", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                RouteStatus(if (chapterDone) SessionStatus.DONE else SessionStatus.CURRENT,
+                    label = if (chapterDone) "Đã xong" else "Đang học")
             }
-            Text(rhymes.joinToString(", "), style = LearnText)
-            Text(baseProgress, style = MaterialTheme.typography.bodySmall)
-            PrimaryButton("Xem các buổi", onClick = onOpen)
+            Text(rhymes.joinToString(", "), style = LearnText.copy(fontSize = 25.sp, lineHeight = 31.sp))
+            Text(baseProgress, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(9.dp))
+            PrimaryButton("Xem các buổi", Modifier.fillMaxWidth(), onClick = onOpen)
         }
         for (chapter in 2..3) {
-            InfoCard(Modifier.alpha(.55f), color = Soft, outline = Line) {
+            RouteCard(color = Color(0xFFF5EAD9)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Chặng $chapter", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    LineIcon(Mark.LOCK, Modifier.size(21.dp).semantics { contentDescription = "Đang khoá" }, Muted)
+                    Text("Chặng $chapter", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    LineIcon(Mark.LOCK, Modifier.size(19.dp).semantics { contentDescription = "Đang khoá" }, Ink)
                 }
-                Text("Vần mới", style = LearnText.copy(fontSize = 19.sp, lineHeight = 24.sp))
+                Text("Vần mới", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    if (chapter == 2 && advanced) "Đang chuẩn bị" else "Mở sau Chặng ${chapter - 1}",
-                    style = MaterialTheme.typography.bodySmall, color = Muted
+                    if (chapter == 2 && advanced) "Đang chuẩn bị" else "Mở khi xong Chặng ${chapter - 1}",
+                    style = MaterialTheme.typography.labelSmall, color = Muted
                 )
             }
         }
@@ -712,24 +911,20 @@ private fun ChapterSessions(
         modifier.fillMaxWidth().bottomScrollFade(Paper) { list.canScrollForward },
         state = list,
         contentPadding = PaddingValues(bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         items(groups, key = { it.key }) { (rhyme, group) ->
-            InfoCard(color = Card, outline = Line) {
+            RouteCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(pkg.unit(rhyme).rhyme, Modifier.weight(1f),
-                        style = LearnText.copy(fontSize = 29.sp, lineHeight = 34.sp))
-                    val landmarkStatus = when {
-                        group.filterNot { it.isInserted }.all { it.index in state.done } -> SessionStatus.DONE
-                        group.any { it.index == current?.index } -> SessionStatus.CURRENT
-                        else -> SessionStatus.LOCKED
-                    }
-                    when (landmarkStatus) {
-                        SessionStatus.DONE -> LineIcon(Mark.CHECK, Modifier.size(21.dp)
-                            .semantics { contentDescription = "Đã xong" }, Grn)
-                        SessionStatus.CURRENT -> RouteStatus(landmarkStatus)
-                        SessionStatus.LOCKED -> LineIcon(Mark.LOCK, Modifier.size(21.dp)
-                            .semantics { contentDescription = "Đang khoá" }, Muted)
+                        style = LearnText.copy(fontSize = 27.sp, lineHeight = 33.sp))
+                    when {
+                        group.filterNot { it.isInserted }.all { it.index in state.done } ->
+                            LineIcon(Mark.CHECK, Modifier.size(19.dp)
+                                .semantics { contentDescription = "Đã xong" }, Ink)
+                        group.any { it.index == current?.index } -> RouteStatus(SessionStatus.CURRENT)
+                        else -> LineIcon(Mark.LOCK, Modifier.size(19.dp)
+                            .semantics { contentDescription = "Đang khoá" }, Ink)
                     }
                 }
                 group.forEach { session ->
@@ -737,37 +932,36 @@ private fun ChapterSessions(
                         val status = session.status(state, current)
                         val expanded = session.index == expandedIndex
                         val verb = if (session.mode == StoryMode.READ) "Đọc" else "Nghe"
+                        HorizontalDivider(color = Line)
                         Column(
-                            Modifier.fillMaxWidth().background(
-                                if (session.isInserted) ReviewPurple else Paper, ControlShape
-                            ).border(1.dp, Line, ControlShape).padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Modifier.fillMaxWidth()
+                                .then(if (session.isInserted) Modifier.background(ReviewPurple.copy(alpha = .45f)) else Modifier)
+                                .bookClickable { onExpand(session.index) }
+                                .semantics { stateDescription = if (expanded) "Đang mở" else "Đang thu gọn" }
+                                .heightIn(min = 56.dp).padding(vertical = 5.dp),
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Column(
-                                Modifier.fillMaxWidth().clip(ControlShape).bookClickable {
-                                    onExpand(session.index)
-                                }.semantics { stateDescription = if (expanded) "Đang mở" else "Đang thu gọn" }
-                                    .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp)
-                            ) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        session.displayLabel, Modifier.weight(1f),
-                                        style = LearnText.copy(fontSize = 19.sp, lineHeight = 25.sp)
-                                    )
-                                    RouteStatus(status)
-                                }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    "$verb: ${pkg.story(session.storyId).title}",
-                                    style = LearnText.copy(fontSize = 17.sp, lineHeight = 23.sp)
+                                    session.displayLabel, Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                 )
+                                RouteStatus(status)
                             }
-                            if (expanded) {
-                                val tasks = sessionTasks(pkg, state, session, status != SessionStatus.CURRENT)
-                                SessionTaskGroups(tasks, compact = false)
-                                SecondaryButton(if (status == SessionStatus.DONE) "Học lại" else "Học buổi này") {
-                                    onPreview(session)
-                                }
-                            }
+                            Text(
+                                "$verb: ${pkg.story(session.storyId).title}",
+                                style = MaterialTheme.typography.bodySmall, color = Muted
+                            )
+                        }
+                        if (expanded) {
+                            val tasks = sessionTasks(pkg, state, session, status != SessionStatus.CURRENT)
+                            SessionTaskGroups(tasks, compact = false)
+                            Spacer(Modifier.height(7.dp))
+                            SecondaryButton(
+                                if (status == SessionStatus.DONE) "Học lại" else "Học buổi này",
+                                Modifier.fillMaxWidth(), minHeight = 56.dp
+                            ) { onPreview(session) }
+                            Spacer(Modifier.height(3.dp))
                         }
                     }
                 }
@@ -777,11 +971,12 @@ private fun ChapterSessions(
 }
 
 @Composable
-private fun RouteStatus(status: SessionStatus) {
+private fun RouteStatus(status: SessionStatus, label: String = status.label) {
     Text(
-        status.label,
-        Modifier.background(status.color, ControlShape).padding(horizontal = 8.dp, vertical = 3.dp),
-        style = MaterialTheme.typography.labelSmall
+        label,
+        Modifier.background(status.color, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp),
+        color = if (status == SessionStatus.DONE) Color(0xFF315A3A) else Ink,
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.ExtraBold)
     )
 }
 
@@ -798,41 +993,36 @@ private fun SessionPreview(
     state: PathState,
     session: GeneratedSession,
     done: Boolean,
+    showMay: Boolean,
     onDismiss: () -> Unit,
     onStart: () -> Unit
 ) {
     val tasks = sessionTasks(pkg, state, session, done)
-    BookBottomSheet(onDismissRequest = onDismiss) { closeThen ->
+    BookBottomSheet(onDismissRequest = onDismiss, containerColor = Paper) { closeThen ->
         val scroll = rememberScrollState()
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             Column(
                 Modifier.fillMaxWidth().weight(1f, fill = false)
-                    .bottomScrollFade(Card) { scroll.canScrollForward }
+                    .bottomScrollFade(Paper) { scroll.canScrollForward }
                     .verticalScroll(scroll).padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(session.displayLabel, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton(
-                        onClick = { closeThen(onDismiss) },
-                        modifier = Modifier.semantics { contentDescription = "Đóng xem trước" }
-                    ) {
-                        LineIcon(Mark.CLOSE, color = Ink)
-                    }
+                    Text(session.displayLabel, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    RouteIconButton(Mark.CLOSE, "Đóng xem trước") { closeThen(onDismiss) }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(pkg.unit(session.unitId).rhyme, style = LearnText.copy(fontSize = 54.sp, lineHeight = 62.sp))
-                        Text(pkg.story(session.storyId).title, style = LearnText.copy(fontSize = 20.sp, lineHeight = 26.sp))
+                        Text(pkg.unit(session.unitId).rhyme, style = LearnText.copy(fontSize = 56.sp, lineHeight = 64.sp))
+                        Text(pkg.story(session.storyId).title, style = MaterialTheme.typography.titleMedium, color = Muted)
                     }
-                    MayCloud(
-                        diameter = 68.dp, cheerful = done,
-                        line = if (done) "Con đã học xong buổi này!" else "Hôm nay mình học cùng nhau nhé!"
-                    )
+                    if (showMay) {
+                        MayCloud(diameter = 86.dp, cheerful = done, line = "Mình học cùng nhau nhé!")
+                    }
                 }
                 SessionTaskGroups(tasks, compact = true)
             }
-            PrimaryButton("Học thôi") { closeThen(onStart) }
+            PrimaryButton("Học thôi", Modifier.fillMaxWidth()) { closeThen(onStart) }
         }
     }
 }
@@ -840,33 +1030,40 @@ private fun SessionPreview(
 @Composable
 private fun SessionTaskGroups(tasks: List<SessionTask>, compact: Boolean) {
     val groups = listOf(SessionStep.REVIEW to "Ôn", SessionStep.FOCUS to "Học", SessionStep.STORY to "Đọc truyện")
-    val colors = listOf(ReviewPurple, Soft, GrnBg)
     val grouped = remember(tasks) { tasks.groupBy { it.step } }
+    val shape = RoundedCornerShape(12.dp)
     if (compact) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            groups.forEachIndexed { index, (step, title) ->
-                val count = grouped[step].orEmpty().size
-                if (step == SessionStep.REVIEW && count == 0) return@forEachIndexed
+            groups.zip(listOf("Ôn", "Học", "Đọc")).forEach { (group, title) ->
                 Column(
-                    Modifier.weight(1f).background(colors[index], ControlShape).padding(7.dp),
+                    Modifier.weight(1f).background(Card, shape).border(1.dp, Ink, shape)
+                        .padding(horizontal = 3.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(title, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-                    Text("$count bài", style = MaterialTheme.typography.titleMedium)
+                    Text(title, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        grouped[group.first].orEmpty().size.toString(),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
+                    )
                 }
             }
         }
     } else {
-        groups.forEach { (step, title) ->
-            val items = grouped[step].orEmpty()
-            if (step == SessionStep.REVIEW && items.isEmpty()) return@forEach
-            Column {
-                Text("$title: ${items.size} bài", style = MaterialTheme.typography.titleSmall)
-                if (items.isNotEmpty()) {
-                    Text(
-                        items.map { it.previewTitle() }.distinct().joinToString(", "),
-                        style = MaterialTheme.typography.bodySmall, color = Muted
-                    )
+        Column(
+            Modifier.fillMaxWidth().background(Paper, shape).border(1.dp, Line, shape)
+                .padding(horizontal = 9.dp)
+        ) {
+            groups.forEachIndexed { index, (step, title) ->
+                if (index > 0) HorizontalDivider(color = Line)
+                val items = grouped[step].orEmpty()
+                Column(Modifier.padding(vertical = 6.dp)) {
+                    Text("$title: ${items.size} bài", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    if (items.isNotEmpty()) {
+                        Text(
+                            items.map { it.previewTitle() }.distinct().joinToString(", "),
+                            style = MaterialTheme.typography.bodySmall, color = Muted
+                        )
+                    }
                 }
             }
         }
@@ -874,16 +1071,17 @@ private fun SessionTaskGroups(tasks: List<SessionTask>, compact: Boolean) {
 }
 
 private fun SessionTask.previewTitle(): String = when (this) {
-    is SessionTask.ReviewListen, is SessionTask.ListenPick -> "Nghe và chọn"
+    is SessionTask.ReviewListen -> "Nghe chọn tiếng"
+    is SessionTask.ListenPick -> "Nghe và chọn"
     is SessionTask.ReviewQuestion, is SessionTask.StoryQuestionTask -> "Trả lời câu hỏi"
     is SessionTask.Count -> "Đếm tiếng"
-    is SessionTask.BoxItem -> "Tách âm, vần và thanh"
-    is SessionTask.ReadCheck -> if (singleWord) "Đọc tiếng" else "Đọc câu"
+    is SessionTask.BoxItem -> "Ô âm"
+    is SessionTask.ReadCheck -> title
     is SessionTask.ChangeChain -> "Đổi một phần"
     is SessionTask.GridBuild -> "Ghép tiếng"
     is SessionTask.FluencyEcho -> "Đọc theo cụm"
     is SessionTask.FocusStoryListenOnly -> "Nghe truyện"
-    is SessionTask.KeyWordCards -> "Học từ khó"
+    is SessionTask.KeyWordCards -> "Thẻ từ khó"
     is SessionTask.PictureMatch -> "Nối từ với tranh"
     is SessionTask.Dialogic -> "Trò chuyện"
     SessionTask.FinishTask -> "Hoàn thành"
@@ -892,27 +1090,43 @@ private fun SessionTask.previewTitle(): String = when (this) {
 @Composable
 private fun FirstPathScreen(modifier: Modifier) {
     val scroll = rememberScrollState()
-    Column(
-        modifier.fillMaxWidth().bottomScrollFade(Paper) { scroll.canScrollForward }
-            .verticalScroll(scroll).padding(bottom = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        MayCloud(diameter = 72.dp, line = "Mời người lớn cùng con làm bài kiểm tra đầu vào.")
-        Text("Bắt đầu lộ trình", style = LearnText.copy(fontSize = 31.sp), textAlign = TextAlign.Center)
-        MayBubble("Mời người lớn cùng con làm bài kiểm tra đầu vào.")
-        BoxWithConstraints(Modifier.fillMaxWidth().height(156.dp).clip(CardShape).border(2.dp, Ink, CardShape)) {
-            val mapWidth = maxWidth
-            VillageMapCanvas(3, -1, emptySet(), null, { 1f }, Modifier.matchParentSize())
-            Column(Modifier.fillMaxSize().clearAndSetSemantics {}) {
-                repeat(3) { index ->
-                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.offset(x = mapWidth * (villageNodeBias(index) / 2f)).size(38.dp)
-                                .background(Soft, CircleShape).border(2.dp, Ink, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LineIcon(Mark.LOCK, Modifier.size(21.dp), Muted)
+    val invitation = "Mời người lớn cùng con làm bài kiểm tra đầu vào."
+    BoxWithConstraints(modifier.fillMaxWidth().bottomScrollFade(Paper) { scroll.canScrollForward }) {
+        val viewportHeight = maxHeight
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = viewportHeight).padding(bottom = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            MayCloud(diameter = 112.dp, line = invitation)
+            Text(
+                "Bắt đầu lộ trình", Modifier.padding(top = 8.dp, bottom = 6.dp),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                invitation, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center
+            )
+            BoxWithConstraints(
+                Modifier.fillMaxWidth().height(240.dp).alpha(.5f).clip(CardShape)
+                    .border(2.dp, Ink, CardShape).clearAndSetSemantics {}
+            ) {
+                val mapWidth = maxWidth
+                VillageMapCanvas(3, -1, emptySet(), null, { 1f }, Modifier.matchParentSize(), compact = true)
+                Column(Modifier.fillMaxSize()) {
+                    repeat(3) { index ->
+                        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.absoluteOffset(x = mapWidth * (villageNodeBias(index, compact = true) / 2f))
+                                    .size(56.dp), contentAlignment = Alignment.Center
+                            ) {
+                                Spacer(Modifier.matchParentSize().offset(3.dp, 3.dp).background(Ink, CircleShape))
+                                Box(
+                                    Modifier.matchParentSize().background(Card, CircleShape).border(2.dp, Ink, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) { LineIcon(Mark.LOCK, Modifier.size(20.dp), Muted) }
+                            }
                         }
                     }
                 }
@@ -926,7 +1140,7 @@ private fun PathLevelUp(strand: Strand, onContinue: () -> Unit) {
     val playEffect = LocalPlayEffect.current
     var celebrated by rememberSaveable { mutableStateOf(false) }
     var speakOnEntry by remember { mutableStateOf(false) }
-    val line = if (strand == Strand.M1) "Con đã tự đọc tiếng mới!" else "Con đã đọc trôi chảy hơn rồi!"
+    val line = if (strand == Strand.M1) "Con đã tự đọc tiếng mới." else "Con đã đọc trôi chảy hơn rồi!"
     LaunchedEffect(Unit) {
         if (!celebrated) {
             celebrated = true
@@ -935,24 +1149,66 @@ private fun PathLevelUp(strand: Strand, onContinue: () -> Unit) {
             speakOnEntry = true
         }
     }
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (diameter in listOf(40.dp, 54.dp, 40.dp)) LineIcon(Mark.STAR, Modifier.size(diameter), OrgDark)
-        }
-        MayCloud(diameter = 112.dp, cheerful = true, line = line, speakOnEntry = speakOnEntry)
-        Text("Con lên chặng mới!", style = LearnText.copy(fontSize = 32.sp), textAlign = TextAlign.Center)
-        InfoCard(color = GrnBg) {
-            Text(strand.title, style = MaterialTheme.typography.titleLarge)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("✓ Chặng 1", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                Text("★ Chặng 2", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = OrgDark)
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).bottomScrollFade(Paper) { scroll.canScrollForward }) {
+            val viewportHeight = maxHeight
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = viewportHeight).padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+            ) {
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Bottom) {
+                    PathStar(Modifier.size(44.dp))
+                    StorybookSticker(R.drawable.st_cup_nho, Modifier.offset(y = (-12).dp).size(56.dp))
+                    PathStar(Modifier.size(44.dp))
+                }
+                MayCloud(diameter = 112.dp, cheerful = true, line = line, speakOnEntry = speakOnEntry)
+                Text(
+                    "Con lên chặng mới!", textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold)
+                )
+                Text(line, color = Muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                RouteCard {
+                    Text(strand.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 3.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom
+                    ) {
+                        LevelStep("Chặng 1", 64.dp, GrnBg, Modifier.weight(1f, fill = false)) {
+                            LineIcon(Mark.CHECK, Modifier.size(18.dp), Grn)
+                        }
+                        LevelStep("Chặng 2", 92.dp, Yel, Modifier.weight(1f, fill = false)) {
+                            PathStar(Modifier.size(40.dp))
+                        }
+                    }
+                }
             }
         }
-        PrimaryButton("Tiếp", onClick = onContinue)
+        PrimaryButton("Về lộ trình", Modifier.fillMaxWidth(), onClick = onContinue)
+    }
+}
+
+@Composable
+private fun LevelStep(
+    title: String, height: Dp, color: Color, modifier: Modifier, icon: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+    Box(modifier.width(106.dp).heightIn(min = height)) {
+        if (color == Yel) Spacer(Modifier.matchParentSize().offset(3.dp, 3.dp).background(Ink, shape))
+        Column(
+            Modifier.width(106.dp).heightIn(min = height).background(color, shape)
+                .border(2.dp, Ink, shape).padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            icon()
+            Text(title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
     }
 }

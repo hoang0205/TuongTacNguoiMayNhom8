@@ -23,8 +23,8 @@ internal fun CurrentSessionCard(
     InkCard(color = Yel) {
         Text("Hôm nay", style = MaterialTheme.typography.titleLarge)
         when {
-            !ready -> MayBubble("Mời người lớn cùng con làm bài đầu vào nhé!")
-            session == null -> MayBubble("Con đã học xong chặng này rồi!")
+            !ready -> MayBubble("Mời người lớn làm bài đầu vào", showMay = false)
+            session == null -> MayBubble("Con đã học xong chặng này rồi!", showMay = false)
             else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "${session.displayLabel}, vần ${session.unitId}",
