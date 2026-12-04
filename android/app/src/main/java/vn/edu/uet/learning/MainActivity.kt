@@ -1,36 +1,38 @@
 package vn.edu.uet.learning
 
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import vn.edu.uet.learning.ui.*
+import vn.edu.uet.learning.ui.adult.AdultTabScreen
+import vn.edu.uet.learning.ui.components.ActiveBookScreen
+import vn.edu.uet.learning.ui.components.MotionSettings
+import vn.edu.uet.learning.ui.overview.OverviewScreen
+import vn.edu.uet.learning.ui.path.PathEntry
+import vn.edu.uet.learning.ui.path.PathHostScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,157 +41,390 @@ class MainActivity : ComponentActivity() {
             statusBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),
             navigationBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)
         )
-        setContent { LearningTheme { LearningApp() } }
+        setContent { LearningTheme { MotionSettings { LearningApp() } } }
     }
 }
 
-private enum class Page(val label:String,val mark:Mark) {
-    HOME("Trang chủ",Mark.HOME), LIBRARY("Khám phá",Mark.BOOK),
-    GAMES("Trò chơi",Mark.GAME), PROGRESS("Tiến độ",Mark.CHART)
+private enum class Page(val label: String, val icon: Mark) {
+    HOME("Tổng quan", Mark.HOME),
+    PATH("Lộ trình", Mark.PATH),
+    ADULT("Người lớn", Mark.ADULT)
 }
 
 @Composable private fun LearningApp(vm:LearningViewModel=viewModel()) {
     val context=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val speech=remember(context) { ReadAloud(context) }
-    val effects=remember(context) { Effects(context) }
+    val effects=remember(context) { SoundEffects(context) }
+    val mayVoice = remember(context, speech) { MayVoice(context, speech) }
     DisposableEffect(speech,effects,lifecycle) {
-        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_STOP) speech.stop() }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                speech.stop()
+                effects.pause()
+            }
+            if (event == Lifecycle.Event.ON_START) {
+                effects.resume()
+                if (!vm.adultUnlocked()) vm.lockAdult()
+            }
+        }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer);speech.shutdown();effects.release() }
     }
     LaunchedEffect(vm.paused,vm.lesson?.id,vm.loggedIn,vm.result?.submissionId,vm.editorOpen) { speech.stop() }
-    var page by rememberSaveable { mutableStateOf(Page.HOME) }
-    var gameTopic by rememberSaveable { mutableIntStateOf(0) }
-    var activeGame by rememberSaveable { mutableStateOf<GameKind?>(null) }
-    val inGame = vm.loggedIn && !vm.isTeacher && vm.profile != null && !vm.editorOpen &&
-        vm.lesson == null && page == Page.GAMES && activeGame != null
-    // Go home only when the profile really changes. Resetting on every recreation (e.g. rotation) changed the
-    // content key and threw away the lesson's current question.
-    var pageProfile by rememberSaveable { mutableStateOf(vm.profile?.id) }
-    LaunchedEffect(vm.profile?.id) {
-        if (vm.profile?.id != pageProfile) {
-            pageProfile = vm.profile?.id
-            page = Page.HOME
-            gameTopic = 0
-            activeGame = null
+    var page by rememberSaveable(vm.profile?.id) { mutableStateOf(Page.HOME) }
+    var pathFocused by remember { mutableStateOf(false) }
+    val pathScreenState = rememberSaveableStateHolder()
+    val overviewScreenState = rememberSaveableStateHolder()
+    var showWelcomeAssessment by rememberSaveable { mutableStateOf(false) }
+    var pathEntry by rememberSaveable(vm.profile?.id) { mutableStateOf<PathEntry?>(null) }
+    var replaySessionIndex by rememberSaveable(vm.profile?.id) { mutableStateOf<Int?>(null) }
+    var adultFocused by remember { mutableStateOf(false) }
+    val adultScreenState = rememberSaveableStateHolder()
+    val pathScope = vm.readingPathKey
+    LaunchedEffect(vm, pathScope) {
+        if (pathScope != null) {
+            // A frame callback precedes drawing. Wait until that frame has passed.
+            repeat(2) { withFrameNanos { } }
+            vm.startPathSync(pathScope)
         }
     }
+    var createdProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmLogout by rememberSaveable { mutableStateOf(false) }
+    val createdProfile = vm.profiles.find { it.id == createdProfileId }
+    val adultUnlocked = vm.adultUnlockedUntil > SystemClock.elapsedRealtime()
+    val unlockDeadline = vm.adultUnlockedUntil
+    LaunchedEffect(unlockDeadline) {
+        if (unlockDeadline != 0L) {
+            delay((unlockDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            if (vm.adultUnlockedUntil == unlockDeadline) {
+                vm.lockAdult()
+                if (effects.enabled(vm.profile?.id)) effects.play(Effect.LOCK)
+            }
+        }
+    }
+    LaunchedEffect(adultUnlocked, vm.busy) {
+        if (!adultUnlocked) {
+            pathScope?.let(adultScreenState::removeState)
+            if (vm.profile != null) confirmLogout = false
+            if (vm.editing != null) vm.closeEditor()
+        }
+    }
+    fun selectCreatedProfile(assessment: Boolean) {
+        createdProfile?.let { profile ->
+            vm.selectProfile(profile) {
+                showWelcomeAssessment = assessment
+                createdProfileId = null
+            }
+        }
+    }
+    val readingRate = vm.readingRate ?: speech.rate(vm.profile?.id)
+    val readingVoice = vm.readingVoice
+    val playEffect: (Effect) -> Unit = { effect ->
+        if (effects.enabled(vm.profile?.id)) effects.play(effect)
+    }
+    val speakMay: (String, ((Boolean) -> Unit)?) -> Boolean = { words, onPlayback ->
+        lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && mayVoice.enabled(vm.profile?.id) &&
+            mayVoice.speakText(words, readingRate, readingVoice, onPlayback)
+    }
+    fun openPath(entry: PathEntry) {
+        pathEntry = entry
+        page = Page.PATH
+    }
+    fun closeWelcomeAssessment(scope: String) {
+        pathScreenState.removeState("$scope/welcome")
+        pathScreenState.removeState(scope)
+        showWelcomeAssessment = false
+    }
+    fun openSavedPath(scope: String) {
+        if (showWelcomeAssessment) closeWelcomeAssessment(scope)
+        replaySessionIndex = null
+        openPath(PathEntry.MAP)
+    }
+    val openingWelcomeAssessment = showWelcomeAssessment && pathScope != null &&
+        vm.loggedIn && !vm.isTeacher && !vm.editorOpen && vm.lesson == null
+    val hideNavigation = (page == Page.PATH && pathFocused) ||
+        (page == Page.ADULT && adultFocused) || openingWelcomeAssessment
     var confirmClose by remember { mutableStateOf(false) }
-    var confirmAdvance by remember { mutableStateOf(false) }
-    var childWants by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var gatedAction by remember { mutableStateOf<(()->Unit)?>(null) }
+    var gatedAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    // The teacher view has no child mode, so it needs no gate.
-    fun requireAdult(action:()->Unit) { if(vm.isTeacher || vm.adultUnlocked()) action() else gatedAction=action }
-    fun openRecommendation() {
-        val recommendation=vm.progress?.recommendation ?: return
-        if(recommendation.needsAdultConfirmation) { childWants=false;confirmAdvance=true }
-        else vm.lessons.find{it.id==recommendation.lessonId}?.let(vm::openLesson)
+    fun requireAdult(action: () -> Unit) {
+        if (vm.isTeacher || vm.adultUnlocked()) action() else {
+            playEffect(Effect.LOCK)
+            gatedAction = action
+        }
+    }
+    val inLesson = vm.loggedIn && !vm.isTeacher && !vm.editorOpen && vm.profile != null && vm.lesson != null
+    val adultTab = vm.loggedIn && !vm.isTeacher && vm.profile != null && page == Page.ADULT && !vm.editorOpen && !inLesson
+    val unlockMinutes = vm.adultUnlockDuration
+    fun unlockAdult() {
+        speech.stopMay()
+        vm.unlockAdult(context)
+        playEffect(Effect.UNLOCK)
     }
 
-    // Every screen states its title, its way back and whether it belongs to the adult area, in one place.
-    val bar=when {
-        !vm.loggedIn -> TopBarSpec("Mây Học",null,adult=false,brand=true)
+    val bar = when {
+        !vm.loggedIn || page == Page.HOME && vm.profile != null && !vm.editorOpen -> null
         vm.isTeacher -> when {
-            vm.student!=null -> TopBarSpec(vm.student!!.name,vm::closeStudent,adult=true)
-            vm.openedClass!=null -> TopBarSpec(vm.openedClass!!.name,vm::closeClass,adult=true)
-            else -> TopBarSpec("Lớp của bạn",null,adult=true)
+            vm.student != null -> TopBarSpec("Tiến độ học sinh", vm::closeStudent, adult = true)
+            vm.openedClass != null -> TopBarSpec(vm.openedClass!!.name, vm::closeClass, adult = true)
+            else -> TopBarSpec("Lớp của bạn", null, adult = true)
         }
-        vm.editorOpen -> TopBarSpec(if(vm.editing==null) "Thêm hồ sơ cho con" else "Hồ sơ và cài đặt",vm::closeEditor,adult=true)
-        vm.profile==null -> TopBarSpec("Mây Học",null,adult=false,brand=true)
-        vm.lesson!=null -> TopBarSpec(vm.lesson!!.title,{ if(!vm.busy) confirmClose=true },adult=false)
-        page==Page.HOME -> TopBarSpec("Mây Học",null,adult=false,brand=true)
-        page==Page.LIBRARY -> TopBarSpec("Góc khám phá",{ page=Page.HOME },adult=false)
-        inGame -> TopBarSpec(activeGame!!.label, { activeGame = null }, adult = false)
-        page == Page.GAMES -> TopBarSpec("Trò chơi", { page = Page.HOME }, adult = false)
-        else -> TopBarSpec("Tiến độ của ${vm.profile?.name}",{ page=Page.HOME },adult=true)
+        vm.editorOpen -> TopBarSpec(if (vm.editing == null) "Thêm hồ sơ" else "Hồ sơ và cài đặt", vm::closeEditor, adult = true)
+        createdProfile != null -> TopBarSpec("Hồ sơ đã tạo", null, adult = true)
+        vm.profile == null -> TopBarSpec(if (vm.profiles.isEmpty()) "Hồ sơ của con" else "Hôm nay ai học?", null, adult = true)
+        page == Page.PATH -> null
+        !adultUnlocked -> TopBarSpec("Cổng người lớn", {
+            speech.stopMay()
+            page = Page.HOME
+        }, adult = true)
+        else -> null
     }
-    BackHandler(enabled=bar.onBack!=null) { bar.onBack?.invoke() }
-    // A lesson replaces the whole frame with its own focus bar and action bar.
-    val inLesson=vm.loggedIn && !vm.isTeacher && !vm.editorOpen && vm.profile!=null && vm.lesson!=null
+    val barBack = bar?.onBack
+    BackHandler(enabled = !hideNavigation && (inLesson || barBack != null)) {
+        if (inLesson) {
+            if (!vm.busy) confirmClose = true
+        } else barBack?.invoke()
+    }
     fun read(segments:List<String>) {
-        if(speech.speak(segments,speech.choice(vm.profile?.id))) vm.selectPresentationMode("AUDIO")
-        else Toast.makeText(context,"Hãy cài giọng đọc tiếng Việt trong cài đặt chuyển văn bản thành giọng nói của thiết bị.",Toast.LENGTH_LONG).show()
+        if(speech.speak(segments,readingRate, readingVoice)) vm.selectPresentationMode("AUDIO")
+        else Toast.makeText(context,"Bài này cần giọng đọc tiếng Việt của thiết bị.",Toast.LENGTH_LONG).show()
     }
 
-    Scaffold(containerColor=Paper,
-        topBar={
-            if(!inLesson) TopBar(bar) {
-                if(vm.loggedIn && !inGame) Box {
-                    IconButton(onClick={menu=true},modifier=Modifier.semantics{contentDescription="Tùy chọn tài khoản"}) { LineIcon(Mark.PERSON) }
-                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                        if(vm.lesson==null && vm.profile!=null && !vm.editorOpen) {
-                            DropdownMenuItem(text={Text("Hồ sơ và cài đặt")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::openEditProfile)},leadingIcon={LineIcon(Mark.SETTINGS)})
-                            DropdownMenuItem(text={Text("Đổi hồ sơ")},enabled=!vm.busy,onClick={menu=false;requireAdult(vm::switchProfile)},leadingIcon={LineIcon(Mark.PERSON)})
+    CompositionLocalProvider(LocalPlayEffect provides playEffect, LocalMaySpeech provides speakMay) {
+        Scaffold(containerColor=Paper,
+            topBar = {
+                if (!inLesson && !hideNavigation && bar != null) {
+                    TopBar(bar) {
+                        when {
+                            vm.isTeacher && vm.student != null -> IconButton(
+                                onClick = vm::refreshStudent, enabled = !vm.busy,
+                                modifier = Modifier.semantics { contentDescription = "Cập nhật tiến độ" }
+                            ) { LineIcon(Mark.REFRESH, color = Ink) }
+                            vm.loggedIn && !vm.editorOpen && createdProfile == null &&
+                                (vm.isTeacher && vm.openedClass == null || !vm.isTeacher && vm.profile == null) ->
+                                TextButton(onClick = { confirmLogout = true }, enabled = !vm.busy) { Text("Đăng xuất") }
                         }
-                        DropdownMenuItem(text={Text("Đăng xuất")},enabled=!vm.busy,onClick={menu=false;requireAdult{speech.stop();vm.logout()}},leadingIcon={LineIcon(Mark.EXIT)})
+                    }
+                }
+            },
+            bottomBar = {
+                if (vm.loggedIn && !vm.isTeacher && vm.profile != null && !inLesson && !vm.editorOpen && !hideNavigation) {
+                    Column {
+                        HorizontalDivider(color = Ink)
+                        NavigationBar(containerColor = Paper, tonalElevation = 0.dp, modifier = Modifier.heightIn(min = 64.dp)) {
+                            Page.entries.forEach { item ->
+                                val selected = page == item
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = {
+                                        if (item != page) {
+                                            speech.stop()
+                                            playEffect(if (item == Page.ADULT && !adultUnlocked) Effect.LOCK else Effect.TAB)
+                                            page = item
+                                        }
+                                    },
+                                    icon = { LineIcon(item.icon, color = if (selected) Org else Muted) },
+                                    label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        indicatorColor = Soft, selectedTextColor = OrgDark, unselectedTextColor = Muted
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }
-        },
-        bottomBar={
-            if(vm.loggedIn && !vm.isTeacher && vm.profile!=null && vm.lesson==null && !vm.editorOpen && !inGame) Surface(color=Color.White) {
-                NavigationBar(containerColor=Color.White,tonalElevation=0.dp) {
-                    Page.entries.forEach { item ->
-                        NavigationBarItem(selected=page==item,onClick={if(item==Page.PROGRESS && page!=item) requireAdult{page=item} else page=item},
-                            icon={LineIcon(item.mark,color=if(page==item) Purple else Muted)},label={Text(item.label)},
-                            colors=NavigationBarItemDefaults.colors(indicatorColor=Lilac,selectedTextColor=Purple,unselectedTextColor=Muted))
+        ) { padding ->
+            val viewport = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+            Box(
+                if (inLesson || hideNavigation && !adultTab) viewport else viewport.statusBarsPadding().imePadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                val screen = when {
+                    !vm.loggedIn -> "login"
+                    vm.isTeacher -> "teacher/${vm.openedClass?.id}/${vm.student?.id}"
+                    vm.editorOpen && vm.editing != null && !adultUnlocked -> "editor-gate"
+                    vm.editorOpen -> "editor"
+                    inLesson -> "lesson"
+                    openingWelcomeAssessment -> "welcome-assessment"
+                    vm.profile == null -> if (createdProfile == null) "profiles" else "profile-created"
+                    page == Page.PATH -> "path"
+                    page == Page.ADULT -> if (adultUnlocked) "adult" else "adult-gate"
+                    pathScope != null -> "home"
+                    else -> "unavailable"
+                }
+                val activeTab = when (screen) {
+                    "home", "path", "adult", "adult-gate" -> page
+                    else -> null
+                }
+                ActiveBookScreen(vm.profile?.id to screen, activeTab, Modifier.fillMaxSize()) {
+                    if (screen == "login") LoginScreen(vm)
+                    else if (vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max = 680.dp)) {
+                        if (vm.editing == null || adultUnlocked) {
+                            ProfileEditorScreen(vm) { createdProfileId = it }
+                        } else AdultGateViewport(
+                            unlockMinutes, ::unlockAdult,
+                            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                    else if(inLesson) LessonScreen(
+                        vm,
+                        onRead = ::read,
+                        onPause = { speech.stop(); vm.togglePause() },
+                        onExit = { if (!vm.busy) confirmClose = true },
+                        requireAdult = ::requireAdult,
+                        returnLabel = when (page) {
+                            Page.HOME -> "Về tổng quan"
+                            else -> "Quay lại"
+                        },
+                        onEffect = playEffect
+                    )
+                    else if (screen == "home" && pathScope != null) {
+                        overviewScreenState.SaveableStateProvider(pathScope) {
+                            OverviewScreen(
+                                scope = pathScope,
+                                learnerName = vm.profile?.name.orEmpty(),
+                                onPath = { openPath(PathEntry.MAP) },
+                                onStartSession = { openPath(PathEntry.SESSION) },
+                                showStatus = vm.error != null
+                            ) {
+                                ErrorBanner(vm)
+                            }
+                        }
+                    }
+                    else if (adultTab && adultUnlocked && pathScope != null) {
+                        adultScreenState.SaveableStateProvider(pathScope) {
+                            AdultTabScreen(
+                                vm = vm,
+                                scope = pathScope,
+                                speech = speech,
+                                effects = effects,
+                                mayVoice = mayVoice,
+                                requireAdult = ::requireAdult,
+                                onSaveReadingSettings = vm::saveReadingSettings,
+                                onReplaySession = { session ->
+                                    replaySessionIndex = session.index
+                                    openPath(PathEntry.REPLAY)
+                                },
+                                onRequestLogout = { confirmLogout = true },
+                                onBack = {
+                                    adultScreenState.removeState(pathScope)
+                                    page = Page.HOME
+                                },
+                                onFocused = { adultFocused = it },
+                                onPathSessionReset = { pathScreenState.removeState(pathScope) },
+                                onPlacementSaved = { openSavedPath(pathScope) }
+                            )
+                        }
+                    }
+                    else if (vm.loggedIn && !vm.isTeacher && pathScope != null &&
+                        (page == Page.PATH || openingWelcomeAssessment)
+                    ) {
+                        val stateKey = if (openingWelcomeAssessment) "$pathScope/welcome" else pathScope
+                        pathScreenState.SaveableStateProvider(stateKey) {
+                            PathHostScreen(
+                                vm = vm,
+                                scope = pathScope,
+                                onOpenLesson = vm::openLesson,
+                                requireAdult = ::requireAdult,
+                                speakAssessment = { segments ->
+                                    if (!speech.speak(segments, readingRate, readingVoice)) {
+                                        Toast.makeText(context, "Chưa phát được giọng đọc. Con có thể nhờ người lớn đọc.", Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                speakSession = { segments ->
+                                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                                        mayVoice.narrate(
+                                            segments, readingRate, readingVoice,
+                                            mayEnabled = mayVoice.enabled(vm.profile?.id), lessonEnabled = vm.ttsEnabled
+                                        )
+                                    }
+                                },
+                                stopSpeech = speech::stop,
+                                effect = playEffect,
+                                mayEnabled = mayVoice.enabled(vm.profile?.id),
+                                onExit = {
+                                    if (openingWelcomeAssessment) {
+                                        closeWelcomeAssessment(pathScope)
+                                    } else page = Page.HOME
+                                },
+                                onPlacementSaved = { openSavedPath(pathScope) },
+                                onAdultResults = {
+                                    adultScreenState.removeState(pathScope)
+                                    page = Page.ADULT
+                                },
+                                onDisplayModeChanged = { focused ->
+                                    if (!openingWelcomeAssessment) pathFocused = focused
+                                },
+                                modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally),
+                                assessmentOnly = openingWelcomeAssessment,
+                                entry = pathEntry.takeUnless { openingWelcomeAssessment },
+                                replaySessionIndex = replaySessionIndex,
+                                onEntryOpened = {
+                                    pathEntry = null
+                                    replaySessionIndex = null
+                                }
+                            )
+                        }
+                    }
+                    else if (screen == "adult-gate") {
+                        AdultGateViewport(
+                            unlockMinutes, ::unlockAdult,
+                            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                    else key(vm.loggedIn, vm.profile?.id, page, vm.openedClass?.id, vm.student?.id, createdProfile?.id) {
+                        val maxWidth = if (!vm.isTeacher && vm.profile != null) 680.dp else 840.dp
+                        Column(Modifier.widthIn(max = maxWidth).fillMaxWidth().navigationBarsPadding()
+                            .verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
+                            verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                            if (vm.loggedIn) {
+                                if (vm.busy) Text("Đang tải dữ liệu…", color = Muted)
+                                ErrorBanner(vm)
+                            }
+                            when {
+                                vm.isTeacher -> TeacherScreen(vm)
+                                createdProfile != null -> ProfileCreatedScreen(
+                                    createdProfile, vm.busy, { selectCreatedProfile(true) }, { selectCreatedProfile(false) }
+                                )
+                                vm.profile == null -> ProfilesScreen(vm)
+                                else -> Text("Chưa mở được lộ trình.")
+                            }
+                        }
                     }
                 }
             }
         }
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding),contentAlignment=Alignment.TopCenter) {
-            // The profile form scrolls on its own so its save button can stay pinned at the bottom.
-            if(vm.loggedIn && !vm.isTeacher && vm.editorOpen) Box(Modifier.widthIn(max=840.dp)) { ProfileEditorScreen(vm,speech,effects) }
-            else if(inLesson) LessonScreen(vm,onRead=::read,onPause={speech.stop();vm.togglePause()},onExit={ if(!vm.busy) confirmClose=true },requireAdult=::requireAdult,
-                onEffect={ if(effects.enabled(vm.profile?.id)) effects.play(it) })
-            else if (inGame) GameScreen(gameTopics[gameTopic], activeGame!!, vm.textSize) { activeGame = null }
-            else key(vm.loggedIn,vm.profile?.id,vm.lesson?.id,page,vm.result?.submissionId,vm.openedClass?.id,vm.student?.id) {
-                Column(Modifier.widthIn(max=840.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=22.dp,vertical=16.dp),
-                    verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                    if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Purple,trackColor=Lilac)
-                    ErrorBanner(vm)
-                    when {
-                        !vm.loggedIn -> LoginScreen(vm)
-                        vm.isTeacher -> TeacherScreen(vm)
-                        vm.profile==null -> ProfilesScreen(vm) { requireAdult(vm::openNewProfile) }
-                        page==Page.HOME -> HomeScreen(vm,::openRecommendation) { page=Page.LIBRARY }
-                        page==Page.LIBRARY -> LibraryScreen(vm)
-                        page==Page.GAMES -> GamesLobby(gameTopic, { gameTopic = it }, { activeGame = it })
-                        else -> ProgressScreen(vm.progress,vm.busy,vm::refresh,onSettings={requireAdult(vm::openEditProfile)})
-                    }
-                    Text("Bản mẫu nhóm 8 · Dữ liệu mô phỏng",Modifier.align(Alignment.CenterHorizontally).padding(top=6.dp,bottom=12.dp),style=MaterialTheme.typography.bodySmall,color=Muted)
+        if (confirmLogout && vm.loggedIn && (vm.profile == null || adultTab && adultUnlocked)) {
+            LogoutSheet(vm.isTeacher, vm.busy, onLogout = {
+                speech.stop()
+                pathScope?.let {
+                    adultScreenState.removeState(it)
+                    pathScreenState.removeState(it)
+                    overviewScreenState.removeState(it)
                 }
-            }
+                vm.logout()
+                confirmLogout = false
+                createdProfileId = null
+                showWelcomeAssessment = false
+            }, onDismiss = { confirmLogout = false }, learnerName = vm.profile?.name)
         }
-    }
-    if(confirmClose) AlertDialog(onDismissRequest={confirmClose=false},title={Text("Rời hoạt động?")},
-        text={Text(if(vm.result!=null) "Kết quả đã được máy chủ xác nhận lưu." else if(vm.locked)
-            "Lượt gửi chưa nhận được xác nhận. Nên ở lại và gửi lại để biết kết quả. Rời đi sẽ xóa bản nháp trên thiết bị."
-            else "Câu trả lời chưa gửi sẽ bị xóa. Em có thể chọn tạm nghỉ để giữ lại.")},
-        confirmButton={TextButton(onClick={speech.stop();vm.closeLesson();confirmClose=false}){Text("Rời hoạt động")}},
-        dismissButton={TextButton(onClick={confirmClose=false}){Text("Ở lại")}})
-    if(confirmAdvance) AlertDialog(onDismissRequest={confirmAdvance=false},title={Text("Cùng chọn bước tiếp theo")},
-        text={Column {
-            Text("Em vẫn có thể tiếp tục ở mức hiện tại hoặc tạm nghỉ.")
-            CheckRow("Trẻ muốn tiếp tục",childWants){childWants=!childWants}
-            Text("Sau đó người lớn xác nhận thử mức mở rộng.",style=MaterialTheme.typography.bodySmall,color=Muted)
-        }},
-        confirmButton={TextButton(enabled=childWants,onClick={
-            confirmAdvance=false
-            requireAdult{vm.lessons.find{it.id==vm.progress?.recommendation?.lessonId}?.let(vm::openLesson)}
-        }){Text("Thử bài mới")}},
-        dismissButton={TextButton(onClick={confirmAdvance=false}){Text("Để sau")}})
-    gatedAction?.let { action ->
-        AdultGate(onPass={vm.unlockAdult();gatedAction=null;action()},onDismiss={gatedAction=null})
-    }
-}
-
-@Composable private fun CheckRow(text:String,checked:Boolean,onClick:()->Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(value=checked,role=Role.Checkbox,onValueChange={onClick()}).heightIn(min=52.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-        Checkbox(checked=checked,onCheckedChange=null);Text(text,Modifier.weight(1f).padding(start=10.dp))
+        if(confirmClose) AlertDialog(onDismissRequest={confirmClose=false},title={Text("Rời hoạt động?")},
+            text={Text(if(vm.result!=null) "Kết quả đã được máy chủ xác nhận lưu." else if(vm.locked)
+                "Lượt gửi chưa nhận được xác nhận. Nên ở lại và gửi lại để biết kết quả. Rời đi sẽ xóa bản nháp trên thiết bị."
+                else "Câu trả lời chưa gửi sẽ bị xóa. Con có thể chọn tạm nghỉ để giữ lại.")},
+            confirmButton={TextButton(onClick={speech.stop();vm.closeLesson();confirmClose=false}){Text("Rời hoạt động")}},
+            dismissButton={TextButton(onClick={confirmClose=false}){Text("Ở lại")}})
+        gatedAction?.let { action ->
+            AdultGate(
+                unlockMinutes = unlockMinutes,
+                onPass = { unlockAdult(); gatedAction = null; action() },
+                onDismiss = {
+                    speech.stopMay()
+                    gatedAction = null
+                }
+            )
+        }
     }
 }
