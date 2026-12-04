@@ -1,6 +1,5 @@
 package vn.edu.uet.learning;
 
-import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Component;
 
@@ -9,23 +8,6 @@ class RecommendationEngine {
     record Metric(String skill, String skillLabel, String level, String mode, int validAnswers, int correctAnswers, double accuracy) {}
     record Suggestion(String type, String lessonId, String title, String childMessage, String reason, boolean needsAdultConfirmation) {}
 
-    List<Metric> metrics(List<Answer> answers, Instant now) {
-        // Select the FIRST response across all time BEFORE applying eligibility/window.
-        // A later retry must never overwrite an assisted or incorrect first response.
-        Map<String, Answer> first = new LinkedHashMap<>();
-        answers.stream().sorted(Comparator.comparing((Answer a) -> a.createdAt)
-                .thenComparing(a -> a.id == null ? 0L : a.id))
-            .forEach(a -> first.putIfAbsent(a.questionId + ":" + a.version, a));
-        Map<String, List<Answer>> groups = new TreeMap<>();
-        first.values().stream().filter(a -> !a.createdAt.isBefore(now.minus(Duration.ofDays(14))))
-            .filter(a -> "NONE".equals(a.assistance))
-            .forEach(a -> groups.computeIfAbsent(a.skill + ":" + a.level + ":" + a.mode, k -> new ArrayList<>()).add(a));
-        return groups.values().stream().map(group -> {
-            var a = group.get(0);
-            int correct = (int) group.stream().filter(x -> x.correct).count();
-            return new Metric(a.skill, label(a.skill), a.level, a.mode, group.size(), correct, (double) correct / group.size());
-        }).toList();
-    }
     Suggestion suggest(List<Metric> metrics, Catalog catalog) { return suggest(metrics, catalog, null, null); }
     // goalSkill/goalLevel come from the profile settings (F05). They only choose the starting lesson while
     // data is insufficient; once results exist the rules below decide, as the explanation says.

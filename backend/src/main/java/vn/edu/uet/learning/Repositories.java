@@ -1,5 +1,6 @@
 package vn.edu.uet.learning;
 
+import java.time.Instant;
 import java.util.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -32,12 +33,103 @@ interface ProfileRepository extends JpaRepository<Profile, String> {
     @Query("select p from Profile p where p.id = :id")
     Optional<Profile> lockById(String id);
 }
+interface PracticeLessonRepository extends JpaRepository<PracticeLesson, String> {
+    List<PracticeLesson> findByProfileIdOrderByCreatedAtDescId(String profileId);
+    Optional<PracticeLesson> findByIdAndProfileId(String id, String profileId);
+}
+interface PathStateRepository extends JpaRepository<PathState, String> {}
+interface PathResultRepository extends JpaRepository<PathResult, Long> {
+    @Query("select r.clientId from PathResult r where r.profileId = :profileId and r.clientId in :clientIds")
+    List<String> existingClientIds(String profileId, Collection<String> clientIds);
+
+    @Query("""
+        select distinct r.sessionBaseNumber from PathResult r
+        where r.profileId = :profileId and r.sessionInserted = true and r.sessionBaseNumber between 1 and 8
+        """)
+    List<Integer> insertedSessions(String profileId);
+
+    List<PathResult> findByProfileIdAndDayBetweenOrderByDayAscIdAsc(String profileId, long from, long to);
+
+    @Query("""
+        select r from PathResult r where r.profileId = :profileId and
+          (r.sessionBaseNumber between 1 and 8 or (r.sessionBaseNumber is null and r.sessionIndex < :sessionCount))
+        order by r.day, r.id
+        """)
+    List<PathResult> chapterOne(String profileId, int sessionCount);
+}
 interface SubmissionRepository extends JpaRepository<Submission, Long> {
     Optional<Submission> findByProfileIdAndRequestId(String profileId, String requestId);
     long countByProfileId(String profileId);
-    // Submissions the server finished scoring, oldest first.
-    List<Submission> findByProfileIdAndResultIsNotNullOrderByIdAsc(String profileId);
+    interface LessonAttempts {
+        String getLessonId();
+        long getLatestId();
+        long getAttempts();
+    }
+
+    interface ScoredSubmission {
+        long getId();
+        String getResult();
+    }
+
+    @Query("""
+        select s.lessonId as lessonId, max(s.id) as latestId, count(s) as attempts
+        from Submission s
+        where s.profileId = :profileId and s.result is not null
+        group by s.lessonId
+        order by min(s.id)
+        """)
+    List<LessonAttempts> lessonAttempts(String profileId);
+
+    @Query("""
+        select s.createdAt from Submission s
+        where s.profileId = :profileId and s.createdAt >= :start and s.createdAt < :end
+          and s.result is not null
+        """)
+    List<Instant> completionTimes(String profileId, Instant start, Instant end);
+
+    @Query("select s.id as id, s.result as result from Submission s where s.id in :ids")
+    List<ScoredSubmission> scoredSubmissions(Collection<Long> ids);
 }
+
 interface AnswerRepository extends JpaRepository<Answer, Long> {
-    List<Answer> findByProfileIdOrderByCreatedAtAscIdAsc(String profileId);
+    long countByProfileId(String profileId);
+
+    interface AssistanceCount {
+        String getAssistance();
+        long getTotal();
+        long getCorrect();
+    }
+
+    interface MetricCount {
+        String getSkill();
+        String getLevel();
+        String getMode();
+        long getTotal();
+        long getCorrect();
+    }
+
+    @Query("""
+        select a.assistance as assistance, count(a) as total,
+               sum(case when a.correct = true then 1 else 0 end) as correct
+        from Answer a
+        where a.profileId = :profileId
+        group by a.assistance
+        """)
+    List<AssistanceCount> countByAssistance(String profileId);
+
+    // An older answer of any assistance level excludes a retry, even if the older answer is outside the window.
+    @Query("""
+        select a.skill as skill, a.level as level, a.mode as mode,
+               count(a) as total, sum(case when a.correct = true then 1 else 0 end) as correct
+        from Answer a
+        where a.profileId = :profileId and a.assistance = 'NONE' and a.createdAt >= :since
+          and not exists (
+            select 1 from Answer earlier
+            where earlier.profileId = a.profileId and earlier.questionId = a.questionId and earlier.version = a.version
+              and (earlier.createdAt < a.createdAt or (earlier.createdAt = a.createdAt and earlier.id < a.id))
+          )
+        group by a.skill, a.level, a.mode
+        order by a.skill, a.level, a.mode
+        """)
+    List<MetricCount> countEligibleFirstAnswers(String profileId, Instant since);
 }
