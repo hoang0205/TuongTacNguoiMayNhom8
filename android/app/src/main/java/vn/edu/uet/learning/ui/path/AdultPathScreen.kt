@@ -1,6 +1,7 @@
 package vn.edu.uet.learning.ui.path
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,11 +29,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.data.PathSummaryScope
 import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.adult.*
 import vn.edu.uet.learning.ui.components.*
+
+internal val LocalAdultLock = compositionLocalOf<(() -> Unit)?> { null }
 
 private enum class AdultSection { PROGRESS, ADJUST }
 
@@ -55,6 +60,7 @@ internal fun AdultPathScreen(
     onCheckAgain: () -> Unit,
     hasAssessment: Boolean,
     lastAssessmentLabel: String?,
+    suggestedFocus: FocusStrand?,
     onDetailVisibilityChanged: (Boolean) -> Unit
 ) {
     var section by rememberSaveable { mutableStateOf(AdultSection.PROGRESS) }
@@ -77,28 +83,19 @@ internal fun AdultPathScreen(
     val name = learnerName.orEmpty()
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize()) {
-        TopBar(TopBarSpec("Người lớn", onBack = null, adult = true, subtitle = name.ifBlank { null })) {
+        AdultHeader(if (name.isBlank()) "Người lớn" else "Người lớn của ${name.replace('\u00b7', ',')}") {
             Box(
-                Modifier.size(44.dp).clip(ControlShape).background(Card).border(2.dp, Ink, ControlShape)
+                Modifier.size(44.dp).clip(ControlShape).background(Card).border(1.5.dp, Ink, ControlShape)
                     .clickable(role = Role.Button) { requireAdult(onSettings) }
                     .semantics { contentDescription = "Cài đặt" },
                 contentAlignment = Alignment.Center
             ) { AdultSymbol(AdultGlyph.GEAR, Ink) }
-            Row(
-                Modifier.heightIn(min = 44.dp).clip(CircleShape).background(GrnBg)
-                    .border(1.dp, Grn, CircleShape).clickable(role = Role.Button, onClick = onLock)
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                LineIcon(Mark.LOCK, Modifier.size(18.dp), color = Grn)
-                Text("Khoá", color = Ink, style = MaterialTheme.typography.labelLarge)
-            }
+            AdultLockChip(onLock)
         }
         Box(Modifier.fillMaxWidth().background(Paper), contentAlignment = Alignment.Center) {
-            SegmentedControl(
+            AdultSegments(
                 listOf(AdultSection.PROGRESS to "Tiến độ", AdultSection.ADJUST to "Điều chỉnh"),
-                section, Modifier.widthIn(max = 680.dp).padding(horizontal = 16.dp, vertical = 10.dp)
+                section, Modifier.widthIn(max = 680.dp).padding(horizontal = 12.dp, vertical = 7.dp)
             ) { section = it }
         }
 
@@ -118,7 +115,7 @@ internal fun AdultPathScreen(
                     modifier = Modifier.weight(1f)
                 )
             } else {
-                AdultPageBody(Modifier.weight(1f)) {
+                AdultPageBody(Modifier.weight(1f), spacing = 9.dp) {
                     AdultTool(AdultGlyph.ASSIGN, Color(0xFFEDDEF2), Color(0xFF493346), "Giao bài luyện",
                         if (assignedCount == 0) "Chưa giao bài nào" else "Đã giao $assignedCount bài") {
                         requireAdult { onAssign(null) }
@@ -131,7 +128,8 @@ internal fun AdultPathScreen(
                             lastAssessmentLabel ?: "Chưa kiểm tra",
                             onClick = { requireAdult(onCheckAgain) }
                         )
-                        TextButton(onClick = { requireAdult(onOpenAssessmentReport) }, enabled = hasAssessment) {
+                        TextButton(onClick = { requireAdult(onOpenAssessmentReport) }, enabled = hasAssessment,
+                            modifier = Modifier.align(Alignment.End)) {
                             Text("Xem báo cáo", textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
                         }
                     }
@@ -139,7 +137,7 @@ internal fun AdultPathScreen(
             }
         }
     }
-    if (focusSheet) FocusSheet(state.focus, onDismiss = { focusSheet = false }) { chosen ->
+    if (focusSheet) FocusSheet(state.focus, suggestedFocus, onDismiss = { focusSheet = false }) { chosen ->
         requireAdult {
             val updated = state.copy(focus = chosen, stepProgress = 0, activeReviewIds = null)
             onUpdateState(updated.copy(step = PathEngine.initialStepForSession(updated)))
@@ -149,16 +147,122 @@ internal fun AdultPathScreen(
 }
 
 @Composable
-internal fun AdultPathBar(title: String, backLabel: String, onBack: () -> Unit, subtitle: String? = null) {
-    TopBar(TopBarSpec(title, onBack, adult = true, subtitle = subtitle, backLabel = backLabel)) {}
+internal fun AdultPathBar(title: String, backLabel: String, onBack: () -> Unit, showLock: Boolean = true) {
+    val lock = LocalAdultLock.current
+    AdultHeader(title, backLabel, onBack) {
+        if (showLock && lock != null) AdultLockChip(lock)
+    }
+}
+
+@Composable
+internal fun AdultHeader(
+    title: String,
+    backLabel: String = "Quay lại",
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    Column(Modifier.fillMaxWidth().background(Paper).statusBarsPadding()) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Row(
+                Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (onBack != null) {
+                    AdultIconButton(Mark.BACK, backLabel, onBack)
+                }
+                Text(
+                    title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+                    fontSize = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Ink
+                )
+                actions()
+            }
+        }
+        HorizontalDivider(color = Line)
+    }
+}
+
+@Composable
+internal fun AdultIconButton(mark: Mark, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(ControlShape).background(Card).border(1.5.dp, Ink, ControlShape)
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        LineIcon(mark, Modifier.size(20.dp), color = Ink)
+    }
+}
+
+@Composable
+private fun AdultLockChip(onLock: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 44.dp).clip(CircleShape).background(Color(0xFFEBEFDF))
+            .clickable(role = Role.Button, onClick = onLock).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        LineIcon(Mark.LOCK, Modifier.size(16.dp), color = Grn)
+        Text("Khoá", color = Grn, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+internal fun <T> AdultSegments(
+    options: List<Pair<T, String>>, current: T, modifier: Modifier = Modifier,
+    enabled: Boolean = true, onSelect: (T) -> Unit
+) {
+    Row(modifier.fillMaxWidth().background(Soft, ControlShape).border(1.5.dp, Line, ControlShape)
+        .selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        options.forEach { (value, label) ->
+            val selected = current == value
+            Box(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(ControlShape)
+                    .selectable(selected, enabled = enabled, role = Role.RadioButton) { onSelect(value) }
+                    .background(if (selected) Card else Color.Transparent)
+                    .then(if (selected) Modifier.border(1.5.dp, Ink, ControlShape) else Modifier)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, style = MaterialTheme.typography.labelLarge, color = if (enabled) Ink else Muted)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AdultPanel(
+    modifier: Modifier = Modifier,
+    color: Color = Card,
+    outline: Color = Ink,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(15.dp)
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(color).border(1.5.dp, outline, shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), content = content
+    )
+}
+
+@Composable
+internal fun AdultFlatButton(
+    text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick, modifier = modifier.fillMaxWidth(), shape = ControlShape, enabled = enabled,
+        color = Card, border = BorderStroke(1.5.dp, Ink)
+    ) {
+        Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+            Text(text, style = MaterialTheme.typography.labelLarge, color = if (enabled) Ink else Muted)
+        }
+    }
 }
 
 @Composable
 internal fun AdultPageBody(
     modifier: Modifier = Modifier,
     scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
-    contentPadding: PaddingValues = PaddingValues(16.dp),
-    spacing: androidx.compose.ui.unit.Dp = 14.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+    spacing: androidx.compose.ui.unit.Dp = 10.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Box(modifier.fillMaxWidth().background(Paper), contentAlignment = Alignment.TopCenter) {
@@ -179,7 +283,7 @@ internal fun Modifier.adultScrollFade(
 internal fun AdultPageFooter(content: @Composable ColumnScope.() -> Unit) {
     Surface(color = Paper) {
         Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Column(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
         }
     }
@@ -198,39 +302,43 @@ private fun SessionDetailScreen(
         AdultPathBar("Chi tiết buổi", "Về tiến độ", onBack)
         AdultPageBody(Modifier.weight(1f)) {
             AdultHeading("${session.displayLabel}, vần ${pkg.unit(session.unitId).rhyme}")
-            Text(pkg.story(session.storyId).title, style = LearnText)
-            InfoCard(color = Card, outline = Line) {
-                val groups = results.groupBy { it.step }
-                if (groups.isEmpty()) Text("Buổi này chưa có kết quả.", color = Muted)
-                for (step in listOf(SessionStep.REVIEW, SessionStep.FOCUS, SessionStep.STORY, null)) {
-                    val rows = groups[step].orEmpty()
-                    if (rows.isEmpty()) continue
-                    Text(
-                        when (step) {
-                            SessionStep.REVIEW -> "Ôn"
-                            SessionStep.FOCUS -> "Học"
-                            SessionStep.STORY -> "Đọc truyện"
-                            else -> "Chưa rõ bước"
-                        },
-                        style = MaterialTheme.typography.titleMedium, color = Ink
-                    )
-                    rows.forEach { result ->
-                        HorizontalDivider(color = Line)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                Text(result.title, style = MaterialTheme.typography.bodyMedium)
-                                result.sample?.let {
-                                    Text(it, style = LearnText.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
-                                }
-                            }
-                            ObservationDot(result.observation)
-                            Text(result.observation.chartLabel, style = MaterialTheme.typography.labelSmall, color = Muted)
-                        }
-                    }
+            val assessed = results.count { it.observation != Observation.SKIP }
+            Text("Truyện ${pkg.story(session.storyId).title}. $assessed bài đã chấm lần đầu",
+                style = MaterialTheme.typography.bodySmall, color = Muted)
+            val groups = results.groupBy { it.step }
+            val steps = listOf(SessionStep.REVIEW, SessionStep.FOCUS, SessionStep.STORY, SessionStep.FINISH)
+            for (step in steps) {
+                SessionResultGroup(step.label, groups[step].orEmpty())
+            }
+            groups[null]?.let { SessionResultGroup("Chưa rõ bước", it) }
+
+        }
+        AdultPageFooter {
+            PrimaryButton("Cho con học lại buổi này", enabled = onReplay != null) { onReplay?.invoke() }
+        }
+    }
+}
+
+@Composable
+private fun SessionResultGroup(title: String, rows: List<AdultResult>) {
+    Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
+    val shape = CardShape
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xFFDDEEF6))
+        .border(1.5.dp, Color(0xFFAFCEDC), shape)) {
+        if (rows.isEmpty()) Text("Chưa ghi kết quả", Modifier.padding(10.dp), color = Muted)
+        rows.forEachIndexed { index, result ->
+            if (index > 0) HorizontalDivider(color = Color(0xFFAFCEDC))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(result.title.replace('\u00b7', ','), style = MaterialTheme.typography.titleMedium, color = Ink)
+                val sample = result.sample?.replace('\u00b7', ',')
+                if (!sample.isNullOrBlank()) Text(sample, style = LearnText.copy(fontSize = 18.sp), color = Ink)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ObservationDot(result.observation)
+                    Text(result.observation.chartLabel, style = MaterialTheme.typography.bodySmall, color = Ink)
                 }
             }
         }
-        if (onReplay != null) AdultPageFooter { PrimaryButton("Cho con học lại buổi này", onClick = onReplay) }
     }
 }
 
@@ -246,14 +354,13 @@ private fun AdultToolLabel(
     val action = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
     Row(Modifier.fillMaxWidth().then(action).heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(48.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
             AdultSymbol(glyph, tint)
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = Muted)
         }
-        Text("›", color = Muted)
     }
 }
 
@@ -286,31 +393,48 @@ private fun AdultSymbol(glyph: AdultGlyph, tint: Color) {
 }
 
 @Composable
-private fun FocusSheet(current: FocusStrand, onDismiss: () -> Unit, onSave: (FocusStrand) -> Unit) {
+private fun FocusSheet(
+    current: FocusStrand, suggested: FocusStrand?, onDismiss: () -> Unit, onSave: (FocusStrand) -> Unit
+) {
     var selected by rememberSaveable(current) { mutableStateOf(current) }
-    BookBottomSheet(onDismissRequest = onDismiss, containerColor = Paper) {
+    BookBottomSheet(onDismissRequest = onDismiss, containerColor = Paper) { closeThen ->
         Column(Modifier.fillMaxWidth()) {
-            AdultPageBody(Modifier.weight(1f, fill = false)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+            ) {
                 AdultHeading("Đổi trọng tâm")
-                Column(Modifier.selectableGroup()) {
+                AdultIconButton(Mark.CLOSE, "Đóng") { closeThen(onDismiss) }
+            }
+            AdultPageBody(Modifier.weight(1f, fill = false)) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FocusStrand.entries.forEach { option ->
-                        Row(Modifier.fillMaxWidth().selectable(selected == option, role = Role.RadioButton) { selected = option }
-                            .heightIn(min = 48.dp).padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            RadioButton(selected = selected == option, onClick = null)
-                            Column {
-                                Text(option.title, style = MaterialTheme.typography.titleSmall, color = Ink)
-                                Text(option.reasonDefault, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        val active = selected == option
+                        AdultPanel(
+                            Modifier.selectable(active, role = Role.RadioButton) { selected = option },
+                            color = if (active) Color(0xFFFFF0DA) else Card,
+                            outline = if (active) OrgDark else Line
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RadioButton(active, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = Org))
+                                Text(option.title, style = MaterialTheme.typography.titleMedium, color = Ink)
                             }
+                            if (option == suggested) {
+                                Text("Gợi ý từ bài đầu vào",
+                                    Modifier.background(PinkBg, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+                                    style = MaterialTheme.typography.labelSmall, color = OrgDark)
+                            }
+                            Text(option.reasonDefault, style = MaterialTheme.typography.bodySmall, color = Ink)
                         }
                     }
                 }
                 if (selected != current) {
-                    MayBubble("Đổi trọng tâm sẽ bắt đầu lại buổi đang học và giữ kết quả đã ghi.")
+                    Text("Buổi đang học sẽ bắt đầu lại từ bước Ôn. Tiến độ đã có được giữ.",
+                        style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
             AdultPageFooter {
-                PrimaryButton("Đổi trọng tâm", enabled = selected != current) { onSave(selected) }
+                PrimaryButton("Đổi trọng tâm", enabled = selected != current) { closeThen { onSave(selected) } }
             }
         }
     }

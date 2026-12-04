@@ -1,12 +1,16 @@
 package vn.edu.uet.learning.ui.path
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,12 +18,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
 import java.util.UUID
 import vn.edu.uet.learning.data.Lesson
@@ -119,18 +126,20 @@ internal fun AssignPracticeScreen(
         AdultPageBody(Modifier.weight(1f)) {
             MayBubble(
                 if (topic == null) "Mây gợi ý cho $name một bài đọc ngắn."
-                else "$name còn vướng ở ${topic.label.lowercase()}, Mây gợi ý bài này.",
+                else "$name còn vướng ở ${topic.label.lowercase()}. Mây gợi ý bài này.",
                 spoken = if (topic == null) "Mây gợi ý cho con một bài đọc ngắn."
                 else "Mây gợi ý bài này để con luyện thêm."
             )
             ErrorBanner(vm)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PracticeOption(suggestion.title, suggestion.questions.first().options, suggestion.questions.size, existing == null, !vm.busy) {
+            Text("Chọn bài", style = MaterialTheme.typography.titleMedium, color = Ink)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PracticeOption("${suggestion.title} (gợi ý)", suggestion.questions.first().options, suggestion.questions.size, existing == null, !vm.busy) {
                     selectedId = null
                 }
                 authored.forEach { lesson ->
-                    val sample = lesson.content.trim().split(Regex("\\s+"), limit = 7).take(6).joinToString(" ")
-                    PracticeOption(lesson.title.replace('\u00b7', ','), listOf(sample.replace('\u00b7', ',')), lesson.questions.size, existing?.id == lesson.id, !vm.busy, status = lesson.status) {
+                    val status = if (lesson.status == PracticeStatus.DRAFT) "nháp" else "bài đã soạn"
+                    PracticeOption("${lesson.title.replace('\u00b7', ',')} ($status)", emptyList(), lesson.questions.size,
+                        existing?.id == lesson.id, !vm.busy) {
                         selectedId = lesson.id
                     }
                 }
@@ -157,7 +166,7 @@ internal fun AssignPracticeScreen(
                     }
                 }
             }
-            SecondaryButton("Soạn bài mới", enabled = !vm.busy) { onCompose(null, null) }
+            AdultFlatButton("Soạn bài mới", enabled = !vm.busy) { onCompose(null, null) }
         }
     }
 }
@@ -170,25 +179,31 @@ private fun PracticeOption(
     questions: Int,
     selected: Boolean,
     enabled: Boolean,
-    status: PracticeStatus? = null,
     onSelect: () -> Unit
 ) {
-    InkCard(color = if (selected) GrnBg else Card, modifier = Modifier.selectable(
-        selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect
-    )) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RadioButton(selected, onClick = null, enabled = enabled)
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
-                Text(status?.let { "$questions câu, ${it.label.lowercase()}" } ?: "$questions câu", style = MaterialTheme.typography.bodySmall, color = Muted)
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            samples.forEach { sample ->
-                Surface(color = Paper, shape = ControlShape) {
-                    Text(sample, Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = LearnText.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
+    val shape = ControlShape
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(Card)
+            .border(if (selected) 2.dp else 1.dp, if (selected) Ink else Line, shape)
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect)
+            .heightIn(min = 44.dp).padding(horizontal = 9.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        RadioButton(selected, onClick = null, enabled = enabled,
+            colors = RadioButtonDefaults.colors(selectedColor = Org))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
+            if (samples.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    samples.forEach { sample ->
+                        Surface(color = Card, shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Ink)) {
+                            Text(sample.replace('\u00b7', ','), Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                style = LearnText.copy(fontSize = 20.sp), color = Ink)
+                        }
+                    }
                 }
+                Text("$questions câu", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         }
     }
@@ -351,48 +366,49 @@ internal fun PracticeLessonEditor(
             Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), spacing = 8.dp
         ) {
             ErrorBanner(vm)
-            Text("1. Tên bài", style = MaterialTheme.typography.titleMedium, color = Ink)
-            LessonField("Tên bài", draft.title, 60, !vm.busy) { edit(draft.copy(title = it)) }
-            Text("2. Đoạn đọc", style = MaterialTheme.typography.titleMedium, color = Ink)
-            LessonField("Đoạn đọc", draft.passage, 600, !vm.busy, minLines = 2) { edit(draft.copy(passage = it)) }
-            Text("3. Câu hỏi", style = MaterialTheme.typography.titleMedium, color = Ink)
-            draft.questions.forEachIndexed { index, question ->
-                key(question.id) {
-                    fun update(updated: DraftQuestion) {
-                        edit(draft.copy(questions = draft.questions.map { if (it.id == question.id) updated else it }))
-                    }
-                    InkCard {
-                        Text("Câu ${index + 1}", style = MaterialTheme.typography.titleMedium)
-                        LessonField("Câu hỏi", question.prompt, 240, !vm.busy, minLines = 2) { update(question.copy(prompt = it)) }
-                        LessonField("Đáp án đúng", question.answer, 120, !vm.busy) { update(question.copy(answer = it)) }
-                        LessonField("Đáp án nhiễu 1", question.distractor, 120, !vm.busy) { update(question.copy(distractor = it)) }
-                        LessonField("Đáp án nhiễu 2 (tuỳ chọn)", question.secondDistractor, 120, !vm.busy) {
-                            update(question.copy(secondDistractor = it))
+            ComposerStep(1, "Tên bài") {
+                LessonField("Tên bài", draft.title, 60, !vm.busy, hint = "Ví dụ: Bé đi chợ") { edit(draft.copy(title = it)) }
+            }
+            ComposerStep(2, "Đoạn đọc") {
+                LessonField("Đoạn đọc", draft.passage, 600, !vm.busy, minLines = 4, hint = "Gõ đoạn văn ngắn 2–4 câu") {
+                    edit(draft.copy(passage = it))
+                }
+            }
+            ComposerStep(3, "Câu hỏi") {
+                draft.questions.forEachIndexed { index, question ->
+                    key(question.id) {
+                        fun update(updated: DraftQuestion) {
+                            edit(draft.copy(questions = draft.questions.map { if (it.id == question.id) updated else it }))
                         }
-                        if (question.duplicates) Text("Các đáp án cần khác nhau.", color = Danger)
-                        if (draft.questions.size > 1) {
-                            SecondaryButton("Bỏ câu hỏi ${index + 1}", enabled = !vm.busy) {
-                                edit(draft.copy(questions = draft.questions.filterNot { it.id == question.id }))
+                        AdultPanel(outline = Line) {
+                            Text("Câu hỏi ${index + 1}", style = MaterialTheme.typography.titleMedium, color = Ink)
+                            LessonField("Câu hỏi", question.prompt, 240, !vm.busy, minLines = 2) { update(question.copy(prompt = it)) }
+                            LessonField("Đáp án đúng", question.answer, 120, !vm.busy) { update(question.copy(answer = it)) }
+                            LessonField("Đáp án nhiễu 1", question.distractor, 120, !vm.busy) { update(question.copy(distractor = it)) }
+                            LessonField("Đáp án nhiễu 2 (tuỳ chọn)", question.secondDistractor, 120, !vm.busy) {
+                                update(question.copy(secondDistractor = it))
+                            }
+                            if (question.duplicates) Text("Các đáp án cần khác nhau.", color = Danger)
+                            if (draft.questions.size > 1) {
+                                AdultFlatButton("Bỏ câu hỏi ${index + 1}", enabled = !vm.busy) {
+                                    edit(draft.copy(questions = draft.questions.filterNot { it.id == question.id }))
+                                }
                             }
                         }
                     }
                 }
-            }
-            if (draft.questions.size < 3) {
-                SecondaryButton("Thêm câu hỏi", enabled = !vm.busy) {
-                    edit(draft.copy(questions = draft.questions + DraftQuestion(answerPosition = draft.questions.size)))
+                if (draft.questions.size < 3) {
+                    AdultFlatButton("Thêm câu hỏi", enabled = !vm.busy) {
+                        edit(draft.copy(questions = draft.questions + DraftQuestion(answerPosition = draft.questions.size)))
+                    }
                 }
             }
             PracticePreview(draft)
         }
         if (!keyboardVisible) {
             AdultPageFooter {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PrimaryButton(if (vm.busy) "Đang lưu…" else "Lưu và giao", Modifier.weight(1f),
-                        enabled = !vm.busy && canSave) { save(true) }
-                    SecondaryButton("Lưu nháp", Modifier.widthIn(min = 104.dp, max = 116.dp),
-                        enabled = !vm.busy, minHeight = 44.dp) { save(false) }
-                }
+                PrimaryButton(if (vm.busy) "Đang lưu…" else "Lưu và giao cho con", enabled = !vm.busy && canSave) { save(true) }
+                AdultFlatButton("Lưu nháp", enabled = !vm.busy) { save(false) }
             }
         }
     }
@@ -415,15 +431,28 @@ internal fun PracticeLessonEditor(
 }
 
 @Composable
+private fun ComposerStep(number: Int, title: String, content: @Composable ColumnScope.() -> Unit) {
+    AdultPanel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(28.dp).background(Yel, CircleShape).border(1.dp, Ink, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Text(number.toString(), style = MaterialTheme.typography.labelLarge, color = Ink)
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
+        }
+        content()
+    }
+}
+
+@Composable
 private fun PracticePreview(draft: PracticeDraft) {
     val readingStyle = LearnText.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize,
         lineHeight = MaterialTheme.typography.bodyLarge.lineHeight)
-    InfoCard(color = Sky, outline = Line) {
+    AdultPanel(color = Color(0xFFFFF6D6), outline = Line) {
         Text("Con sẽ thấy", style = MaterialTheme.typography.titleSmall, color = Ink)
         if (draft.title.isNotBlank()) Text(draft.title.replace('\u00b7', ','), style = readingStyle, color = Ink)
         if (draft.passage.isBlank()) {
-            Text("Ví dụ", style = MaterialTheme.typography.labelMedium, color = Muted)
-            Text("Lan mang ô đến trường.", style = readingStyle, color = Muted, fontStyle = FontStyle.Italic)
+            Text("Đoạn đọc sẽ hiện ở đây.", style = readingStyle, color = Muted)
         } else {
             Text(draft.passage.replace('\u00b7', ','), style = readingStyle, color = Ink)
         }
@@ -443,6 +472,7 @@ private fun LessonField(
     maxLength: Int,
     enabled: Boolean,
     minLines: Int = 1,
+    hint: String? = null,
     onChange: (String) -> Unit
 ) {
     val requester = remember { BringIntoViewRequester() }
@@ -454,18 +484,21 @@ private fun LessonField(
             requester.bringIntoView()
         }
     }
+    if (hint == null) Text(label, style = MaterialTheme.typography.labelMedium, color = Ink)
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.take(maxLength)) },
         modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester)
-            .onFocusChanged { focused = it.isFocused },
-        label = { Text(label) },
+            .onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
+        placeholder = { if (hint != null) Text(hint, color = Muted) },
         enabled = enabled,
         singleLine = minLines == 1,
         shape = ControlShape,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White
+            focusedContainerColor = Card,
+            unfocusedContainerColor = Card,
+            unfocusedBorderColor = Ink,
+            focusedBorderColor = Org
         ),
         minLines = minLines,
         maxLines = minLines + 3

@@ -11,24 +11,24 @@ internal fun assessmentToday(): String = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Mi
 
 private val AssessmentDateFormat = DateTimeFormatter.ofPattern("d/M/yyyy")
 
-internal fun assessmentDateLabel(assessedOn: String?): String {
+internal fun assessmentDateLabel(assessedOn: String?, prefix: String = "Lần gần nhất "): String {
     if (assessedOn.isNullOrBlank()) return "Chưa rõ ngày"
     return try {
-        "Lần gần nhất ${LocalDate.parse(assessedOn).format(AssessmentDateFormat)}"
+        "$prefix${LocalDate.parse(assessedOn).format(AssessmentDateFormat)}"
     } catch (_: DateTimeParseException) {
         "Chưa rõ ngày"
     }
 }
 
-internal enum class Focus(val title: String) {
-    WORD("Đọc tiếng và từ"),
-    FLUENCY("Đọc theo cụm"),
-    MEANING("Hiểu điều con đọc")
+internal enum class Focus(val title: String, val description: String) {
+    WORD("Đọc tiếng", "Ghép âm, vần và dấu thanh để đọc tiếng mới."),
+    FLUENCY("Đọc trôi chảy", "Nghe mẫu, đọc theo từng cụm rồi tự đọc câu mới."),
+    MEANING("Hiểu điều con đọc", "Học từ mới, nghe truyện và tìm câu giúp trả lời câu hỏi.")
 }
 
 internal enum class Skill(val title: String) {
-    WORD("Đọc tiếng"), FLUENCY("Đọc theo cụm"), VOCAB("Hiểu từ"),
-    LISTEN("Nghe hiểu"), READ("Tự đọc hiểu")
+    WORD("Đọc tiếng"), FLUENCY("Đọc trôi chảy"), VOCAB("Hiểu từ mới"),
+    LISTEN("Nghe hiểu"), READ("Đọc hiểu")
 }
 
 internal enum class Observation(val label: String) {
@@ -63,8 +63,11 @@ internal data class ReadingPlan(
     val practice: Observation? = null,
     val practiceCount: Int = 0,
     val followUp: List<Observation> = emptyList(),
-    val assessedOn: String? = null
-)
+    val assessedOn: String? = null,
+    val baselineOn: String? = null
+) {
+    fun baselineDate(): String? = baselineOn ?: assessedOn.takeIf { followUp.isEmpty() }
+}
 
 internal data class Evidence(val independent: Int, val observed: Int, val assisted: Int) {
     val needsHelp get() = observed == 2 && independent == 0
