@@ -13,7 +13,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -21,6 +23,7 @@ import org.json.JSONObject
 import retrofit2.HttpException
 import vn.edu.uet.learning.data.*
 import vn.edu.uet.learning.ui.adult.localPathSummary
+import vn.edu.uet.learning.ui.path.OpenPathSession
 import vn.edu.uet.learning.ui.path.PathContentLoader
 import vn.edu.uet.learning.ui.path.PathStore
 
@@ -30,6 +33,8 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private var appContext: Context? = null
     private var pathWorker: Job? = null
     private var drawnPathScope: String? = null
+    private val pathDownloadAttempt = MutableStateFlow<String?>(null)
+    internal var openPathSession by mutableStateOf<OpenPathSession?>(null)
     private val syncSignal = Channel<Unit>(Channel.CONFLATED)
     private var pathServer: String? = null
     internal val readingPathKey: String?
@@ -101,6 +106,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         if (scope != readingPathKey || isTeacher) return
         val context = appContext ?: return
         val client = api ?: return
+        if (drawnPathScope != scope) pathDownloadAttempt.value = null
         drawnPathScope = scope
         if (pathWorker?.isActive == true) {
             syncSignal.trySend(Unit)
@@ -122,20 +128,40 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
                 }
                 for ((id, storageKey) in scopes) {
                     if (id == current && storageKey != drawnPathScope) continue
-                    val downloadNeeded = id == current && downloaded != id
-                    val (downloadedNow, uploadedNow) = withContext(Dispatchers.IO) {
-                        val received = downloadNeeded && optionalRequest { sync.download(id, storageKey); true } == true
-                        val sentState = optionalRequest { sync.uploadState(id, storageKey) } == true
-                        val sentResults = optionalRequest { sync.uploadResults(id, storageKey) } == true
-                        received to (sentState || sentResults)
+                    val downloadNeeded = id == current && (downloaded != id || pathDownloadAttempt.value != storageKey)
+                    if (downloadNeeded && pathDownloadAttempt.value == storageKey) pathDownloadAttempt.value = null
+                    val downloadedNow = downloadNeeded && withContext(Dispatchers.IO) {
+                        optionalRequest { sync.download(id, storageKey); true } == true
+                    }
+                    if (downloadNeeded && readingPathKey == storageKey && drawnPathScope == storageKey) {
+                        pathDownloadAttempt.value = storageKey
                     }
                     if (downloadedNow) downloaded = id
+                    val uploadedNow = withContext(Dispatchers.IO) {
+                        val sentState = optionalRequest { sync.uploadState(id, storageKey) } == true
+                        val sentResults = optionalRequest { sync.uploadResults(id, storageKey) } == true
+                        sentState || sentResults
+                    }
                     if ((downloadedNow || uploadedNow) && profile?.id == id) pathSummaryRevision++
                 }
                 // Retry persisted work even if no local changes arrive after connectivity returns.
                 withTimeoutOrNull(15_000L) { syncSignal.receive() }
             }
         }
+    }
+
+    internal suspend fun awaitInitialPathDownload(scope: String) {
+        if (scope != readingPathKey || api == null || appContext == null || isTeacher) return
+        if (pathDownloadAttempt.value == scope) return
+        startPathSync(scope)
+        withTimeoutOrNull(1_500L) { pathDownloadAttempt.first { it == scope } }
+    }
+
+    private fun clearPathSelection() {
+        drawnPathScope = null
+        pathDownloadAttempt.value = null
+        openPathSession = null
+        syncSignal.trySend(Unit)
     }
 
     internal suspend fun loadPathSummary(
@@ -233,7 +259,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         val client = api ?: return@run
         clearDraft()
         lockAdult()
-        if (profile?.id != p.id) drawnPathScope = null
+        if (profile?.id != p.id) clearPathSelection()
         profile = p
         saved["profileId"] = p.id
         progress = null
@@ -346,7 +372,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun closeStudent() { if (!busy) { student = null; studentProgress = null; error = null } }
     fun switchProfile() {
         if (busy) return
-        drawnPathScope = null
+        clearPathSelection()
         clearDraft(); lockAdult(); saved.remove<String>("profileId"); profile = null; practiceLessons = emptyList(); practiceAuthoring = emptyList(); progress = null; settings = null; error = null
     }
     fun openLesson(item: Lesson) {
@@ -455,7 +481,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun logout() {
         if (busy) return
         pathWorker?.cancel()
-        drawnPathScope = null
+        clearPathSelection()
         clearDraft(); lockAdult(); saved.remove<String>("profileId"); saved.remove<String>("profileAccount")
         api = null; loggedIn = false
         profiles = emptyList(); lessons = emptyList(); practiceLessons = emptyList(); practiceAuthoring = emptyList(); profile = null; progress = null; error = null

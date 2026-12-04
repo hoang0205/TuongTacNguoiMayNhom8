@@ -47,12 +47,10 @@ internal object Motion {
     const val ScreenMillis = 240
     const val PressMillis = 90
     const val CelebrationMillis = 700
-    const val GardenMillis = 24_000
     const val CloudInflateMillis = 500
     const val CloudDeflateMillis = 150
     const val CloudFlightMillis = 760
     const val CloudJumpMillis = 155
-    const val CloudSpeechMillis = 1_650
     const val CardStaggerMillis = 45
     const val PressedScale = .96f
 

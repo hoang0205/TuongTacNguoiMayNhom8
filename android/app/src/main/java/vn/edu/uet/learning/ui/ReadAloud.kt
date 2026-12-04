@@ -107,10 +107,11 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         rate: Float,
         voice: String?,
         lesson: Boolean,
-        onPlayback: ((Boolean) -> Unit)? = null
+        onPlayback: ((Boolean) -> Unit)? = null,
+        interruptLesson: Boolean = false
     ): Boolean {
         if (clips.isEmpty()) return false
-        if (!lesson && reading) {
+        if (!lesson && reading && !interruptLesson) {
             queuedMay = { playClips(clips, rate, voice, lesson = false, onPlayback = onPlayback) }
             return true
         }
