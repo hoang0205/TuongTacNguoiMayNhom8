@@ -1,21 +1,27 @@
 package vn.edu.uet.learning.ui.path
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -25,37 +31,37 @@ import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.components.*
 
 @Composable
-private fun StoryIllustration(
-    story: PathStory,
-    height: Dp,
-    picture: StoryPicture? = story.pictures.firstOrNull(),
-    modifier: Modifier = Modifier
-) {
-    val resource = pathPictureResource(picture?.picture)
-    val shape = RoundedCornerShape(18.dp)
+private fun StoryIllustration(story: PathStory, height: Dp, pictureKey: String? = sessionStoryPicture(story.id)) {
     Box(
-        modifier.fillMaxWidth().height(height).clip(shape).background(Sky).border(2.dp, Ink, shape),
+        Modifier.fillMaxWidth().sessionSurface(Sky, CardShape, shadowX = 4.dp, shadowY = 4.dp)
+            .height(height).clip(CardShape).padding(2.5.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (resource != 0) {
-            PathIllustrationImage(resource, picture?.word, Modifier.fillMaxSize())
-        } else {
+        SessionPictureArt(pictureKey, story.title, Modifier.fillMaxSize()) {
             SessionStoryVignette(story.id, Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun PageDots(count: Int, current: Int, label: String) {
+private fun PageDots(count: Int, current: Int, label: String, onSelect: ((Int) -> Unit)? = null) {
     Row(
         Modifier.semantics { contentDescription = "$label ${current + 1} trên $count" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.Center
     ) {
         repeat(count) { index ->
             Box(
-                Modifier.size(9.dp).background(if (index == current) Org else Soft, CircleShape)
-                    .border(1.dp, if (index == current) OrgDark else Line, CircleShape)
-            )
+                Modifier.size(if (count > 5) 40.dp else 56.dp, 48.dp).then(
+                    if (onSelect != null) Modifier.selectable(selected = index == current, onClick = { onSelect(index) })
+                    else Modifier
+                ),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(13.dp).background(if (index == current) Yel else Card, CircleShape)
+                        .border(2.dp, Ink, CircleShape)
+                )
+            }
         }
     }
 }
@@ -81,52 +87,56 @@ internal fun WordCardsExercise(
 
     val reportSample = LocalPetSample.current
     val nextQuestion = LocalPetNextQuestion.current
-    SideEffect { reportSample(PetPrompt("Nghe từ mẫu", item.word)) }
+    SideEffect { reportSample(item.word) }
+    fun openWord(page: Int) {
+        if (page != index) {
+            playEffect(Effect.FLIP)
+            index = page
+            nextQuestion(keyWords[page].word)
+        }
+    }
     ExerciseFrame(
         title = "Từ trong truyện",
         instructionText = null,
-        hint = "Con nghe nghĩa của từ nhé.",
+        hint = "Chạm loa để nghe nghĩa.",
         footer = {
-            PrimaryButton(if (index < keyWords.lastIndex) "Từ tiếp theo" else "Tiếp") {
-                if (index < keyWords.lastIndex) {
-                    playEffect(Effect.FLIP)
-                    index++
-                    nextQuestion(keyWords[index].word)
-                } else {
-                    onComplete()
-                }
+            SessionPrimaryButton(if (index < keyWords.lastIndex) "Từ tiếp theo" else "Tiếp") {
+                if (index < keyWords.lastIndex) openWord(index + 1) else onComplete()
             }
-        }
+        },
+        bottom = { PageDots(keyWords.size, index, "Thẻ từ", ::openWord) }
     ) {
         InkCard {
-            val picture = story.pictures.firstOrNull { it.word.equals(item.word, ignoreCase = true) }
-                ?: story.pictures.firstOrNull()
-            StoryIllustration(story, 96.dp, picture)
+            val pictureKey = if (story.id == "chiec-o" && index == 0) "cong_truong" else sessionStoryPicture(story.id)
+            StoryIllustration(story, 90.dp, pictureKey)
             Text(
-                item.word, Modifier.fillMaxWidth(), style = LearnText, fontSize = size.prompt * 1.4f,
+                item.word, Modifier.fillMaxWidth(), style = LearnText, fontSize = size.prompt * (39f / 23f),
                 lineHeight = size.promptLine * 1.4f, textAlign = TextAlign.Center
             )
-            Text(item.meaning, style = LearnText, fontSize = size.body, lineHeight = size.bodyLine)
+            Text(
+                item.meaning, Modifier.fillMaxWidth(), style = LearnText,
+                fontSize = size.body * 1.1f, lineHeight = size.bodyLine, textAlign = TextAlign.Center
+            )
+            if (showExample) {
+                Text(item.example, Modifier.fillMaxWidth(), style = LearnText,
+                    fontSize = size.body, lineHeight = size.bodyLine, textAlign = TextAlign.Center)
+            }
+            if (showQuestion) {
+                Text(item.ask, Modifier.fillMaxWidth(), style = LearnText,
+                    fontSize = size.body, lineHeight = size.bodyLine, textAlign = TextAlign.Center)
+            }
         }
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PathActionBtn("Nghe nghĩa", clickEffect = Effect.TAP, modifier = Modifier.weight(1f).fillMaxHeight()) { speak(item.meaning) }
-            PathActionBtn("Ví dụ", clickEffect = Effect.FLIP, modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SessionAudioButton("Nghe nghĩa", Modifier.weight(1f).fillMaxHeight()) { speak("${item.word}. ${item.meaning}") }
+            SessionAudioButton("Ví dụ", Modifier.weight(1f).fillMaxHeight()) {
                 showExample = true
                 speak(item.example)
             }
-            PathActionBtn("Nghe câu hỏi", clickEffect = Effect.FLIP, modifier = Modifier.weight(1f).fillMaxHeight()) {
+        }
+        if (showExample) {
+            SessionAudioButton("Nghe câu hỏi") {
                 showQuestion = true
                 speak(item.ask)
-            }
-        }
-        PageDots(keyWords.size, index, "Thẻ từ")
-        if (showExample || showQuestion) {
-            InfoCard(color = Card, outline = Line) {
-                if (showExample) Text(item.example, style = LearnText, fontSize = size.body, lineHeight = size.bodyLine)
-                if (showQuestion) Text(item.ask, style = LearnText, fontSize = size.body, lineHeight = size.bodyLine)
             }
         }
     }
@@ -147,6 +157,8 @@ internal fun MatchPicturesExercise(
     var matchedWords by rememberSaveable(storyId) { mutableStateOf(arrayListOf<String>()) }
     var mistakes by rememberSaveable(storyId) { mutableIntStateOf(0) }
     var wrongWord by rememberSaveable(storyId) { mutableStateOf<String?>(null) }
+    var wrongPicture by remember(storyId) { mutableStateOf<String?>(null) }
+    val motion = rememberMotionEnabled()
     var expectedWord by rememberSaveable(storyId) { mutableStateOf<String?>(null) }
     var feedback by rememberSaveable(storyId) { mutableStateOf<String?>(null) }
 
@@ -155,15 +167,38 @@ internal fun MatchPicturesExercise(
         title = "Nối từ với tranh",
         instructionText = instruction,
         hint = "Chạm thẻ từ, rồi chạm tranh.",
-        footer = when {
-            allDone -> ({
+        footer = {
+            if (allDone) {
                 ExerciseFeedback(correct = true) {
                     val mistake = expectedWord?.let { ExerciseMistake("story", it, wrongWord) }
                     onComplete(if (mistakes == 0) Observation.YES else Observation.HELP, mistake)
                 }
-            })
-            feedback != null -> ({ ExerciseFeedback(false, feedback.orEmpty()) })
-            else -> null
+            } else {
+                SessionPrimaryButton("Tiếp", enabled = false) {}
+            }
+        },
+        bottom = {
+            feedback?.let { MayBubble(it, showMay = false) }
+            pictures.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { item ->
+                        val isMatched = item.word in matchedWords
+                        PathActionBtn(
+                            text = item.word,
+                            selected = selectedWord == item.word,
+                            correct = isMatched,
+                            enabled = !isMatched,
+                            dimmed = isMatched,
+                            readingText = true,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            selectedWord = item.word
+                            feedback = null
+                            speak(item.word)
+                        }
+                    }
+                }
+            }
         }
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -172,46 +207,69 @@ internal fun MatchPicturesExercise(
                 shuffledPictures.chunked(2).forEach { row ->
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         row.forEach { pic ->
                             val isMatched = pic.word in matchedWords
-                            val resource = pathPictureResource(pic.picture)
-                            InkCard(
-                                modifier = Modifier.width(cardWidth),
-                                color = if (isMatched) GrnBg else Card,
-                                enabled = !isMatched,
-                                onClick = {
-                                    val currentWord = selectedWord
-                                    if (currentWord == null) {
-                                        feedback = "Chọn một từ trước nhé."
-                                    } else if (currentWord == pic.word) {
-                                        matchedWords = ArrayList(matchedWords).apply { add(pic.word) }
-                                        selectedWord = null
-                                        feedback = null
-                                        effect(Effect.MATCH)
-                                    } else {
-                                        if (wrongWord == null) {
-                                            wrongWord = currentWord
-                                            expectedWord = pic.word
-                                        }
-                                        mistakes++
-                                        feedback = "Con thử tranh khác nhé."
-                                        effect(Effect.RETRY)
-                                    }
+                            val shake = remember { Animatable(0f) }
+                            LaunchedEffect(mistakes, wrongPicture, isMatched, motion) {
+                                shake.snapTo(0f)
+                                if (motion && !isMatched && wrongPicture == pic.word) {
+                                    shake.animateTo(0f, keyframes {
+                                        durationMillis = 280
+                                        -5f at 55
+                                        5f at 115
+                                        -3f at 180
+                                        2f at 230
+                                    })
                                 }
+                            }
+                            Box(
+                                Modifier.width(cardWidth)
+                                    .graphicsLayer { translationX = shake.value.dp.toPx() }
+                                    .semantics { if (isMatched) stateDescription = "Đã nối đúng" }
+                                    .bookClickable(enabled = !isMatched) {
+                                        val currentWord = selectedWord
+                                        if (currentWord == null) {
+                                            feedback = "Chọn một từ trước nhé."
+                                        } else if (currentWord == pic.word) {
+                                            matchedWords = ArrayList(matchedWords).apply { add(pic.word) }
+                                            selectedWord = null
+                                            feedback = null
+                                            effect(Effect.MATCH)
+                                        } else {
+                                            if (wrongWord == null) {
+                                                wrongWord = currentWord
+                                                expectedWord = pic.word
+                                            }
+                                            mistakes++
+                                            wrongPicture = pic.word
+                                            feedback = "Con thử tranh khác nhé."
+                                            effect(Effect.RETRY)
+                                        }
+                                    }.sessionSurface(if (isMatched) GrnBg else Sky)
+                                    .heightIn(min = 90.dp).padding(2.5.dp)
                             ) {
                                 Box(
-                                    Modifier.fillMaxWidth().height(72.dp).clip(ControlShape).background(Sky),
+                                    Modifier.fillMaxWidth().height(86.dp).clip(ControlShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (resource != 0) {
-                                        PathIllustrationImage(resource, "Tranh ${pic.word}", Modifier.fillMaxSize())
-                                    } else {
-                                        Text(pic.word, style = LearnText, fontSize = size.body)
+                                    Box(
+                                        Modifier.matchParentSize().alpha(if (isMatched) .45f else 1f),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        SessionPictureArt(pic.picture, "Tranh ${pic.word}", Modifier.fillMaxSize()) {
+                                            Text(pic.word, style = LearnText, fontSize = size.body, textAlign = TextAlign.Center)
+                                        }
                                     }
                                     if (isMatched) {
-                                        LineIcon(Mark.CHECK, Modifier.align(Alignment.TopEnd).size(22.dp), Grn)
+                                        Box(
+                                            Modifier.align(Alignment.TopEnd).padding(3.dp)
+                                                .size(23.dp).background(GrnBg, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            LineIcon(Mark.CHECK, Modifier.size(18.dp), Grn)
+                                        }
                                         Text(
                                             pic.word,
                                             Modifier.align(Alignment.BottomCenter).background(Card, ControlShape)
@@ -223,25 +281,9 @@ internal fun MatchPicturesExercise(
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-        pictures.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { item ->
-                    val isMatched = item.word in matchedWords
-                    PathActionBtn(
-                        text = item.word,
-                        selected = selectedWord == item.word || isMatched,
-                        correct = isMatched,
-                        enabled = !isMatched,
-                        readingText = true,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        selectedWord = item.word
-                        feedback = null
-                        speak(item.word)
+                        if (row.size == 1) {
+                            Box(Modifier.width(cardWidth).sessionSurface(Sky, shadowX = 0.dp, shadowY = 0.dp).height(90.dp))
+                        }
                     }
                 }
             }
@@ -259,7 +301,7 @@ internal fun StoryListeningExercise(
 ) {
     ExerciseFrame(
         story.title, instruction, "Con nghe truyện nhé.",
-        footer = { SecondaryButton("Tiếp", minHeight = 56.dp, onClick = onComplete) }
+        footer = { SessionPrimaryButton("Tiếp", onClick = onComplete) }
     ) {
         ListeningPassage(story, size, speak)
     }
@@ -269,7 +311,7 @@ internal fun StoryListeningExercise(
 private fun ListeningPassage(story: PathStory, size: TextSize, speak: (String) -> Unit) {
     var activeSentence by remember { mutableIntStateOf(-1) }
     var playing by remember { mutableStateOf(false) }
-    val overlayOpen = LocalSessionOverlay.current
+    val overlayOpen = LocalSessionPlaybackBlocked.current
     LaunchedEffect(playing, overlayOpen) {
         if (overlayOpen) {
             activeSentence = -1
@@ -285,14 +327,7 @@ private fun ListeningPassage(story: PathStory, size: TextSize, speak: (String) -
         }
     }
 
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        StoryIllustration(story, 92.dp, modifier = Modifier.weight(1f))
-        SessionAudioButton("Nghe cả bài") { playing = true }
-    }
+    StoryIllustration(story, 168.dp)
     StoryPassageCard {
         story.sentences.forEachIndexed { index, sentence ->
             PassageSentence(sentence, size, if (activeSentence == index) Yel else Card) {
@@ -302,13 +337,14 @@ private fun ListeningPassage(story: PathStory, size: TextSize, speak: (String) -
             }
         }
     }
+    SessionAudioButton("Nghe cả bài") { playing = true }
 }
 
 @Composable
 private fun StoryPassageCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(Card, CardShape).border(2.dp, Ink, CardShape)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().background(Card, ControlShape).border(2.5.dp, Ink, ControlShape)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         content = content
     )
 }
@@ -318,15 +354,16 @@ private fun PassageSentence(
     sentence: String,
     size: TextSize,
     color: Color,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).bookClickable(onClick = onClick)
-            .clip(shape).background(color).padding(horizontal = 4.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().heightIn(min = if (compact) 36.dp else 48.dp).bookClickable(onClick = onClick)
+            .clip(shape).background(color).padding(horizontal = 5.dp, vertical = 3.dp),
         contentAlignment = Alignment.CenterStart
     ) {
-        Text(sentence, style = LearnText, fontSize = size.body, lineHeight = size.bodyLine)
+        Text(sentence, style = LearnText, fontSize = size.body * 1.05f, lineHeight = size.bodyLine * .86f)
     }
 }
 
@@ -336,8 +373,6 @@ internal fun StoryQuestionsExercise(
     mode: StoryMode,
     focus: FocusStrand,
     question: StoryQuestion,
-    questionIndex: Int,
-    totalQuestions: Int,
     listenBeforeQuestion: Boolean,
     instructions: Map<String, String>,
     size: TextSize,
@@ -357,23 +392,24 @@ internal fun StoryQuestionsExercise(
     var evidenceHintShown by rememberSaveable(question.id) { mutableStateOf(false) }
 
     val reportSample = LocalPetSample.current
-    val sample = if (listeningIntro) PetPrompt("Nghe lại truyện", story.sentences.joinToString(" "))
-    else PetPrompt("Nghe câu hỏi", question.prompt)
+    val sample = if (listeningIntro) story.sentences.joinToString(" ")
+    else question.prompt
     SideEffect { reportSample(sample) }
 
     val title = when {
         review -> "Ôn câu hỏi truyện"
-        mode == StoryMode.READ -> "Đọc và trả lời"
-        else -> "Nghe và trả lời"
+        mode == StoryMode.READ -> "Tìm câu trong truyện"
+        else -> "Câu hỏi truyện"
     }
 
     if (listeningIntro) {
         ExerciseFrame(
             title, instructions["H12"], "Con nghe truyện trước nhé.",
-            footer = { PrimaryButton("Đến câu hỏi") { listeningIntro = false } }
+            footer = { SessionPrimaryButton("Đến câu hỏi") { listeningIntro = false } }
         ) {
-            Text(story.title, style = LearnText, fontSize = size.prompt, textAlign = TextAlign.Center)
-            ListeningPassage(story, size, speak)
+            StoryIllustration(story, 168.dp)
+            Text(story.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+            SessionSpeaker("Nghe truyện", large = true, primary = false) { speak(story.sentences.joinToString(" ")) }
         }
         return
     }
@@ -384,6 +420,7 @@ internal fun StoryQuestionsExercise(
         mistakes == 1 && !answerDone -> instructions["H14"]
         else -> null
     }
+    val spokenQuestion = (listOf(question.prompt) + question.options).joinToString(". ")
     val hasResult = answerDone && (!requiresEvidenceTap || evidenceTapped)
     val mistake = eliminated.firstOrNull()?.let {
         ExerciseMistake("story", question.options[question.answer], question.options[it])
@@ -396,15 +433,65 @@ internal fun StoryQuestionsExercise(
                 hasResult && finalObs == Observation.NO ->
                     ExerciseFeedback(false, "Mây nhắc con nhé.") { onComplete(finalObs ?: Observation.YES, mistake) }
                 hasResult -> ExerciseFeedback(correct = true) { onComplete(finalObs ?: Observation.YES, mistake) }
-                awaitingEvidence && evidenceHintShown -> ExerciseFeedback(false, "Chạm câu tô vàng nhé.")
                 !answerDone && mistakes > 0 -> ExerciseFeedback(false, "Thử lại nhé, con.")
-                !answerDone && requiresEvidenceTap -> PrimaryButton("Tiếp", enabled = false) {}
+                requiresEvidenceTap -> SessionPrimaryButton("Tiếp", enabled = false) {}
             }
+        },
+        bottom = {
+            val columns = when {
+                question.options.any { it.length >= 8 } -> 1
+                question.options.size == 4 -> 2
+                else -> 3
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                question.options.withIndex().toList().chunked(columns).forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { (index, option) ->
+                            val isRightShown = answerDone && index == question.answer
+                            PathActionBtn(
+                                text = option,
+                                textStyle = LearnText.copy(fontSize = size.prompt, lineHeight = size.promptLine),
+                                minHeightDp = 56,
+                                selected = isRightShown,
+                                correct = isRightShown,
+                                wrong = index in eliminated,
+                                enabled = !answerDone && index !in eliminated,
+                                dimmed = index in eliminated,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                if (index == question.answer) {
+                                    effect(Effect.CORRECT)
+                                    answerDone = true
+                                    finalObs = if (mistakes == 0) Observation.YES else Observation.HELP
+                                } else {
+                                    mistakes++
+                                    effect(Effect.RETRY)
+                                    eliminated = eliminated + index
+                                    if (mistakes == 1) {
+                                        speak(story.sentences[question.evidence])
+                                    } else {
+                                        answerDone = true
+                                        finalObs = Observation.NO
+                                        speak(question.explain)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (awaitingEvidence) {
+                MayBubble(if (evidenceHintShown) "Con tìm câu khác nhé." else "Chạm câu cho biết đáp án.", showMay = false)
+            }
+            if (hasResult && finalObs == Observation.NO) MayBubble(question.explain, showMay = false)
         }
     ) {
         if (mode == StoryMode.READ) {
             if (focus == FocusStrand.M1) {
-                SecondaryButton("Nghe cả bài") { speak(story.sentences.joinToString(" ")) }
+                SessionAudioButton("Nghe cả bài") { speak(story.sentences.joinToString(" ")) }
             }
             StoryPassageCard {
                 story.sentences.forEachIndexed { index, sentence ->
@@ -414,7 +501,7 @@ internal fun StoryQuestionsExercise(
                         isEvidenceTarget && mistakes >= 1 -> Yel
                         else -> Card
                     }
-                    PassageSentence(sentence, size, color) {
+                    PassageSentence(sentence, size, color, compact = true) {
                         if (awaitingEvidence) {
                             if (isEvidenceTarget) {
                                 effect(Effect.CORRECT)
@@ -434,81 +521,16 @@ internal fun StoryQuestionsExercise(
                     question.prompt, Modifier.weight(1f), style = LearnText,
                     fontSize = size.prompt, lineHeight = size.promptLine
                 )
-                SessionSpeaker("Nghe câu hỏi") { speak(question.prompt) }
+                SessionSpeaker("Nghe câu hỏi") { speak(spokenQuestion) }
             }
         } else {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StoryIllustration(story, 96.dp, modifier = Modifier.weight(1f))
-                SessionSpeaker("Nghe câu hỏi", large = true, primary = !answerDone) { speak(question.prompt) }
+            StoryIllustration(story, 90.dp)
+            SessionAudioButton("Nghe câu hỏi") { speak(spokenQuestion) }
+            if (mistakes > 0 && !answerDone) {
+                val sentence = story.sentences[question.evidence]
+                StimulusCard(sentence, size)
             }
         }
-
-        Spacer(Modifier.weight(1f))
-        val columns = when {
-            question.options.any { it.length > 20 } -> 1
-            question.options.size == 4 -> 2
-            else -> 3
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            question.options.withIndex().toList().chunked(columns).forEach { row ->
-                Row(
-                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    row.forEach { (index, option) ->
-                        val isRightShown = answerDone && index == question.answer
-                        PathActionBtn(
-                            text = option,
-                            textStyle = LearnText.copy(fontSize = size.body, lineHeight = size.bodyLine),
-                            minHeightDp = 56,
-                            selected = isRightShown,
-                            correct = isRightShown,
-                            wrong = !answerDone && index == eliminated.lastOrNull(),
-                            enabled = !answerDone && index !in eliminated,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        ) {
-                            if (index == question.answer) {
-                                effect(Effect.CORRECT)
-                                answerDone = true
-                                finalObs = if (mistakes == 0) Observation.YES else Observation.HELP
-                            } else {
-                                mistakes++
-                                effect(Effect.RETRY)
-                                eliminated = eliminated + index
-                                if (mistakes == 1) {
-                                    speak(story.sentences[question.evidence])
-                                } else {
-                                    answerDone = true
-                                    finalObs = Observation.NO
-                                    speak(question.explain)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (mode == StoryMode.LISTEN && mistakes > 0 && !answerDone) {
-            val sentence = story.sentences[question.evidence]
-            Row(
-                Modifier.fillMaxWidth().background(Card, ControlShape)
-                    .border(1.5.dp, Line, ControlShape).padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(sentence, Modifier.weight(1f), style = LearnText, fontSize = size.body, lineHeight = size.bodyLine)
-                SessionSpeaker("Nghe lại câu gợi ý") { speak(sentence) }
-            }
-        }
-        if (awaitingEvidence) MayBubble(instructions["H13"] ?: "Chạm câu có đáp án.")
-        if (hasResult) {
-            MayBubble(question.explain)
-        }
-        if (totalQuestions > 1) PageDots(totalQuestions, questionIndex, "Câu hỏi")
     }
 }
 
@@ -529,7 +551,17 @@ internal fun DialogicCardsExercise(
     }
     val reportSample = LocalPetSample.current
     val nextQuestion = LocalPetNextQuestion.current
-    SideEffect { reportSample(PetPrompt("Nghe câu gợi ý", prompt)) }
+    SideEffect { reportSample(prompt) }
+
+    fun goToPrompt(page: Int) {
+        if (page == index) return
+        index = page
+        asked = false
+        nextQuestion(prompts[page])
+    }
+    fun advancePrompt() {
+        if (index < prompts.lastIndex) goToPrompt(index + 1) else onComplete()
+    }
 
     ExerciseFrame(
         "Trò chuyện cùng con", null, "Con kể điều con nhớ.",
@@ -537,29 +569,30 @@ internal fun DialogicCardsExercise(
             val label = when {
                 !asked -> "Hỏi con"
                 index < prompts.lastIndex -> "Câu tiếp theo"
-                else -> "Xong"
+                else -> "Tiếp"
             }
-            PrimaryButton(label) {
+            SessionPrimaryButton(label) {
                 if (!asked) {
                     asked = true
                     speak(prompt)
-                } else if (index < prompts.lastIndex) {
-                    index++
-                    nextQuestion(prompts[index])
                 } else {
-                    onComplete()
+                    advancePrompt()
                 }
+            }
+        },
+        bottom = {
+            PageDots(prompts.size, index, "Câu hỏi", ::goToPrompt)
+            if (asked) {
+                MayBubble("Con kể theo ý mình.", showMay = false)
+            } else {
+                SecondaryButton("Bỏ qua", minHeight = 56.dp, onClick = ::advancePrompt)
             }
         }
     ) {
-        StoryIllustration(story, 152.dp)
+        StoryIllustration(story, 168.dp)
         AdultTray(title = "Người lớn hỏi con") {
-            Text(prompt, style = MaterialTheme.typography.bodyLarge, fontSize = 20.sp, lineHeight = 28.sp)
-        }
-        if (asked) MayBubble("Con kể theo ý mình.")
-        PageDots(prompts.size, index, "Câu hỏi")
-        TextButton(onClick = onComplete, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("Bỏ qua", color = Ink)
+            Text(prompt, style = MaterialTheme.typography.titleMedium, fontSize = 20.sp, lineHeight = 28.sp,
+                fontWeight = FontWeight.SemiBold)
         }
     }
 }

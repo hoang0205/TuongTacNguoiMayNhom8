@@ -8,13 +8,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import vn.edu.uet.learning.R
 import vn.edu.uet.learning.ui.components.*
 import vn.edu.uet.learning.ui.*
 
@@ -298,8 +301,6 @@ internal fun SessionScreen(
     size: TextSize,
     voiceEnabled: Boolean,
     mayEnabled: Boolean,
-    buddy: PathBuddy,
-    onPickBuddy: (PathBuddy) -> Unit,
     speak: (List<String>) -> Unit,
     stopSpeech: () -> Unit,
     effect: (Effect) -> Unit,
@@ -315,34 +316,36 @@ internal fun SessionScreen(
     val firstInStep = tasks.indexOfFirst { it.step == currentTask.step }
     val countInStep = tasks.count { it.step == currentTask.step }
     val itemInStep = safeCursor - firstInStep + 1
-    val stars = remember(state.done) { state.stars }
     var showPauseDialog by rememberSaveable { mutableStateOf(false) }
     val help = remember(currentTask, pkg) { currentTask.petHelp(pkg) }
-    var showPet by rememberSaveable(session.index, safeCursor) { mutableStateOf(false) }
+    var confirmSkip by rememberSaveable(session.index, safeCursor) { mutableStateOf(false) }
     var liveInstruction by remember(safeCursor) { mutableStateOf<String?>(null) }
-    var liveSample by remember(safeCursor) { mutableStateOf<PetPrompt?>(null) }
+    var liveSample by remember(safeCursor) { mutableStateOf<String?>(null) }
     var narrated by rememberSaveable(session.index, safeCursor) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var retry by remember(safeCursor) { mutableStateOf<Job?>(null) }
+    var petSpeaking by remember(safeCursor) { mutableStateOf(false) }
     val tryAgain = pkg.pet.getValue("encourage")
     val nextQuestion = pkg.pet.getValue("next")
     val narrationEnabled = voiceEnabled || mayEnabled
+    val say = LocalMaySpeech.current
+    val petHints = remember(help.hint, pkg) { listOf(help.hint, pkg.pet.getValue("cheer")) }
 
-    LaunchedEffect(session.index, safeCursor, narrationEnabled, showPauseDialog, showPet) {
+    LaunchedEffect(session.index, safeCursor, narrationEnabled, showPauseDialog) {
         withFrameNanos { }
-        if (narrationEnabled && !narrated && !showPet && !showPauseDialog && currentTask != SessionTask.FinishTask) {
+        if (narrationEnabled && !narrated && !showPauseDialog && currentTask != SessionTask.FinishTask) {
             narrated = true
             speak(
                 listOfNotNull(
                     liveInstruction ?: help.instruction,
-                    (liveSample ?: help.sample)?.speech,
+                    liveSample ?: help.sample,
                     if (safeCursor == 0) pkg.pet.getValue("start") else nextQuestion
                 )
             )
         }
     }
 
-    val maySpeak by rememberUpdatedState(narrationEnabled && !showPet && !showPauseDialog)
+    val maySpeak by rememberUpdatedState(narrationEnabled && !showPauseDialog)
     val speakInExercise: (String) -> Unit = { words ->
         if (maySpeak && words.isNotBlank()) {
             val feedback = retry?.takeIf { it.isActive }
@@ -358,7 +361,7 @@ internal fun SessionScreen(
                 // An exercise can supply a specific replay in the same tap.
                 delay(40)
                 retry = null
-                if (maySpeak) speak(listOfNotNull(tryAgain, (liveSample ?: help.sample)?.speech))
+                if (maySpeak) speak(listOfNotNull(tryAgain, liveSample ?: help.sample))
             }
         } else {
             effect(response)
@@ -371,7 +374,7 @@ internal fun SessionScreen(
         showPauseDialog = true
     }
 
-    BackHandler(enabled = !showPet && !showPauseDialog) { triggerPause() }
+    BackHandler(enabled = !showPauseDialog) { triggerPause() }
 
     fun recordResult(
         result: ItemResult,
@@ -404,24 +407,31 @@ internal fun SessionScreen(
         Modifier.widthIn(max = 840.dp).fillMaxSize().background(Paper)
             .statusBarsPadding().navigationBarsPadding().padding(top = 4.dp)
     ) {
-        SessionProgressBar(currentTask.step, itemInStep, countInStep, stars, ::triggerPause)
+        SessionProgressBar(currentTask.step, itemInStep, countInStep, state.stars, ::triggerPause)
 
         BookScreenTransition(
             targetState = session.index to safeCursor,
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) { (_, cursor) ->
             CompositionLocalProvider(
-                LocalSessionBuddy provides buddy,
+                LocalSessionMayHints provides petHints,
+                LocalMaySpeech provides { words, onPlayback ->
+                    if (onPlayback == null) say(words, null)
+                    else say(words) { playing ->
+                        if (playing) {
+                            retry?.cancel()
+                            retry = null
+                            narrated = true
+                        }
+                        petSpeaking = playing
+                        onPlayback(playing)
+                    }
+                },
                 LocalPetInstruction provides { liveInstruction = it },
                 LocalPetSample provides { liveSample = it },
-                LocalSessionOverlay provides (showPauseDialog || showPet),
+                LocalSessionPlaybackBlocked provides (showPauseDialog || petSpeaking),
                 LocalPetNextQuestion provides { sample ->
                     if (narrationEnabled) speak(listOfNotNull(sample, nextQuestion))
-                },
-                LocalOpenSessionHelp provides {
-                    retry?.cancel()
-                    stopSpeech()
-                    showPet = true
                 }
             ) {
                 when (val t = tasks[cursor]) {
@@ -449,8 +459,6 @@ internal fun SessionScreen(
                             mode = t.mode,
                             focus = state.focus,
                             question = t.question,
-                            questionIndex = 0,
-                            totalQuestions = 1,
                             listenBeforeQuestion = t.mode == StoryMode.LISTEN,
                             review = true,
                             instructions = pkg.instructions,
@@ -639,8 +647,6 @@ internal fun SessionScreen(
                             mode = t.effectiveMode,
                             focus = state.focus,
                             question = t.question,
-                            questionIndex = t.qIndex,
-                            totalQuestions = t.totalQ,
                             listenBeforeQuestion = t.playStoryIntro,
                             instructions = pkg.instructions,
                             size = size,
@@ -673,33 +679,32 @@ internal fun SessionScreen(
             }
         }
     }
-    if (showPet) {
-        val guide = liveInstruction ?: help.instruction
-        val sample = liveSample ?: help.sample
-        val say = LocalMaySpeech.current
-        SessionHelpSheet(
-            hint = help.hint,
-            voiceEnabled = if (sample == null) mayEnabled else voiceEnabled,
-            onReplay = { if (sample != null) speak(listOf(sample.speech)) else say(guide, null) },
-            onHint = { say(help.hint, null) },
-            onDismiss = { showPet = false },
-            onSkip = {
-                showPet = false
-                advance(state)
-            }
-        )
-    }
-
     if (showPauseDialog) {
-        SessionSheet("Nghỉ một lát nhé?", onDismiss = { showPauseDialog = false }) {
-            Text("Khi quay lại, con sẽ học tiếp từ bước này.", style = MaterialTheme.typography.bodyMedium)
-            Text("Màu của Mây", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium)
-            SessionBuddyPicker(buddy, onPickBuddy)
+        SessionSheet("Nghỉ một lát nhé?", onDismiss = {
+            confirmSkip = false
+            showPauseDialog = false
+        }) {
+            Text("Khi quay lại, con sẽ học tiếp từ bước này.", style = MaterialTheme.typography.bodyLarge)
             PrimaryButton("Học tiếp") { showPauseDialog = false }
-            SecondaryButton("Nghỉ và về lộ trình") {
+            SecondaryButton("Nghỉ và về lộ trình", minHeight = 56.dp) {
                 showPauseDialog = false
                 onUpdateState(state.copy(step = currentTask.step, stepProgress = safeCursor))
                 onExitToMap()
+            }
+            if (currentTask != SessionTask.FinishTask) {
+                TextButton(
+                    onClick = { confirmSkip = true },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("Bỏ qua bài này", color = Muted)
+                }
+            }
+        }
+        if (confirmSkip) {
+            SessionSkipConfirmation(onDismiss = { confirmSkip = false }) {
+                confirmSkip = false
+                showPauseDialog = false
+                advance(state)
             }
         }
     }
@@ -714,45 +719,30 @@ private fun SessionProgressBar(
     onPause: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        IconButton(
-            onClick = onPause, modifier = Modifier.size(44.dp).clip(ControlShape)
-                .background(Card).border(2.dp, Ink, ControlShape)
-                .semantics { contentDescription = "Nghỉ giữa buổi" }
-        ) { LineIcon(Mark.CLOSE, Modifier.size(22.dp), Ink) }
-
-        Row(
-            Modifier.weight(1f).height(18.dp).clip(CircleShape).background(Soft)
-                .border(2.dp, Ink, CircleShape).padding(2.dp)
-                .semantics { contentDescription = "Bước ${step.label}, bài $itemInStep trên $countInStep" },
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            SessionStep.entries.forEach { segment ->
-                val fill = when {
-                    segment < step || step == SessionStep.FINISH -> 1f
-                    segment == step -> itemInStep.toFloat() / countInStep
-                    else -> 0f
+        SessionCloseButton("Nghỉ giữa buổi", onPause)
+        val progressWidth = (step.ordinal + 1).toFloat() / SessionStep.entries.size
+        Box(
+            Modifier.weight(1f).height(15.dp).clip(CircleShape).background(Soft)
+                .drawBehind {
+                    drawRect(Org, size = size.copy(width = size.width * progressWidth))
+                    for (index in 1 until SessionStep.entries.size) {
+                        val x = size.width * index / SessionStep.entries.size
+                        drawLine(Ink, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                    }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight().background(Card)) {
-                    if (fill > 0f) Box(Modifier.fillMaxWidth(fill).fillMaxHeight().background(Org))
-                }
-            }
-        }
-
-        Row(
-            Modifier.height(36.dp).background(Card, CircleShape).border(2.dp, Ink, CircleShape)
-                .padding(start = 8.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .border(2.dp, Ink, CircleShape)
+                .semantics { contentDescription = "Bước ${step.label}, bài $itemInStep trên $countInStep" }
+        )
+        Box(
+            Modifier.size(36.dp).background(Card, CircleShape).border(2.dp, Ink, CircleShape)
+                .clearAndSetSemantics { contentDescription = "$stars sao của con" },
+            contentAlignment = Alignment.Center
         ) {
-            CelebrationStar(21.dp)
-            Text(
-                stars.toString(), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = "$stars sao của con" }
-            )
+            PathStar(Modifier.size(24.dp))
         }
     }
 }
@@ -767,7 +757,6 @@ internal fun SessionCompletionScreen(
     newStars: Int,
     newSticker: Boolean,
     streakMilestone: Int?,
-    buddy: PathBuddy,
     onMap: () -> Unit,
     onAdultResults: () -> Unit
 ) {
@@ -805,49 +794,61 @@ internal fun SessionCompletionScreen(
     ) {
         SessionScroll(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            padding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+            padding = PaddingValues(start = 18.dp, end = 18.dp, top = 24.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                CelebrationStar(36.dp)
-                CelebrationStar(48.dp)
-                CelebrationStar(36.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+                PathStar(Modifier.size(44.dp))
+                Box(Modifier.padding(bottom = 12.dp)) { StorybookSticker(R.drawable.st_cup_nho, Modifier.size(56.dp)) }
+                PathStar(Modifier.size(44.dp))
             }
             MayCloud(
-                modifier = Modifier.background(buddy.backdrop, CircleShape),
-                diameter = 96.dp, cheerful = true,
+                diameter = 104.dp, cheerful = true,
                 line = praiseLine, speakOnEntry = speakOnEntry
             )
             Text(
                 if (session.isInserted) "Xong buổi ôn!" else "Xong buổi ${session.baseNumber}!",
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Con đã học vần", style = MaterialTheme.typography.bodyMedium)
+                Text("Con đã học vần", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     pkg.unit(session.unitId).rhyme, style = LearnText,
-                    modifier = Modifier.background(Yel, ControlShape).border(1.5.dp, Ink, ControlShape)
-                        .padding(horizontal = 10.dp)
+                    modifier = Modifier.background(Yel, ControlShape).border(2.dp, Ink, ControlShape)
+                        .padding(horizontal = 12.dp, vertical = 2.dp)
                 )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (newStars > 0) {
-                    CompletionStat("+$newStars", "sao mới", Soft, Modifier.weight(1f)) { CelebrationStar(26.dp) }
+                    CompletionStat("+$newStars", "sao mới", Modifier.weight(1f)) { PathStar(Modifier.size(44.dp)) }
                 }
-                CompletionStat("$streak", "ngày học liền", GrnBg, Modifier.weight(1f)) { CompletionFlame(26.dp) }
+                CompletionStat("$streak", "ngày học liền", Modifier.weight(1f)) { StreakFlame(Modifier.size(44.dp), streak > 0) }
             }
-            if (milestoneMessage != null) MayBubble(milestoneMessage)
+            if (newSticker) {
+                Row(
+                    Modifier.fillMaxWidth().sessionSurface().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StorybookSticker(R.drawable.st_nhan_dan_tron, Modifier.size(48.dp))
+                    Text("Nhãn dán vần ${pkg.unit(session.unitId).rhyme}",
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (milestoneMessage != null) MayBubble(milestoneMessage, showMay = false)
         }
         Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, top = 6.dp, end = 20.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().padding(start = 3.dp, top = 6.dp, end = 3.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            PrimaryButton("Về lộ trình", onClick = onMap)
-            TextButton(onClick = onAdultResults, modifier = Modifier.heightIn(min = 48.dp)) {
-                LineIcon(Mark.LOCK, Modifier.size(18.dp), Ink)
+            SessionPrimaryButton("Về lộ trình", onClick = onMap)
+            TextButton(onClick = onAdultResults, modifier = Modifier.heightIn(min = 56.dp)) {
+                LineIcon(Mark.LOCK, Modifier.size(18.dp), Muted)
                 Spacer(Modifier.width(6.dp))
-                Text("Kết quả cho người lớn", color = Ink)
+                Text("Kết quả cho người lớn", color = Muted, textDecoration = TextDecoration.Underline,
+                    fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -857,20 +858,16 @@ internal fun SessionCompletionScreen(
 private fun CompletionStat(
     value: String,
     label: String,
-    color: Color,
     modifier: Modifier,
     icon: @Composable () -> Unit
 ) {
-    InfoCard(modifier, color = color, outline = Line) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                icon()
-                Text(value, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            }
-            Text(label, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-        }
+    Column(
+        modifier.fillMaxWidth().sessionSurface().heightIn(min = 100.dp).padding(horizontal = 6.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        icon()
+        Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = Muted, textAlign = TextAlign.Center)
     }
 }

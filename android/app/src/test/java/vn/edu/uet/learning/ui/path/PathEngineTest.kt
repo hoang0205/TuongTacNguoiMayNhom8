@@ -18,12 +18,60 @@ class PathEngineTest {
     }
 
     @Test
+    fun lateDownloadKeepsTheOpenReviewAndRetainsItsAnswerInTheSyncedPlan() {
+        val pkg = loadPackage()
+        val localReview = pkg.units.first().listenSets.first().id
+        val remoteReview = pkg.units.first().listenSets.last().id
+        val before = PathState(activeReviewIds = listOf(localReview), reviewQueue = listOf(ReviewItem(localReview, 10L, 1)))
+        val session = PathEngine.buildSessions(pkg, before).first()
+        val open = OpenPathSession("learner", session, before)
+        val remote = before.copy(
+            focus = FocusStrand.M2,
+            activeReviewIds = listOf(remoteReview),
+            reviewQueue = listOf(ReviewItem(localReview, 10L, 1), ReviewItem(remoteReview, 12L, 1))
+        )
+        val answer = ItemResult(localReview, Strand.M1, Observation.YES, transfer = false, day = 10L)
+        val answered = PathEngine.recordResult(open.state, answer, isReviewStep = true)
+            .copy(step = SessionStep.FOCUS, stepProgress = 1)
+
+        val saved = PathEngine.mergeSessionUpdate(before, answered, remote, completed = false)
+
+        assertEquals(localReview, (buildSessionTasks(pkg, open.state, open.session).first() as SessionTask.ReviewListen).item.id)
+        assertEquals(remoteReview, (buildSessionTasks(pkg, saved, session).first() as SessionTask.ReviewListen).item.id)
+        assertEquals(remote.stepProgress, saved.stepProgress)
+        assertEquals(FocusStrand.M2, saved.focus)
+        assertEquals(listOf(answer), saved.results)
+        assertEquals(13L, saved.reviewQueue.first { it.itemId == localReview }.dueDay)
+        assertTrue(saved.reviewQueue.any { it.itemId == remoteReview })
+    }
+
+    @Test
+    fun finishingTheOpenSessionPreservesProgressFromALateDownload() {
+        val pkg = loadPackage()
+        val started = PathState(activeReviewIds = emptyList())
+        val remotelyAdvanced = PathState(
+            focus = FocusStrand.M2,
+            sessionIndex = 3,
+            step = SessionStep.STORY,
+            stepProgress = 5,
+            inserted = listOf(2),
+            done = listOf(1, 2)
+        )
+
+        val finished = PathEngine.completeSession(pkg, started, today = 10L)
+        val saved = PathEngine.mergeSessionUpdate(started, finished, remotelyAdvanced, completed = true)
+
+        assertEquals(listOf(0, 1, 2), saved.done)
+        assertEquals(listOf(2), saved.inserted)
+        assertEquals(3, saved.sessionIndex)
+        assertEquals(5, saved.stepProgress)
+        assertEquals(FocusStrand.M2, saved.focus)
+    }
+
+    @Test
     fun petUsesTheCurrentExerciseAndKeepsTransferSamplesHidden() {
         val pkg = loadPackage()
         val sessions = PathEngine.buildSessions(pkg, PathState())
-        val first = sessions.first()
-        assertNotEquals(PathBuddy.preferenceKey("child", first), PathBuddy.preferenceKey("child", sessions[1]))
-        assertEquals(PathBuddy.preferenceKey("child", first), PathBuddy.preferenceKey("child", first.copy(index = 3)))
         val tasks = FocusStrand.entries.flatMap { focus ->
             sessions.flatMap { session -> buildSessionTasks(pkg, PathState(focus = focus), session) }
         }
@@ -32,7 +80,10 @@ class PathEngineTest {
             assertTrue(help.instruction.isNotBlank())
             assertTrue(help.hint.isNotBlank())
             if (task is SessionTask.ReadCheck && task.transfer) assertNull(help.sample)
-            if (task is SessionTask.Count) assertEquals(task.item.sentence, help.sample?.speech)
+            if (task is SessionTask.Count) {
+                assertEquals(task.item.sentence, help.sample)
+                assertEquals(pkg.pet.getValue("countHint"), help.hint)
+            }
         }
     }
 

@@ -15,10 +15,12 @@ internal class PathSync(private val context: Context, private val api: LearningA
     private val contentVersion = pkg.version.toString()
 
     suspend fun download(profileId: String, scope: String) {
+        val (state, metadata) = PathStore.readForSync(context, scope)
+        val cleanBeforeDownload = if (metadata.dirty) null else state ?: PathStore.load(context, scope)
         val response = api.pathState(profileId)
         if (!response.isSuccessful) throw HttpException(response)
         val remote = response.body() ?: return
-        reconcile(scope, remote)
+        reconcile(scope, remote, cleanBeforeDownload)
     }
 
     suspend fun uploadState(profileId: String, scope: String): Boolean {
@@ -66,7 +68,7 @@ internal class PathSync(private val context: Context, private val api: LearningA
         return true
     }
 
-    private fun reconcile(scope: String, remote: PathStateSnapshot?) {
+    private fun reconcile(scope: String, remote: PathStateSnapshot?, cleanBeforeDownload: PathState? = null) {
         if (remote == null) {
             update(scope) { state, local -> state to local.copy(serverVersion = null) }
             return
@@ -80,7 +82,18 @@ internal class PathSync(private val context: Context, private val api: LearningA
             when {
                 decoded == null -> state to local.copy(serverVersion = remote.version)
                 local.dirty && state != null && local.serverVersion != remote.version -> {
-                    val merged = PathEngine.mergeState(state, decoded, preferLocal)
+                    val sessionBaseline = cleanBeforeDownload?.takeIf { baseline ->
+                        state.results != baseline.results || state.done.size > baseline.done.size ||
+                            (state.activeReviewIds != null && state.activeReviewIds != baseline.activeReviewIds)
+                    }
+                    val merged = if (sessionBaseline == null) {
+                        PathEngine.mergeState(state, decoded, preferLocal)
+                    } else {
+                        // Keep the late download available to the next session and retain new answers.
+                        PathEngine.mergeSessionUpdate(
+                            sessionBaseline, state, decoded, completed = state.done.size > sessionBaseline.done.size
+                        )
+                    }
                     merged to local.copy(serverVersion = remote.version)
                 }
                 local.dirty -> state to local
