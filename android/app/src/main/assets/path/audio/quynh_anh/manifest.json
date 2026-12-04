@@ -1,0 +1,1837 @@
+{
+ "model": "VieNeu-TTS v3 Turbo",
+ "voice": "Quỳnh Anh",
+ "detail": "Nữ miền Bắc",
+ "segments": {
+  "0042099f3f5cf2b7": {
+   "file": "0042099f3f5cf2b7.ogg",
+   "text": "Mẹ nấu canh rau cải.",
+   "spoken": "Mẹ nấu canh rau cải.",
+   "seconds": 1.37
+  },
+  "01e5db9cf02cbfae": {
+   "file": "01e5db9cf02cbfae.ogg",
+   "text": "Ở bãi biển,",
+   "spoken": "Ở bãi biển,",
+   "seconds": 0.79
+  },
+  "0429d55befdcb109": {
+   "file": "0429d55befdcb109.ogg",
+   "text": "rót hoặc phun nước lên cây",
+   "spoken": "rót hoặc phun nước lên cây",
+   "seconds": 1.68
+  },
+  "060e92418b3290a0": {
+   "file": "060e92418b3290a0.ogg",
+   "text": "bình tưới",
+   "spoken": "bình tưới",
+   "seconds": 0.77
+  },
+  "06387865b149d702": {
+   "file": "06387865b149d702.ogg",
+   "text": "góp",
+   "spoken": "góp",
+   "seconds": 0.45
+  },
+  "0712384ccc3058d5": {
+   "file": "0712384ccc3058d5.ogg",
+   "text": "một ít, lấy bằng mấy đầu ngón tay",
+   "spoken": "một ít, lấy bằng mấy đầu ngón tay",
+   "seconds": 2.22
+  },
+  "07424f58d5403ed0": {
+   "file": "07424f58d5403ed0.ogg",
+   "text": "Con đọc từ đã chọn rồi tìm trong các bức tranh.",
+   "spoken": "Con đọc từ đã chọn rồi tìm trong các bức tranh.",
+   "seconds": 2.85
+  },
+  "0783920817294d68": {
+   "file": "0783920817294d68.ogg",
+   "text": "Làm rất vội",
+   "spoken": "Làm rất vội",
+   "seconds": 0.89
+  },
+  "085d224451a5ff13": {
+   "file": "085d224451a5ff13.ogg",
+   "text": "Na lon ton theo mẹ ra vườn. Hai mẹ con hái rau bỏ vào giỏ.",
+   "spoken": "Na lon ton theo mẹ ra vườn. Hai mẹ con hái rau bỏ vào giỏ.",
+   "seconds": 3.71
+  },
+  "0b0eb1d8379a8f2f": {
+   "file": "0b0eb1d8379a8f2f.ogg",
+   "text": "«Gọn gàng» nghĩa là gì?",
+   "spoken": "«Gọn gàng» nghĩa là gì?",
+   "seconds": 1.24
+  },
+  "0c06792abbc087a2": {
+   "file": "0c06792abbc087a2.ogg",
+   "text": "đàn",
+   "spoken": "đàn",
+   "seconds": 0.56
+  },
+  "0c2bc0bf84174e65": {
+   "file": "0c2bc0bf84174e65.ogg",
+   "text": "bể cá",
+   "spoken": "bể cá",
+   "seconds": 0.73
+  },
+  "0cfab1155d71fc5a": {
+   "file": "0cfab1155d71fc5a.ogg",
+   "text": "Tí cho cá ăn cám.",
+   "spoken": "Tí cho cá ăn cám.",
+   "seconds": 1.21
+  },
+  "0d508c0cc1fbc34d": {
+   "file": "0d508c0cc1fbc34d.ogg",
+   "text": "Để khăn khô",
+   "spoken": "Để khăn khô",
+   "seconds": 0.95
+  },
+  "0f026ee8b694bb4b": {
+   "file": "0f026ee8b694bb4b.ogg",
+   "text": "cà chua",
+   "spoken": "cà chua",
+   "seconds": 0.7
+  },
+  "10f82d7f50c93250": {
+   "file": "10f82d7f50c93250.ogg",
+   "text": "Rất ồn",
+   "spoken": "Rất ồn",
+   "seconds": 0.7
+  },
+  "131e5674a8929adc": {
+   "file": "131e5674a8929adc.ogg",
+   "text": "cả nhà",
+   "spoken": "cả nhà",
+   "seconds": 0.8
+  },
+  "149101944e3c7d28": {
+   "file": "149101944e3c7d28.ogg",
+   "text": "Chiếc ô của Lan màu gì?",
+   "spoken": "Chiếc ô của Lan màu gì?",
+   "seconds": 1.53
+  },
+  "14ec9cb24f495c69": {
+   "file": "14ec9cb24f495c69.ogg",
+   "text": "Trong bể có mấy chú cá?",
+   "spoken": "Trong bể có mấy chú cá?",
+   "seconds": 1.44
+  },
+  "14ee4a80e9fcf541": {
+   "file": "14ee4a80e9fcf541.ogg",
+   "text": "Chọn âm đầu và dấu thanh để ghép tiếng.",
+   "spoken": "Chọn âm đầu và dấu thanh để ghép tiếng.",
+   "seconds": 2.28
+  },
+  "15694c4a6ff1ebb8": {
+   "file": "15694c4a6ff1ebb8.ogg",
+   "text": "lâu đài",
+   "spoken": "lâu đài",
+   "seconds": 0.7
+  },
+  "16d6549290ea7faf": {
+   "file": "16d6549290ea7faf.ogg",
+   "text": "Mưa tạt vào cửa sổ.",
+   "spoken": "Mưa tạt vào cửa sổ.",
+   "seconds": 1.26
+  },
+  "17b19c9346ff1206": {
+   "file": "17b19c9346ff1206.ogg",
+   "text": "Rất sáng",
+   "spoken": "Rất sáng",
+   "seconds": 0.8
+  },
+  "180b951564e03755": {
+   "file": "180b951564e03755.ogg",
+   "text": "Tí không cho cá ăn nhiều để làm gì?",
+   "spoken": "Tí không cho cá ăn nhiều để làm gì?",
+   "seconds": 2.04
+  },
+  "187f24f53e249a86": {
+   "file": "187f24f53e249a86.ogg",
+   "text": "tóm",
+   "spoken": "tóm",
+   "seconds": 0.56
+  },
+  "18b1218610379e89": {
+   "file": "18b1218610379e89.ogg",
+   "text": "Khi trời mưa, con mang gì đi học?",
+   "spoken": "Khi trời mưa, con mang gì đi học?",
+   "seconds": 2.01
+  },
+  "18c7e2e6e0b2b303": {
+   "file": "18c7e2e6e0b2b303.ogg",
+   "text": "đan",
+   "spoken": "đan",
+   "seconds": 0.45
+  },
+  "192c1c97dbbccace": {
+   "file": "192c1c97dbbccace.ogg",
+   "text": "Con thử câu tiếp theo nhé!",
+   "spoken": "Con thử câu tiếp theo nhé!",
+   "seconds": 1.43
+  },
+  "19accb362d8d8fbc": {
+   "file": "19accb362d8d8fbc.ogg",
+   "text": "Cố lên, Mây ở đây với con!",
+   "spoken": "Cố lên, Mây ở đây với con!",
+   "seconds": 1.85
+  },
+  "19c175d9360b40d8": {
+   "file": "19c175d9360b40d8.ogg",
+   "text": "Hai bạn cùng đi vào lớp.",
+   "spoken": "Hai bạn cùng đi vào lớp.",
+   "seconds": 1.38
+  },
+  "1a6326fac1a262c5": {
+   "file": "1a6326fac1a262c5.ogg",
+   "text": "Rất lạnh",
+   "spoken": "Rất lạnh",
+   "seconds": 0.64
+  },
+  "1a7975cd704ef128": {
+   "file": "1a7975cd704ef128.ogg",
+   "text": "tát",
+   "spoken": "tát",
+   "seconds": 0.52
+  },
+  "1a890a64e0c0c02a": {
+   "file": "1a890a64e0c0c02a.ogg",
+   "text": "tưới",
+   "spoken": "tưới",
+   "seconds": 0.47
+  },
+  "1df22106acae3d65": {
+   "file": "1df22106acae3d65.ogg",
+   "text": "Bình dùng gì để tưới rau?",
+   "spoken": "Bình dùng gì để tưới rau?",
+   "seconds": 1.47
+  },
+  "1f0c485c2ad1fb0b": {
+   "file": "1f0c485c2ad1fb0b.ogg",
+   "text": "Con đã thử lại sau khi sai.",
+   "spoken": "Con đã thử lại sau khi sai.",
+   "seconds": 1.79
+  },
+  "1f2ef4db26b4b2ac": {
+   "file": "1f2ef4db26b4b2ac.ogg",
+   "text": "đạn",
+   "spoken": "đạn",
+   "seconds": 0.43
+  },
+  "1f9535b16cd9d520": {
+   "file": "1f9535b16cd9d520.ogg",
+   "text": "Thời tiết sáng nay thế nào?",
+   "spoken": "Thời tiết sáng nay thế nào?",
+   "seconds": 1.48
+  },
+  "200c42d05534cd47": {
+   "file": "200c42d05534cd47.ogg",
+   "text": "Người lớn nghe trẻ tự đọc tiếng này.",
+   "spoken": "Người lớn nghe trẻ tự đọc tiếng này.",
+   "seconds": 1.95
+  },
+  "202538f563eeb7fe": {
+   "file": "202538f563eeb7fe.ogg",
+   "text": "lon ton",
+   "spoken": "lon ton",
+   "seconds": 0.84
+  },
+  "218675ecf1ee92e8": {
+   "file": "218675ecf1ee92e8.ogg",
+   "text": "cán",
+   "spoken": "cán",
+   "seconds": 0.48
+  },
+  "21a8f662af9360ef": {
+   "file": "21a8f662af9360ef.ogg",
+   "text": "Lan gặp ai trên đường vào lớp?",
+   "spoken": "Lan gặp ai trên đường vào lớp?",
+   "seconds": 1.62
+  },
+  "2357c262ace6ac98": {
+   "file": "2357c262ace6ac98.ogg",
+   "text": "Sáng nay trời mưa. Lan mang chiếc ô màu vàng đến trường. Trước cổng trường, Lan gặp bạn Nam. Hai bạn cùng đi vào lớp.",
+   "spoken": "Sáng nay trời mưa. Lan mang chiếc ô màu vàng đến trường. Trước cổng trường, Lan gặp bạn Nam. Hai bạn cùng đi vào lớp.",
+   "seconds": 6.78
+  },
+  "23590404b155b87b": {
+   "file": "23590404b155b87b.ogg",
+   "text": "cây bàng",
+   "spoken": "cây bàng",
+   "seconds": 0.63
+  },
+  "2580d49ff4060824": {
+   "file": "2580d49ff4060824.ogg",
+   "text": "ban",
+   "spoken": "ban",
+   "seconds": 0.62
+  },
+  "27d0916ddbbb6e24": {
+   "file": "27d0916ddbbb6e24.ogg",
+   "text": "cám cá",
+   "spoken": "cám cá",
+   "seconds": 0.63
+  },
+  "27d61fad40c411de": {
+   "file": "27d61fad40c411de.ogg",
+   "text": "Để lau bàn",
+   "spoken": "Để lau bàn",
+   "seconds": 0.78
+  },
+  "27ec98327cb8329c": {
+   "file": "27ec98327cb8329c.ogg",
+   "text": "Trước nhà, mẹ trồng một khóm tre. Gió thổi, tre kêu kẽo kẹt.",
+   "spoken": "Trước nhà, mẹ trồng một khóm tre. Gió thổi, tre kêu kẽo kẹt.",
+   "seconds": 3.47
+  },
+  "284d01f676d0d209": {
+   "file": "284d01f676d0d209.ogg",
+   "text": "Bình giúp ông làm gì?",
+   "spoken": "Bình giúp ông làm gì?",
+   "seconds": 1.23
+  },
+  "287fadbea3d788d2": {
+   "file": "287fadbea3d788d2.ogg",
+   "text": "dùng que và sợi len để làm thành khăn, áo",
+   "spoken": "dùng que và sợi len để làm thành khăn, áo",
+   "seconds": 2.82
+  },
+  "28db3e79eca5078e": {
+   "file": "28db3e79eca5078e.ogg",
+   "text": "nhạt",
+   "spoken": "nhạt",
+   "seconds": 0.39
+  },
+  "294e8eb556a079f9": {
+   "file": "294e8eb556a079f9.ogg",
+   "text": "Mình học buổi này sau nhé!",
+   "spoken": "Mình học buổi này sau nhé!",
+   "seconds": 1.39
+  },
+  "299d82d5606d8f86": {
+   "file": "299d82d5606d8f86.ogg",
+   "text": "Ông trồng rau cải và cà chua.",
+   "spoken": "Ông trồng rau cải và cà chua.",
+   "seconds": 1.92
+  },
+  "2a5645166c1a52eb": {
+   "file": "2a5645166c1a52eb.ogg",
+   "text": "Ồn ào",
+   "spoken": "Ồn ào",
+   "seconds": 0.62
+  },
+  "2ac9bda757efe693": {
+   "file": "2ac9bda757efe693.ogg",
+   "text": "Lan mang gì đến trường?",
+   "spoken": "Lan mang gì đến trường?",
+   "seconds": 1.5
+  },
+  "2c1457a994550021": {
+   "file": "2c1457a994550021.ogg",
+   "text": "Con để ý các nhân vật và việc mỗi người làm.",
+   "spoken": "Con để ý các nhân vật và việc mỗi người làm.",
+   "seconds": 2.61
+  },
+  "2d7d61dd173364c5": {
+   "file": "2d7d61dd173364c5.ogg",
+   "text": "Cái khăn",
+   "spoken": "Cái khăn",
+   "seconds": 0.8
+  },
+  "2dc7f6982d21e08b": {
+   "file": "2dc7f6982d21e08b.ogg",
+   "text": "tạt",
+   "spoken": "tạt",
+   "seconds": 0.33
+  },
+  "2e2be2fdc3386681": {
+   "file": "2e2be2fdc3386681.ogg",
+   "text": "Chạm vào câu giúp con tìm ra đáp án.",
+   "spoken": "Chạm vào câu giúp con tìm ra đáp án.",
+   "seconds": 2.04
+  },
+  "2e4e08a3e887b8bf": {
+   "file": "2e4e08a3e887b8bf.ogg",
+   "text": "Bình giúp ông tưới rau.",
+   "spoken": "Bình giúp ông tưới rau.",
+   "seconds": 1.37
+  },
+  "2f94af2de7896036": {
+   "file": "2f94af2de7896036.ogg",
+   "text": "Bà đan cho Na một chiếc khăn len màu đỏ.",
+   "spoken": "Bà đan cho Na một chiếc khăn len màu đỏ.",
+   "seconds": 2.15
+  },
+  "2fa2683c6832a13f": {
+   "file": "2fa2683c6832a13f.ogg",
+   "text": "Viên đá",
+   "spoken": "Viên đá",
+   "seconds": 0.72
+  },
+  "3022f74121246fb9": {
+   "file": "3022f74121246fb9.ogg",
+   "text": "hòm",
+   "spoken": "hòm",
+   "seconds": 0.56
+  },
+  "30b1a01791477f3e": {
+   "file": "30b1a01791477f3e.ogg",
+   "text": "Lá bàng rì rào",
+   "spoken": "Lá bàng rì rào",
+   "seconds": 1.17
+  },
+  "35614d80034bbbc5": {
+   "file": "35614d80034bbbc5.ogg",
+   "text": "Cái kéo",
+   "spoken": "Cái kéo",
+   "seconds": 0.73
+  },
+  "357af8c2583b3ecd": {
+   "file": "357af8c2583b3ecd.ogg",
+   "text": "Lan gặp Nam trước cổng trường.",
+   "spoken": "Lan gặp Nam trước cổng trường.",
+   "seconds": 1.6
+  },
+  "35ca8cf12ff7ebe9": {
+   "file": "35ca8cf12ff7ebe9.ogg",
+   "text": "tan",
+   "spoken": "tan",
+   "seconds": 0.47
+  },
+  "3693dbb462f55f30": {
+   "file": "3693dbb462f55f30.ogg",
+   "text": "Chiều nào bà cũng tưới hoa.",
+   "spoken": "Chiều nào bà cũng tưới hoa.",
+   "seconds": 1.62
+  },
+  "3716186846df565c": {
+   "file": "3716186846df565c.ogg",
+   "text": "đó",
+   "spoken": "đó",
+   "seconds": 0.54
+  },
+  "37d2865a10b140ae": {
+   "file": "37d2865a10b140ae.ogg",
+   "text": "«Ấm áp» nghĩa là gì?",
+   "spoken": "«Ấm áp» nghĩa là gì?",
+   "seconds": 1.25
+  },
+  "38bff6452fd21d61": {
+   "file": "38bff6452fd21d61.ogg",
+   "text": "Gió lạnh thổi vào phòng. Minh đóng cửa để phòng ấm hơn.",
+   "spoken": "Gió lạnh thổi vào phòng. Minh đóng cửa để phòng ấm hơn.",
+   "seconds": 3.39
+  },
+  "3a07a142d9bd9032": {
+   "file": "3a07a142d9bd9032.ogg",
+   "text": "cuộn len",
+   "spoken": "cuộn len",
+   "seconds": 0.67
+  },
+  "3a5eaf96b0a6c320": {
+   "file": "3a5eaf96b0a6c320.ogg",
+   "text": "Giấy vụn",
+   "spoken": "Giấy vụn",
+   "seconds": 0.65
+  },
+  "3aa82bcb34581510": {
+   "file": "3aa82bcb34581510.ogg",
+   "text": "Em gặp bà ở chợ.",
+   "spoken": "Em gặp bà ở chợ.",
+   "seconds": 1.18
+  },
+  "3b25c3ea4aa944d1": {
+   "file": "3b25c3ea4aa944d1.ogg",
+   "text": "Chọn thẻ chữ cho từng ô.",
+   "spoken": "Chọn thẻ chữ cho từng ô.",
+   "seconds": 1.65
+  },
+  "3b7d9ee2a1a7106a": {
+   "file": "3b7d9ee2a1a7106a.ogg",
+   "text": "Trời trở lạnh, em mặc thêm áo.",
+   "spoken": "Trời trở lạnh, em mặc thêm áo.",
+   "seconds": 2.0
+  },
+  "3c9067676a751124": {
+   "file": "3c9067676a751124.ogg",
+   "text": "Bà đưa cháu ra bờ ao. Đàn vịt đang bơi dưới nước.",
+   "spoken": "Bà đưa cháu ra bờ ao. Đàn vịt đang bơi dưới nước.",
+   "seconds": 2.93
+  },
+  "3cf29ae397423d74": {
+   "file": "3cf29ae397423d74.ogg",
+   "text": "thấy và đến gần một người",
+   "spoken": "thấy và đến gần một người",
+   "seconds": 1.47
+  },
+  "3d814fff354681f6": {
+   "file": "3d814fff354681f6.ogg",
+   "text": "Bể cá đặt ở góc phòng khách.",
+   "spoken": "Bể cá đặt ở góc phòng khách.",
+   "seconds": 1.68
+  },
+  "3e755444a958cd68": {
+   "file": "3e755444a958cd68.ogg",
+   "text": "Con thử đọc chậm, nghỉ một chút giữa các cụm từ.",
+   "spoken": "Con thử đọc chậm, nghỉ một chút giữa các cụm từ.",
+   "seconds": 3.03
+  },
+  "3e88ffb536a79da5": {
+   "file": "3e88ffb536a79da5.ogg",
+   "text": "Tí cho cá ăn khi nào?",
+   "spoken": "Tí cho cá ăn khi nào?",
+   "seconds": 1.45
+  },
+  "3ed79aa6d5c36a10": {
+   "file": "3ed79aa6d5c36a10.ogg",
+   "text": "lan",
+   "spoken": "lan",
+   "seconds": 0.48
+  },
+  "3f0e5d422a8df1f8": {
+   "file": "3f0e5d422a8df1f8.ogg",
+   "text": "rì rào",
+   "spoken": "rì rào",
+   "seconds": 0.67
+  },
+  "403a111a50f48d74": {
+   "file": "403a111a50f48d74.ogg",
+   "text": "Na lon ton",
+   "spoken": "Na lon ton",
+   "seconds": 0.87
+  },
+  "41f166c751971ab3": {
+   "file": "41f166c751971ab3.ogg",
+   "text": "tán lá",
+   "spoken": "tán lá",
+   "seconds": 0.64
+  },
+  "426b3e26d035cea8": {
+   "file": "426b3e26d035cea8.ogg",
+   "text": "Điền lần lượt âm đầu, vần rồi thanh của tiếng.",
+   "spoken": "Điền lần lượt âm đầu, vần rồi thanh của tiếng.",
+   "seconds": 2.84
+  },
+  "431aa5d083c338ce": {
+   "file": "431aa5d083c338ce.ogg",
+   "text": "móp",
+   "spoken": "móp",
+   "seconds": 0.44
+  },
+  "43213fd157717bc7": {
+   "file": "43213fd157717bc7.ogg",
+   "text": "Bình giúp ai tưới rau?",
+   "spoken": "Bình giúp ai tưới rau?",
+   "seconds": 1.34
+  },
+  "43cf9599c1a80fdb": {
+   "file": "43cf9599c1a80fdb.ogg",
+   "text": "Khăn của Na màu đỏ.",
+   "spoken": "Khăn của Na màu đỏ.",
+   "seconds": 1.2
+  },
+  "440848d230ad00ca": {
+   "file": "440848d230ad00ca.ogg",
+   "text": "Nghe cách trẻ đọc theo cụm và dừng ở dấu chấm.",
+   "spoken": "Nghe cách trẻ đọc theo cụm và dừng ở dấu chấm.",
+   "seconds": 2.76
+  },
+  "46967c13ef27027c": {
+   "file": "46967c13ef27027c.ogg",
+   "text": "Cổng trường con có màu gì?",
+   "spoken": "Cổng trường con có màu gì?",
+   "seconds": 1.61
+  },
+  "474b47c9229d905c": {
+   "file": "474b47c9229d905c.ogg",
+   "text": "Chú ý để tránh sai",
+   "spoken": "Chú ý để tránh sai",
+   "seconds": 1.29
+  },
+  "482b5a357ba6a37d": {
+   "file": "482b5a357ba6a37d.ogg",
+   "text": "Cây không được tưới thì sẽ thế nào?",
+   "spoken": "Cây không được tưới thì sẽ thế nào?",
+   "seconds": 2.04
+  },
+  "487db4e39f5a4252": {
+   "file": "487db4e39f5a4252.ogg",
+   "text": "Chú chó nằm mọp dưới gầm bàn.",
+   "spoken": "Chú chó nằm mọp dưới gầm bàn.",
+   "seconds": 1.63
+  },
+  "49aed5df48f3c364": {
+   "file": "49aed5df48f3c364.ogg",
+   "text": "chóp",
+   "spoken": "chóp",
+   "seconds": 0.48
+  },
+  "49afb589bcfe4240": {
+   "file": "49afb589bcfe4240.ogg",
+   "text": "Bà dặn Na giữ ấm cổ.",
+   "spoken": "Bà dặn Na giữ ấm cổ.",
+   "seconds": 1.42
+  },
+  "4b0e0bac31a1e695": {
+   "file": "4b0e0bac31a1e695.ogg",
+   "text": "Con đã từng tưới cây gì?",
+   "spoken": "Con đã từng tưới cây gì?",
+   "seconds": 2.55
+  },
+  "4c2466c58dc0ff8b": {
+   "file": "4c2466c58dc0ff8b.ogg",
+   "text": "hờ – at – hat – sắc – hát",
+   "spoken": "hờ – at – hat – sắc – hát",
+   "seconds": 1.64
+  },
+  "4c674f865c43c25d": {
+   "file": "4c674f865c43c25d.ogg",
+   "text": "rau cải",
+   "spoken": "rau cải",
+   "seconds": 0.75
+  },
+  "4c96271a8eafcc71": {
+   "file": "4c96271a8eafcc71.ogg",
+   "text": "Sáng nay trời mưa.",
+   "spoken": "Sáng nay trời mưa.",
+   "seconds": 1.09
+  },
+  "4ccccccd676087d2": {
+   "file": "4ccccccd676087d2.ogg",
+   "text": "Nghe câu này. Mỗi tiếng, con chạm một vòng tròn.",
+   "spoken": "Nghe câu này. Mỗi tiếng, con chạm một vòng tròn.",
+   "seconds": 2.83
+  },
+  "4d26e7a88a23e75b": {
+   "file": "4d26e7a88a23e75b.ogg",
+   "text": "Để ra sân",
+   "spoken": "Để ra sân",
+   "seconds": 0.91
+  },
+  "4d8e06ba35768aae": {
+   "file": "4d8e06ba35768aae.ogg",
+   "text": "bản",
+   "spoken": "bản",
+   "seconds": 0.47
+  },
+  "4d90d6c389c71a84": {
+   "file": "4d90d6c389c71a84.ogg",
+   "text": "chiếc ô",
+   "spoken": "chiếc ô",
+   "seconds": 0.63
+  },
+  "4e938ae89e8cdb84": {
+   "file": "4e938ae89e8cdb84.ogg",
+   "text": "hờ – op – hop – nặng – họp",
+   "spoken": "hờ – op – hop – nặng – họp",
+   "seconds": 1.8
+  },
+  "4ff9750d7f4b4328": {
+   "file": "4ff9750d7f4b4328.ogg",
+   "text": "Trời trở lạnh. Bà đan cho Na một chiếc khăn len màu đỏ. Na quàng khăn mỗi khi đi học. Bà dặn Na giữ ấm cổ.",
+   "spoken": "Trời trở lạnh. Bà đan cho Na một chiếc khăn len màu đỏ. Na quàng khăn mỗi khi đi học. Bà dặn Na giữ ấm cổ.",
+   "seconds": 6.62
+  },
+  "508cb9e85d14ccec": {
+   "file": "508cb9e85d14ccec.ogg",
+   "text": "Con đã ăn rau cải chưa?",
+   "spoken": "Con đã ăn rau cải chưa?",
+   "seconds": 1.47
+  },
+  "50b4e314519a4dbf": {
+   "file": "50b4e314519a4dbf.ogg",
+   "text": "Cây bàng có tán lá to.",
+   "spoken": "Cây bàng có tán lá to.",
+   "seconds": 1.47
+  },
+  "515cfd4d100892f8": {
+   "file": "515cfd4d100892f8.ogg",
+   "text": "vào chiếc xô đỏ.",
+   "spoken": "vào chiếc xô đỏ.",
+   "seconds": 1.1
+  },
+  "52ff04fb6e91aae9": {
+   "file": "52ff04fb6e91aae9.ogg",
+   "text": "nhờ – at – nhat – nặng – nhạt",
+   "spoken": "nhờ – at – nhat – nặng – nhạt",
+   "seconds": 1.67
+  },
+  "5352ee152f853353": {
+   "file": "5352ee152f853353.ogg",
+   "text": "Ít tiếng động",
+   "spoken": "Ít tiếng động",
+   "seconds": 0.89
+  },
+  "53bdbadedef825af": {
+   "file": "53bdbadedef825af.ogg",
+   "text": "Tối thứ bảy, mẹ hát ru em bé. Em bé ngủ say trong nôi.",
+   "spoken": "Tối thứ bảy, mẹ hát ru em bé. Em bé ngủ say trong nôi.",
+   "seconds": 3.52
+  },
+  "543a9859f3eb14f7": {
+   "file": "543a9859f3eb14f7.ogg",
+   "text": "đóm",
+   "spoken": "đóm",
+   "seconds": 0.46
+  },
+  "54c94a0400b62b44": {
+   "file": "54c94a0400b62b44.ogg",
+   "text": "Con thử đọc tiếng mới này.",
+   "spoken": "Con thử đọc tiếng mới này.",
+   "seconds": 1.51
+  },
+  "54f70e5de257f7a1": {
+   "file": "54f70e5de257f7a1.ogg",
+   "text": "Trời trở lạnh.",
+   "spoken": "Trời trở lạnh.",
+   "seconds": 0.78
+  },
+  "57389c0281a7d0e4": {
+   "file": "57389c0281a7d0e4.ogg",
+   "text": "Con thử ghép âm đầu với vần, rồi đọc cả tiếng.",
+   "spoken": "Con thử ghép âm đầu với vần, rồi đọc cả tiếng.",
+   "seconds": 2.81
+  },
+  "59a7a25d4feaac7b": {
+   "file": "59a7a25d4feaac7b.ogg",
+   "text": "hạt",
+   "spoken": "hạt",
+   "seconds": 0.49
+  },
+  "5baff31745fe7e06": {
+   "file": "5baff31745fe7e06.ogg",
+   "text": "Hai mẹ con",
+   "spoken": "Hai mẹ con",
+   "seconds": 0.83
+  },
+  "5c6b62d231184660": {
+   "file": "5c6b62d231184660.ogg",
+   "text": "Cái ca nhựa bị móp.",
+   "spoken": "Cái ca nhựa bị móp.",
+   "seconds": 1.28
+  },
+  "5cfaae9fa204572f": {
+   "file": "5cfaae9fa204572f.ogg",
+   "text": "trong gió.",
+   "spoken": "trong gió.",
+   "seconds": 0.72
+  },
+  "5ef24412fd325f76": {
+   "file": "5ef24412fd325f76.ogg",
+   "text": "Chào em! Mình cùng đọc truyện nhé.",
+   "spoken": "Chào em! Mình cùng đọc truyện nhé.",
+   "seconds": 2.02
+  },
+  "5f8a79cec3bc8d4d": {
+   "file": "5f8a79cec3bc8d4d.ogg",
+   "text": "họ",
+   "spoken": "họ",
+   "seconds": 0.49
+  },
+  "61c78c887c96af8d": {
+   "file": "61c78c887c96af8d.ogg",
+   "text": "cá vàng",
+   "spoken": "cá vàng",
+   "seconds": 0.59
+  },
+  "62455ec23b729a1a": {
+   "file": "62455ec23b729a1a.ogg",
+   "text": "theo nhịp.",
+   "spoken": "theo nhịp.",
+   "seconds": 0.53
+  },
+  "639e249e4f0b0e47": {
+   "file": "639e249e4f0b0e47.ogg",
+   "text": "hờ – om – hom – huyền – hòm",
+   "spoken": "hờ – om – hom – huyền – hòm",
+   "seconds": 1.7
+  },
+  "649589590a5f2247": {
+   "file": "649589590a5f2247.ogg",
+   "text": "bờ – at – bat – sắc – bát",
+   "spoken": "bờ – at – bat – sắc – bát",
+   "seconds": 1.77
+  },
+  "651de1401ca48ecd": {
+   "file": "651de1401ca48ecd.ogg",
+   "text": "loại rau lá xanh, thường nấu canh",
+   "spoken": "loại rau lá xanh, thường nấu canh",
+   "seconds": 1.87
+  },
+  "657e17ba4207ffc1": {
+   "file": "657e17ba4207ffc1.ogg",
+   "text": "bố đánh đàn",
+   "spoken": "bố đánh đàn",
+   "seconds": 0.86
+  },
+  "6691890d8be4c514": {
+   "file": "6691890d8be4c514.ogg",
+   "text": "bạt",
+   "spoken": "bạt",
+   "seconds": 0.4
+  },
+  "6772c84297381888": {
+   "file": "6772c84297381888.ogg",
+   "text": "họp",
+   "spoken": "họp",
+   "seconds": 0.39
+  },
+  "67e1da3c12ff5f54": {
+   "file": "67e1da3c12ff5f54.ogg",
+   "text": "Bình tưới nước bằng gì?",
+   "spoken": "Bình tưới nước bằng gì?",
+   "seconds": 1.27
+  },
+  "69a58260e68a3622": {
+   "file": "69a58260e68a3622.ogg",
+   "text": "Bên ao có một khóm tre.",
+   "spoken": "Bên ao có một khóm tre.",
+   "seconds": 1.54
+  },
+  "69cdca94d514c46a": {
+   "file": "69cdca94d514c46a.ogg",
+   "text": "Trước cổng trường, Lan gặp bạn Nam.",
+   "spoken": "Trước cổng trường, Lan gặp bạn Nam.",
+   "seconds": 1.96
+  },
+  "6bf3f5d0499c6e7d": {
+   "file": "6bf3f5d0499c6e7d.ogg",
+   "text": "gặp",
+   "spoken": "gặp",
+   "seconds": 0.39
+  },
+  "6cf9cf60a7796fe5": {
+   "file": "6cf9cf60a7796fe5.ogg",
+   "text": "đờ – om – đom – sắc – đóm",
+   "spoken": "đờ – om – đom – sắc – đóm",
+   "seconds": 1.57
+  },
+  "6e5e62f9a74c6042": {
+   "file": "6e5e62f9a74c6042.ogg",
+   "text": "Ấm dễ chịu",
+   "spoken": "Ấm dễ chịu",
+   "seconds": 0.96
+  },
+  "6f86d41b154edbc6": {
+   "file": "6f86d41b154edbc6.ogg",
+   "text": "Con nghĩ xem mình đã gặp hoặc nghe từ này ở đâu.",
+   "spoken": "Con nghĩ xem mình đã gặp hoặc nghe từ này ở đâu.",
+   "seconds": 2.44
+  },
+  "6f934488eac7390f": {
+   "file": "6f934488eac7390f.ogg",
+   "text": "lối ra vào ở phía trước trường",
+   "spoken": "lối ra vào ở phía trước trường",
+   "seconds": 1.78
+  },
+  "70e9b769f64fb82c": {
+   "file": "70e9b769f64fb82c.ogg",
+   "text": "cát",
+   "spoken": "cát",
+   "seconds": 0.36
+  },
+  "71f2d9b7260a949e": {
+   "file": "71f2d9b7260a949e.ogg",
+   "text": "tán",
+   "spoken": "tán",
+   "seconds": 0.47
+  },
+  "720b78c4090f8eaa": {
+   "file": "720b78c4090f8eaa.ogg",
+   "text": "tõm",
+   "spoken": "tõm",
+   "seconds": 0.46
+  },
+  "723de5b4dc41048e": {
+   "file": "723de5b4dc41048e.ogg",
+   "text": "Na quàng khăn khi đi học.",
+   "spoken": "Na quàng khăn khi đi học.",
+   "seconds": 1.45
+  },
+  "7302371454dc95d8": {
+   "file": "7302371454dc95d8.ogg",
+   "text": "«Cẩn thận» nghĩa là làm thế nào?",
+   "spoken": "«Cẩn thận» nghĩa là làm thế nào?",
+   "seconds": 1.64
+  },
+  "7532b3c59be07919": {
+   "file": "7532b3c59be07919.ogg",
+   "text": "Khăn của Tú còn ướt. Tú mang khăn ra phơi để khăn khô.",
+   "spoken": "Khăn của Tú còn ướt. Tú mang khăn ra phơi để khăn khô.",
+   "seconds": 3.44
+  },
+  "7537d2c63c0d443e": {
+   "file": "7537d2c63c0d443e.ogg",
+   "text": "Ngoài sân,",
+   "spoken": "Ngoài sân,",
+   "seconds": 0.7
+  },
+  "772f51a3e37f8e62": {
+   "file": "772f51a3e37f8e62.ogg",
+   "text": "trời mưa",
+   "spoken": "trời mưa",
+   "seconds": 0.61
+  },
+  "7868d97d20592f5a": {
+   "file": "7868d97d20592f5a.ogg",
+   "text": "Na quàng khăn khi nào?",
+   "spoken": "Na quàng khăn khi nào?",
+   "seconds": 1.35
+  },
+  "792fc6073a567e1c": {
+   "file": "792fc6073a567e1c.ogg",
+   "text": "khom",
+   "spoken": "khom",
+   "seconds": 0.45
+  },
+  "79d3bb69744a1fe5": {
+   "file": "79d3bb69744a1fe5.ogg",
+   "text": "Chiếc ô của Lan màu vàng.",
+   "spoken": "Chiếc ô của Lan màu vàng.",
+   "seconds": 1.43
+  },
+  "7e9219a0599eae1d": {
+   "file": "7e9219a0599eae1d.ogg",
+   "text": "can",
+   "spoken": "can",
+   "seconds": 0.48
+  },
+  "7e986ac91f3e01a0": {
+   "file": "7e986ac91f3e01a0.ogg",
+   "text": "Lan gặp bạn Nam.",
+   "spoken": "Lan gặp bạn Nam.",
+   "seconds": 1.05
+  },
+  "7ec3b9faee055a91": {
+   "file": "7ec3b9faee055a91.ogg",
+   "text": "Thử đổi một dấu thanh rồi đọc tiếng con vừa ghép.",
+   "spoken": "Thử đổi một dấu thanh rồi đọc tiếng con vừa ghép.",
+   "seconds": 2.77
+  },
+  "7f2b5835b9ef63f9": {
+   "file": "7f2b5835b9ef63f9.ogg",
+   "text": "nhờ – an – nhan – ngã – nhãn",
+   "spoken": "nhờ – an – nhan – ngã – nhãn",
+   "seconds": 2.63
+  },
+  "7ffbe64c30212658": {
+   "file": "7ffbe64c30212658.ogg",
+   "text": "Con đã đọc lại câu khó thêm một lần.",
+   "spoken": "Con đã đọc lại câu khó thêm một lần.",
+   "seconds": 2.13
+  },
+  "8233cdb754b16c23": {
+   "file": "8233cdb754b16c23.ogg",
+   "text": "Lan gặp ai trước cổng trường?",
+   "spoken": "Lan gặp ai trước cổng trường?",
+   "seconds": 1.49
+  },
+  "82a965b09a3273b5": {
+   "file": "82a965b09a3273b5.ogg",
+   "text": "Trong bể là cá vàng.",
+   "spoken": "Trong bể là cá vàng.",
+   "seconds": 1.17
+  },
+  "82cf85aae5dde3a9": {
+   "file": "82cf85aae5dde3a9.ogg",
+   "text": "cùng hát.",
+   "spoken": "cùng hát.",
+   "seconds": 0.65
+  },
+  "838c2fa1379eeedc": {
+   "file": "838c2fa1379eeedc.ogg",
+   "text": "Con đã thấy bể cá ở đâu?",
+   "spoken": "Con đã thấy bể cá ở đâu?",
+   "seconds": 1.66
+  },
+  "83fb5d13d94dc7a5": {
+   "file": "83fb5d13d94dc7a5.ogg",
+   "text": "Khăn được đan bằng gì?",
+   "spoken": "Khăn được đan bằng gì?",
+   "seconds": 1.23
+  },
+  "8730a0a74a5d87b5": {
+   "file": "8730a0a74a5d87b5.ogg",
+   "text": "chỗ đựng nước để nuôi cá, thường làm bằng kính",
+   "spoken": "chỗ đựng nước để nuôi cá, thường làm bằng kính",
+   "seconds": 2.42
+  },
+  "878c406c61d89cb5": {
+   "file": "878c406c61d89cb5.ogg",
+   "text": "Con thử làm động tác lấy một nhúm muối.",
+   "spoken": "Con thử làm động tác lấy một nhúm muối.",
+   "seconds": 2.19
+  },
+  "8a4d7f82b0b230ad": {
+   "file": "8a4d7f82b0b230ad.ogg",
+   "text": "Bà là người đan khăn cho Na.",
+   "spoken": "Bà là người đan khăn cho Na.",
+   "seconds": 1.73
+  },
+  "8b0012974e49b26c": {
+   "file": "8b0012974e49b26c.ogg",
+   "text": "Lan gặp Nam ở đâu?",
+   "spoken": "Lan gặp Nam ở đâu?",
+   "seconds": 1.23
+  },
+  "8b7b44014576beaf": {
+   "file": "8b7b44014576beaf.ogg",
+   "text": "Con nghe rồi đọc theo nhé.",
+   "spoken": "Con nghe rồi đọc theo nhé.",
+   "seconds": 1.4
+  },
+  "8b7e37eef8441462": {
+   "file": "8b7e37eef8441462.ogg",
+   "text": "Tí chăm cá thế nào?",
+   "spoken": "Tí chăm cá thế nào?",
+   "seconds": 1.23
+  },
+  "8bdddc9b629f3d7e": {
+   "file": "8bdddc9b629f3d7e.ogg",
+   "text": "Ngoài sân, cây bàng có tán lá to. Lá bàng rì rào trong gió.",
+   "spoken": "Ngoài sân, cây bàng có tán lá to. Lá bàng rì rào trong gió.",
+   "seconds": 3.81
+  },
+  "8c09331f58e6a240": {
+   "file": "8c09331f58e6a240.ogg",
+   "text": "hái rau",
+   "spoken": "hái rau",
+   "seconds": 0.65
+  },
+  "8c5ebb5919c4ac84": {
+   "file": "8c5ebb5919c4ac84.ogg",
+   "text": "Con đọc cùng người lớn nào.",
+   "spoken": "Con đọc cùng người lớn nào.",
+   "seconds": 1.43
+  },
+  "8cbbad2b27adc475": {
+   "file": "8cbbad2b27adc475.ogg",
+   "text": "Đất trong chậu khô. An lấy ca nước để tưới cây.",
+   "spoken": "Đất trong chậu khô. An lấy ca nước để tưới cây.",
+   "seconds": 2.96
+  },
+  "8e0ad0586f3e834a": {
+   "file": "8e0ad0586f3e834a.ogg",
+   "text": "Bà đan cho Na một chiếc khăn len màu gì?",
+   "spoken": "Bà đan cho Na một chiếc khăn len màu gì?",
+   "seconds": 2.37
+  },
+  "904baf93bfba960f": {
+   "file": "904baf93bfba960f.ogg",
+   "text": "Con đọc chậm từng cụm rồi thử đọc liền cả câu.",
+   "spoken": "Con đọc chậm từng cụm rồi thử đọc liền cả câu.",
+   "seconds": 2.59
+  },
+  "906b0d991486f0e1": {
+   "file": "906b0d991486f0e1.ogg",
+   "text": "giỏ",
+   "spoken": "giỏ",
+   "seconds": 0.45
+  },
+  "90757654a6fa8f36": {
+   "file": "90757654a6fa8f36.ogg",
+   "text": "Lá cây",
+   "spoken": "Lá cây",
+   "seconds": 0.74
+  },
+  "90930879ae97a829": {
+   "file": "90930879ae97a829.ogg",
+   "text": "Mẹ đón em ở cổng trường.",
+   "spoken": "Mẹ đón em ở cổng trường.",
+   "seconds": 1.47
+  },
+  "91b714d1ea762802": {
+   "file": "91b714d1ea762802.ogg",
+   "text": "Làm thật ồn",
+   "spoken": "Làm thật ồn",
+   "seconds": 0.89
+  },
+  "928228a842ab2651": {
+   "file": "928228a842ab2651.ogg",
+   "text": "Na gan lắm, dám ngủ một mình.",
+   "spoken": "Na gan lắm, dám ngủ một mình.",
+   "seconds": 1.93
+  },
+  "92856b0c8789ef5b": {
+   "file": "92856b0c8789ef5b.ogg",
+   "text": "một nhúm",
+   "spoken": "một nhúm",
+   "seconds": 0.8
+  },
+  "92cc4442285fd5fb": {
+   "file": "92cc4442285fd5fb.ogg",
+   "text": "Trong bể có ba chú cá vàng.",
+   "spoken": "Trong bể có ba chú cá vàng.",
+   "seconds": 1.66
+  },
+  "9418a39c953b03a5": {
+   "file": "9418a39c953b03a5.ogg",
+   "text": "Tí xúc cát",
+   "spoken": "Tí xúc cát",
+   "seconds": 0.77
+  },
+  "9486c6b5a5bd53be": {
+   "file": "9486c6b5a5bd53be.ogg",
+   "text": "Để khăn đổi màu",
+   "spoken": "Để khăn đổi màu",
+   "seconds": 1.08
+  },
+  "94c9b0c343ed5f0a": {
+   "file": "94c9b0c343ed5f0a.ogg",
+   "text": "Con kể lại chuyện chiếc khăn cho bố mẹ nghe được không?",
+   "spoken": "Con kể lại chuyện chiếc khăn cho bố mẹ nghe được không?",
+   "seconds": 2.58
+  },
+  "94cee05e195fb204": {
+   "file": "94cee05e195fb204.ogg",
+   "text": "Chiều thứ bảy, Bình giúp ông tưới rau trong vườn.",
+   "spoken": "Chiều thứ bảy, Bình giúp ông tưới rau trong vườn.",
+   "seconds": 2.63
+  },
+  "9550494cd7c0f31b": {
+   "file": "9550494cd7c0f31b.ogg",
+   "text": "Lan mang theo một chiếc ô.",
+   "spoken": "Lan mang theo một chiếc ô.",
+   "seconds": 1.58
+  },
+  "95f5b0444be3e854": {
+   "file": "95f5b0444be3e854.ogg",
+   "text": "Con đọc to cho người lớn nghe.",
+   "spoken": "Con đọc to cho người lớn nghe.",
+   "seconds": 1.66
+  },
+  "964c62fd57e986a3": {
+   "file": "964c62fd57e986a3.ogg",
+   "text": "Bình dùng một chiếc bình nhỏ để tưới.",
+   "spoken": "Bình dùng một chiếc bình nhỏ để tưới.",
+   "seconds": 1.71
+  },
+  "98e16f6c6b685063": {
+   "file": "98e16f6c6b685063.ogg",
+   "text": "Để ý câu hỏi muốn tìm ai, việc gì hoặc ở đâu trong truyện.",
+   "spoken": "Để ý câu hỏi muốn tìm ai, việc gì hoặc ở đâu trong truyện.",
+   "seconds": 3.59
+  },
+  "99b17c185a62a1db": {
+   "file": "99b17c185a62a1db.ogg",
+   "text": "khóm",
+   "spoken": "khóm",
+   "seconds": 0.47
+  },
+  "9b370ee8d79a537c": {
+   "file": "9b370ee8d79a537c.ogg",
+   "text": "tàn",
+   "spoken": "tàn",
+   "seconds": 0.45
+  },
+  "9b51f856c24a40e9": {
+   "file": "9b51f856c24a40e9.ogg",
+   "text": "có tán lá to.",
+   "spoken": "có tán lá to.",
+   "seconds": 1.04
+  },
+  "9b81f775d9143ba4": {
+   "file": "9b81f775d9143ba4.ogg",
+   "text": "cho cả nhà",
+   "spoken": "cho cả nhà",
+   "seconds": 0.85
+  },
+  "9c40f51f6c89c835": {
+   "file": "9c40f51f6c89c835.ogg",
+   "text": "Mẹ đan cho em đôi tất.",
+   "spoken": "Mẹ đan cho em đôi tất.",
+   "seconds": 1.42
+  },
+  "9ccf41088f0557f4": {
+   "file": "9ccf41088f0557f4.ogg",
+   "text": "Ấm áp",
+   "spoken": "Ấm áp",
+   "seconds": 0.56
+  },
+  "9d19d9daa9684736": {
+   "file": "9d19d9daa9684736.ogg",
+   "text": "Nếu có bể cá ở nhà, con sẽ chăm cá ra sao?",
+   "spoken": "Nếu có bể cá ở nhà, con sẽ chăm cá ra sao?",
+   "seconds": 3.13
+  },
+  "9d3d62658e9d4a19": {
+   "file": "9d3d62658e9d4a19.ogg",
+   "text": "Con nhìn ô cần đổi trước. Hai ô còn lại giữ nguyên.",
+   "spoken": "Con nhìn ô cần đổi trước. Hai ô còn lại giữ nguyên.",
+   "seconds": 2.93
+  },
+  "9d7572d7fe078fb1": {
+   "file": "9d7572d7fe078fb1.ogg",
+   "text": "theo mẹ",
+   "spoken": "theo mẹ",
+   "seconds": 0.62
+  },
+  "9eb0e9c0ce78f8cd": {
+   "file": "9eb0e9c0ce78f8cd.ogg",
+   "text": "Nghe kỹ phần cuối của tiếng rồi so với các thẻ.",
+   "spoken": "Nghe kỹ phần cuối của tiếng rồi so với các thẻ.",
+   "seconds": 2.88
+  },
+  "9f279e5da96416ba": {
+   "file": "9f279e5da96416ba.ogg",
+   "text": "chủ nhật",
+   "spoken": "chủ nhật",
+   "seconds": 0.56
+  },
+  "9f2dfb07222e6fb9": {
+   "file": "9f2dfb07222e6fb9.ogg",
+   "text": "Nghỉ một lát nhé?",
+   "spoken": "Nghỉ một lát nhé?",
+   "seconds": 1.17
+  },
+  "9f41931cda932e6e": {
+   "file": "9f41931cda932e6e.ogg",
+   "text": "Ai đan khăn cho Na?",
+   "spoken": "Ai đan khăn cho Na?",
+   "seconds": 1.15
+  },
+  "a02cfa6ca059f97d": {
+   "file": "a02cfa6ca059f97d.ogg",
+   "text": "Khi trời trở lạnh, con mặc gì?",
+   "spoken": "Khi trời trở lạnh, con mặc gì?",
+   "seconds": 2.02
+  },
+  "a0e06f723d8b19dd": {
+   "file": "a0e06f723d8b19dd.ogg",
+   "text": "Con đã thấy ai đan len chưa?",
+   "spoken": "Con đã thấy ai đan len chưa?",
+   "seconds": 1.6
+  },
+  "a11f5b9c80a814e5": {
+   "file": "a11f5b9c80a814e5.ogg",
+   "text": "bán",
+   "spoken": "bán",
+   "seconds": 0.49
+  },
+  "a18f9b2f57c64576": {
+   "file": "a18f9b2f57c64576.ogg",
+   "text": "Ông trồng những cây gì?",
+   "spoken": "Ông trồng những cây gì?",
+   "seconds": 1.25
+  },
+  "a2f9af9063b2f14c": {
+   "file": "a2f9af9063b2f14c.ogg",
+   "text": "Để phòng ấm hơn",
+   "spoken": "Để phòng ấm hơn",
+   "seconds": 1.08
+  },
+  "a3a0da9f2c122a47": {
+   "file": "a3a0da9f2c122a47.ogg",
+   "text": "Vì sao Minh đóng cửa?",
+   "spoken": "Vì sao Minh đóng cửa?",
+   "seconds": 1.3
+  },
+  "a43189eb62bc4b57": {
+   "file": "a43189eb62bc4b57.ogg",
+   "text": "hóm",
+   "spoken": "hóm",
+   "seconds": 0.46
+  },
+  "a47fd43aff9833ac": {
+   "file": "a47fd43aff9833ac.ogg",
+   "text": "Con kể lại điều mình nhớ trong câu chuyện.",
+   "spoken": "Con kể lại điều mình nhớ trong câu chuyện.",
+   "seconds": 2.12
+  },
+  "a4858830b90b9668": {
+   "file": "a4858830b90b9668.ogg",
+   "text": "Mình cùng làm nhé!",
+   "spoken": "Mình cùng làm nhé!",
+   "seconds": 1.09
+  },
+  "a4ba3e1adb16273a": {
+   "file": "a4ba3e1adb16273a.ogg",
+   "text": "bỏ vào giỏ.",
+   "spoken": "bỏ vào giỏ.",
+   "seconds": 0.86
+  },
+  "a61f0eb45d13fecd": {
+   "file": "a61f0eb45d13fecd.ogg",
+   "text": "Na vỗ tay",
+   "spoken": "Na vỗ tay",
+   "seconds": 0.85
+  },
+  "a63dd5c5711f1c0b": {
+   "file": "a63dd5c5711f1c0b.ogg",
+   "text": "Con nghe lại câu mẫu. Mỗi lần nghe được một tiếng, con chạm thêm một vòng.",
+   "spoken": "Con nghe lại câu mẫu. Mỗi lần nghe được một tiếng, con chạm thêm một vòng.",
+   "seconds": 3.72
+  },
+  "a6b002eb6c77d038": {
+   "file": "a6b002eb6c77d038.ogg",
+   "text": "gờ – om – gom",
+   "spoken": "gờ – om – gom",
+   "seconds": 1.81
+  },
+  "a7f533270f80388b": {
+   "file": "a7f533270f80388b.ogg",
+   "text": "cạn",
+   "spoken": "cạn",
+   "seconds": 0.39
+  },
+  "a9339e438fcd25d2": {
+   "file": "a9339e438fcd25d2.ogg",
+   "text": "Chú thỏ nhát gan.",
+   "spoken": "Chú thỏ nhát gan.",
+   "seconds": 1.1
+  },
+  "ab14cd952bd2c85e": {
+   "file": "ab14cd952bd2c85e.ogg",
+   "text": "Con cứ từ từ. Mình thử thêm một lần nhé!",
+   "spoken": "Con cứ từ từ. Mình thử thêm một lần nhé!",
+   "seconds": 2.45
+  },
+  "ab3efaad2c6cb800": {
+   "file": "ab3efaad2c6cb800.ogg",
+   "text": "Con kể lại buổi chiều của Bình được không?",
+   "spoken": "Con kể lại buổi chiều của Bình được không?",
+   "seconds": 2.04
+  },
+  "ac4b078c17d7b374": {
+   "file": "ac4b078c17d7b374.ogg",
+   "text": "Nhà Tí có một bể cá nhỏ. Trong bể có ba chú cá vàng. Mỗi tối, Tí cho cá ăn một nhúm cám. Tí không cho ăn nhiều để nước luôn trong.",
+   "spoken": "Nhà Tí có một bể cá nhỏ. Trong bể có ba chú cá vàng. Mỗi tối, Tí cho cá ăn một nhúm cám. Tí không cho ăn nhiều để nước luôn trong.",
+   "seconds": 7.81
+  },
+  "b04646f047a21903": {
+   "file": "b04646f047a21903.ogg",
+   "text": "Sau khi gặp nhau, hai bạn làm gì?",
+   "spoken": "Sau khi gặp nhau, hai bạn làm gì?",
+   "seconds": 2.23
+  },
+  "b0f842613a00c352": {
+   "file": "b0f842613a00c352.ogg",
+   "text": "que đan",
+   "spoken": "que đan",
+   "seconds": 0.59
+  },
+  "b102bb0a41a6b783": {
+   "file": "b102bb0a41a6b783.ogg",
+   "text": "Bố giúp Tí",
+   "spoken": "Bố giúp Tí",
+   "seconds": 0.96
+  },
+  "b14254214953ed49": {
+   "file": "b14254214953ed49.ogg",
+   "text": "trở lạnh",
+   "spoken": "trở lạnh",
+   "seconds": 0.54
+  },
+  "b1701aedcfa4d471": {
+   "file": "b1701aedcfa4d471.ogg",
+   "text": "Bình giúp ông vào chiều thứ bảy.",
+   "spoken": "Bình giúp ông vào chiều thứ bảy.",
+   "seconds": 1.68
+  },
+  "b1918e70c79c19e0": {
+   "file": "b1918e70c79c19e0.ogg",
+   "text": "cọp",
+   "spoken": "cọp",
+   "seconds": 0.38
+  },
+  "b1b489b4db605473": {
+   "file": "b1b489b4db605473.ogg",
+   "text": "bờ – an – ban – huyền – bàn",
+   "spoken": "bờ – an – ban – huyền – bàn",
+   "seconds": 1.7
+  },
+  "b34a66d3e0aba0d8": {
+   "file": "b34a66d3e0aba0d8.ogg",
+   "text": "Bà đan một chiếc khăn len cho Na.",
+   "spoken": "Bà đan một chiếc khăn len cho Na.",
+   "seconds": 1.96
+  },
+  "b40acf462ad8e6c1": {
+   "file": "b40acf462ad8e6c1.ogg",
+   "text": "khòm",
+   "spoken": "khòm",
+   "seconds": 0.48
+  },
+  "b411adc276e6313b": {
+   "file": "b411adc276e6313b.ogg",
+   "text": "Con kể lại buổi sáng của Lan được không?",
+   "spoken": "Con kể lại buổi sáng của Lan được không?",
+   "seconds": 2.04
+  },
+  "b418d9b97564cc49": {
+   "file": "b418d9b97564cc49.ogg",
+   "text": "hát",
+   "spoken": "hát",
+   "seconds": 0.39
+  },
+  "b6b1150d56f85e0c": {
+   "file": "b6b1150d56f85e0c.ogg",
+   "text": "Bình dùng chiếc bình nhỏ để tưới nước.",
+   "spoken": "Bình dùng chiếc bình nhỏ để tưới nước.",
+   "seconds": 1.88
+  },
+  "b8730be4b22e86df": {
+   "file": "b8730be4b22e86df.ogg",
+   "text": "gan",
+   "spoken": "gan",
+   "seconds": 0.46
+  },
+  "b9bd3c0c7e69c93d": {
+   "file": "b9bd3c0c7e69c93d.ogg",
+   "text": "Con thử đọc lại câu này.",
+   "spoken": "Con thử đọc lại câu này.",
+   "seconds": 1.44
+  },
+  "baf7125b2b3b3a25": {
+   "file": "baf7125b2b3b3a25.ogg",
+   "text": "khăn len",
+   "spoken": "khăn len",
+   "seconds": 0.67
+  },
+  "bb21a8360bb3ed18": {
+   "file": "bb21a8360bb3ed18.ogg",
+   "text": "Vy nhặt gì ở sân?",
+   "spoken": "Vy nhặt gì ở sân?",
+   "seconds": 1.17
+  },
+  "bd16055d35106848": {
+   "file": "bd16055d35106848.ogg",
+   "text": "Con đã nghe rất kỹ.",
+   "spoken": "Con đã nghe rất kỹ.",
+   "seconds": 1.42
+  },
+  "bd29e5de7a38b332": {
+   "file": "bd29e5de7a38b332.ogg",
+   "text": "Mỗi tối, Tí cho cá ăn một nhúm cám.",
+   "spoken": "Mỗi tối, Tí cho cá ăn một nhúm cám.",
+   "seconds": 2.52
+  },
+  "bd7239017b16926a": {
+   "file": "bd7239017b16926a.ogg",
+   "text": "Bà đan cho Na cái gì?",
+   "spoken": "Bà đan cho Na cái gì?",
+   "seconds": 1.42
+  },
+  "bd975adae0fc1ae0": {
+   "file": "bd975adae0fc1ae0.ogg",
+   "text": "Chiều thứ bảy, Bình giúp ông tưới rau trong vườn. Ông trồng rau cải và cà chua. Bình dùng chiếc bình nhỏ để tưới nước.",
+   "spoken": "Chiều thứ bảy, Bình giúp ông tưới rau trong vườn. Ông trồng rau cải và cà chua. Bình dùng chiếc bình nhỏ để tưới nước.",
+   "seconds": 6.79
+  },
+  "bf217f8eb2e1e99c": {
+   "file": "bf217f8eb2e1e99c.ogg",
+   "text": "Con có chiếc khăn nào được tặng không?",
+   "spoken": "Con có chiếc khăn nào được tặng không?",
+   "seconds": 2.0
+  },
+  "c2904858c0296b3d": {
+   "file": "c2904858c0296b3d.ogg",
+   "text": "Sân có giấy vụn. Vy nhặt giấy rồi bỏ vào thùng.",
+   "spoken": "Sân có giấy vụn. Vy nhặt giấy rồi bỏ vào thùng.",
+   "seconds": 3.02
+  },
+  "c316ab7dcc83f0d4": {
+   "file": "c316ab7dcc83f0d4.ogg",
+   "text": "Bình giúp ông vào hôm nào?",
+   "spoken": "Bình giúp ông vào hôm nào?",
+   "seconds": 1.42
+  },
+  "c3d5442d84791b27": {
+   "file": "c3d5442d84791b27.ogg",
+   "text": "Nghe rồi chọn tiếng con vừa nghe.",
+   "spoken": "Nghe rồi chọn tiếng con vừa nghe.",
+   "seconds": 1.74
+  },
+  "c4e83a92639aeac5": {
+   "file": "c4e83a92639aeac5.ogg",
+   "text": "Chiều chủ nhật, bố đánh đàn cho cả nhà cùng hát. Na vỗ tay theo nhịp.",
+   "spoken": "Chiều chủ nhật, bố đánh đàn cho cả nhà cùng hát. Na vỗ tay theo nhịp.",
+   "seconds": 4.23
+  },
+  "c69fa9a590bbd1e1": {
+   "file": "c69fa9a590bbd1e1.ogg",
+   "text": "Trong bể có ba con cá.",
+   "spoken": "Trong bể có ba con cá.",
+   "seconds": 1.61
+  },
+  "c7dc694cce9e3fe4": {
+   "file": "c7dc694cce9e3fe4.ogg",
+   "text": "Ngoài rau cải, ông còn trồng cây gì?",
+   "spoken": "Ngoài rau cải, ông còn trồng cây gì?",
+   "seconds": 2.2
+  },
+  "c8fea38af364c496": {
+   "file": "c8fea38af364c496.ogg",
+   "text": "Đây là câu mới. Con tự đọc nhé.",
+   "spoken": "Đây là câu mới. Con tự đọc nhé.",
+   "seconds": 2.14
+  },
+  "ca3c73751e2f30f2": {
+   "file": "ca3c73751e2f30f2.ogg",
+   "text": "Được xếp ngăn nắp",
+   "spoken": "Được xếp ngăn nắp",
+   "seconds": 1.01
+  },
+  "ca479d6d311694a5": {
+   "file": "ca479d6d311694a5.ogg",
+   "text": "cổng trường",
+   "spoken": "cổng trường",
+   "seconds": 0.7
+  },
+  "ca714262894427ec": {
+   "file": "ca714262894427ec.ogg",
+   "text": "Cùng nghe câu chuyện nào.",
+   "spoken": "Cùng nghe câu chuyện nào.",
+   "seconds": 1.28
+  },
+  "cb526647274b4a82": {
+   "file": "cb526647274b4a82.ogg",
+   "text": "chòm",
+   "spoken": "chòm",
+   "seconds": 0.42
+  },
+  "cc9447a7feaf1807": {
+   "file": "cc9447a7feaf1807.ogg",
+   "text": "Con nghe từ mới rồi thử dùng từ đó trong một câu.",
+   "spoken": "Con nghe từ mới rồi thử dùng từ đó trong một câu.",
+   "seconds": 2.79
+  },
+  "cec05bce847c392a": {
+   "file": "cec05bce847c392a.ogg",
+   "text": "nhát",
+   "spoken": "nhát",
+   "seconds": 0.57
+  },
+  "d0b617dec7235a13": {
+   "file": "d0b617dec7235a13.ogg",
+   "text": "Tí cho cá ăn gì?",
+   "spoken": "Tí cho cá ăn gì?",
+   "seconds": 1.27
+  },
+  "d136c57ef89a1931": {
+   "file": "d136c57ef89a1931.ogg",
+   "text": "Chiếc khăn có màu gì?",
+   "spoken": "Chiếc khăn có màu gì?",
+   "seconds": 1.29
+  },
+  "d2aa5dda13813597": {
+   "file": "d2aa5dda13813597.ogg",
+   "text": "cá",
+   "spoken": "cá",
+   "seconds": 0.44
+  },
+  "d327a1abd034ab19": {
+   "file": "d327a1abd034ab19.ogg",
+   "text": "Con đã tìm đúng câu trong bài.",
+   "spoken": "Con đã tìm đúng câu trong bài.",
+   "seconds": 1.73
+  },
+  "d3c1b2f7a7babe38": {
+   "file": "d3c1b2f7a7babe38.ogg",
+   "text": "Bị ướt",
+   "spoken": "Bị ướt",
+   "seconds": 0.59
+  },
+  "d4a48fccea2d8ec6": {
+   "file": "d4a48fccea2d8ec6.ogg",
+   "text": "An lấy gì để tưới cây?",
+   "spoken": "An lấy gì để tưới cây?",
+   "seconds": 1.34
+  },
+  "d5ccd23f74ead6b2": {
+   "file": "d5ccd23f74ead6b2.ogg",
+   "text": "đắp lâu đài.",
+   "spoken": "đắp lâu đài.",
+   "seconds": 1.04
+  },
+  "d6a784e0974afd85": {
+   "file": "d6a784e0974afd85.ogg",
+   "text": "Tí cho cá ăn một nhúm cám.",
+   "spoken": "Tí cho cá ăn một nhúm cám.",
+   "seconds": 1.59
+  },
+  "d7b99f7c450795d6": {
+   "file": "d7b99f7c450795d6.ogg",
+   "text": "ra vườn.",
+   "spoken": "ra vườn.",
+   "seconds": 0.67
+  },
+  "d7d4bb82945cf1d9": {
+   "file": "d7d4bb82945cf1d9.ogg",
+   "text": "Ở bãi biển, Tí xúc cát vào chiếc xô đỏ. Bố giúp Tí đắp lâu đài.",
+   "spoken": "Ở bãi biển, Tí xúc cát vào chiếc xô đỏ. Bố giúp Tí đắp lâu đài.",
+   "seconds": 4.2
+  },
+  "da1369d0d0bad296": {
+   "file": "da1369d0d0bad296.ogg",
+   "text": "Ca nước",
+   "spoken": "Ca nước",
+   "seconds": 0.59
+  },
+  "da1864d535042142": {
+   "file": "da1864d535042142.ogg",
+   "text": "Cá trong bể là cá gì?",
+   "spoken": "Cá trong bể là cá gì?",
+   "seconds": 1.47
+  },
+  "da3143cdef96a676": {
+   "file": "da3143cdef96a676.ogg",
+   "text": "mọp",
+   "spoken": "mọp",
+   "seconds": 0.39
+  },
+  "dc2e6371b5e7f73b": {
+   "file": "dc2e6371b5e7f73b.ogg",
+   "text": "xúc",
+   "spoken": "xúc",
+   "seconds": 0.39
+  },
+  "dc3c85c151960608": {
+   "file": "dc3c85c151960608.ogg",
+   "text": "trời đang ấm, chuyển sang lạnh",
+   "spoken": "trời đang ấm, chuyển sang lạnh",
+   "seconds": 1.72
+  },
+  "de2660a998ceeb2e": {
+   "file": "de2660a998ceeb2e.ogg",
+   "text": "Chóp núi có mây trắng.",
+   "spoken": "Chóp núi có mây trắng.",
+   "seconds": 1.24
+  },
+  "de28155109862e9d": {
+   "file": "de28155109862e9d.ogg",
+   "text": "cóp",
+   "spoken": "cóp",
+   "seconds": 0.34
+  },
+  "de88a195b21cb0be": {
+   "file": "de88a195b21cb0be.ogg",
+   "text": "Mèo tóm được con chuột nhắt.",
+   "spoken": "Mèo tóm được con chuột nhắt.",
+   "seconds": 1.57
+  },
+  "de9756b2ffd09ad7": {
+   "file": "de9756b2ffd09ad7.ogg",
+   "text": "Nhà Tí có một bể cá nhỏ.",
+   "spoken": "Nhà Tí có một bể cá nhỏ.",
+   "seconds": 1.56
+  },
+  "df76f62260adfe21": {
+   "file": "df76f62260adfe21.ogg",
+   "text": "cờ – op – cop – nặng – cọp",
+   "spoken": "cờ – op – cop – nặng – cọp",
+   "seconds": 1.66
+  },
+  "e034fcffa1755060": {
+   "file": "e034fcffa1755060.ogg",
+   "text": "Con tự đọc đoạn văn rồi chọn câu trả lời nhé.",
+   "spoken": "Con tự đọc đoạn văn rồi chọn câu trả lời nhé.",
+   "seconds": 2.73
+  },
+  "e100fc073fc91f61": {
+   "file": "e100fc073fc91f61.ogg",
+   "text": "Na quàng khăn mỗi khi đi học.",
+   "spoken": "Na quàng khăn mỗi khi đi học.",
+   "seconds": 1.77
+  },
+  "e14c21bf0d789784": {
+   "file": "e14c21bf0d789784.ogg",
+   "text": "bàn",
+   "spoken": "bàn",
+   "seconds": 0.5
+  },
+  "e190733c2cc7bc09": {
+   "file": "e190733c2cc7bc09.ogg",
+   "text": "Lan mang chiếc ô màu vàng đến trường.",
+   "spoken": "Lan mang chiếc ô màu vàng đến trường.",
+   "seconds": 1.97
+  },
+  "e1ac33ad23056cfb": {
+   "file": "e1ac33ad23056cfb.ogg",
+   "text": "Con đã tự đọc được tiếng mới.",
+   "spoken": "Con đã tự đọc được tiếng mới.",
+   "seconds": 1.63
+  },
+  "e356aa2ecf918385": {
+   "file": "e356aa2ecf918385.ogg",
+   "text": "Mẹ bỏ một nhúm muối vào nồi canh.",
+   "spoken": "Mẹ bỏ một nhúm muối vào nồi canh.",
+   "seconds": 1.85
+  },
+  "e47ecf8464295e92": {
+   "file": "e47ecf8464295e92.ogg",
+   "text": "Bà dặn Na điều gì?",
+   "spoken": "Bà dặn Na điều gì?",
+   "seconds": 1.33
+  },
+  "e4bab15d2f4f0f75": {
+   "file": "e4bab15d2f4f0f75.ogg",
+   "text": "«Yên tĩnh» nghĩa là gì?",
+   "spoken": "«Yên tĩnh» nghĩa là gì?",
+   "seconds": 1.22
+  },
+  "e70e2d874ba29043": {
+   "file": "e70e2d874ba29043.ogg",
+   "text": "Con có thể bắt đầu bằng tên nhân vật hoặc một việc đã xảy ra.",
+   "spoken": "Con có thể bắt đầu bằng tên nhân vật hoặc một việc đã xảy ra.",
+   "seconds": 3.68
+  },
+  "e77536f8cb3f627b": {
+   "file": "e77536f8cb3f627b.ogg",
+   "text": "Bà dùng len để đan khăn.",
+   "spoken": "Bà dùng len để đan khăn.",
+   "seconds": 1.47
+  },
+  "e8f0432213555883": {
+   "file": "e8f0432213555883.ogg",
+   "text": "bạn",
+   "spoken": "bạn",
+   "seconds": 0.4
+  },
+  "e9e1b925d48e3427": {
+   "file": "e9e1b925d48e3427.ogg",
+   "text": "Vì sao Tú phơi khăn?",
+   "spoken": "Vì sao Tú phơi khăn?",
+   "seconds": 1.37
+  },
+  "ea025d42cb60658c": {
+   "file": "ea025d42cb60658c.ogg",
+   "text": "Cá trong bể của Tí có màu gì?",
+   "spoken": "Cá trong bể của Tí có màu gì?",
+   "seconds": 1.77
+  },
+  "eddf5d348339894e": {
+   "file": "eddf5d348339894e.ogg",
+   "text": "Đổi một phần rồi đọc tiếng mới.",
+   "spoken": "Đổi một phần rồi đọc tiếng mới.",
+   "seconds": 1.76
+  },
+  "ee6112c775ffdcdd": {
+   "file": "ee6112c775ffdcdd.ogg",
+   "text": "Bố đánh đàn cho cả nhà nghe.",
+   "spoken": "Bố đánh đàn cho cả nhà nghe.",
+   "seconds": 1.81
+  },
+  "eeb8a4c11438c05a": {
+   "file": "eeb8a4c11438c05a.ogg",
+   "text": "cờ – an – can",
+   "spoken": "cờ – an – can",
+   "seconds": 1.26
+  },
+  "ef5639ec3d627cdf": {
+   "file": "ef5639ec3d627cdf.ogg",
+   "text": "gom",
+   "spoken": "gom",
+   "seconds": 0.64
+  },
+  "f01ca7f37b119a55": {
+   "file": "f01ca7f37b119a55.ogg",
+   "text": "Sáng nay con gặp ai đầu tiên?",
+   "spoken": "Sáng nay con gặp ai đầu tiên?",
+   "seconds": 1.77
+  },
+  "f0b05f572fe45504": {
+   "file": "f0b05f572fe45504.ogg",
+   "text": "Hôm nay con học xong rồi!",
+   "spoken": "Hôm nay con học xong rồi!",
+   "seconds": 1.59
+  },
+  "f1014ed68d11f607": {
+   "file": "f1014ed68d11f607.ogg",
+   "text": "Mỗi lần Tí cho cá ăn bao nhiêu cám?",
+   "spoken": "Mỗi lần Tí cho cá ăn bao nhiêu cám?",
+   "seconds": 1.95
+  },
+  "f338ac62eb289c94": {
+   "file": "f338ac62eb289c94.ogg",
+   "text": "Nối mỗi từ với tranh phù hợp.",
+   "spoken": "Nối mỗi từ với tranh phù hợp.",
+   "seconds": 1.66
+  },
+  "f58421f19a320a9a": {
+   "file": "f58421f19a320a9a.ogg",
+   "text": "nhãn",
+   "spoken": "nhãn",
+   "seconds": 0.45
+  },
+  "f58f0490f7ec315a": {
+   "file": "f58f0490f7ec315a.ogg",
+   "text": "Để nghe gió",
+   "spoken": "Để nghe gió",
+   "seconds": 0.96
+  },
+  "f6ad434d8d1f931f": {
+   "file": "f6ad434d8d1f931f.ogg",
+   "text": "Con nghe hoặc đọc câu hỏi, rồi chọn câu trả lời.",
+   "spoken": "Con nghe hoặc đọc câu hỏi, rồi chọn câu trả lời.",
+   "seconds": 3.05
+  },
+  "f71d55c1928dd475": {
+   "file": "f71d55c1928dd475.ogg",
+   "text": "Chú mèo mướp nằm trên hiên. Nắng chiều chiếu vàng cả sân.",
+   "spoken": "Chú mèo mướp nằm trên hiên. Nắng chiều chiếu vàng cả sân.",
+   "seconds": 3.46
+  },
+  "f7963d165daac757": {
+   "file": "f7963d165daac757.ogg",
+   "text": "Chiều chủ nhật,",
+   "spoken": "Chiều chủ nhật,",
+   "seconds": 0.82
+  },
+  "f837db465a3f2758": {
+   "file": "f837db465a3f2758.ogg",
+   "text": "Vườn của ông có rau cải và cà chua.",
+   "spoken": "Vườn của ông có rau cải và cà chua.",
+   "seconds": 2.01
+  },
+  "f9e0cdd261524ae5": {
+   "file": "f9e0cdd261524ae5.ogg",
+   "text": "Chiếc ô của Lan có màu gì?",
+   "spoken": "Chiếc ô của Lan có màu gì?",
+   "seconds": 1.65
+  },
+  "fa8a2bf9c04d1d7f": {
+   "file": "fa8a2bf9c04d1d7f.ogg",
+   "text": "Ông có chòm râu bạc.",
+   "spoken": "Ông có chòm râu bạc.",
+   "seconds": 1.26
+  },
+  "fab0f40eeb5e9a00": {
+   "file": "fab0f40eeb5e9a00.ogg",
+   "text": "Tí cho cá ăn vào mỗi tối.",
+   "spoken": "Tí cho cá ăn vào mỗi tối.",
+   "seconds": 1.57
+  },
+  "fb1e3da53fcd2925": {
+   "file": "fb1e3da53fcd2925.ogg",
+   "text": "Tí cho cá ăn vừa đủ để nước trong.",
+   "spoken": "Tí cho cá ăn vừa đủ để nước trong.",
+   "seconds": 2.04
+  },
+  "fb43f1821f15b048": {
+   "file": "fb43f1821f15b048.ogg",
+   "text": "Tí không cho ăn nhiều để nước luôn trong.",
+   "spoken": "Tí không cho ăn nhiều để nước luôn trong.",
+   "seconds": 2.0
+  },
+  "fd59e083da2cc8c1": {
+   "file": "fd59e083da2cc8c1.ogg",
+   "text": "bát",
+   "spoken": "bát",
+   "seconds": 0.39
+  },
+  "fda49e90968000dc": {
+   "file": "fda49e90968000dc.ogg",
+   "text": "gờ – op – gop – sắc – góp",
+   "spoken": "gờ – op – gop – sắc – góp",
+   "seconds": 2.07
+  },
+  "fec6698799afada4": {
+   "file": "fec6698799afada4.ogg",
+   "text": "Bé xúc cát vào xô.",
+   "spoken": "Bé xúc cát vào xô.",
+   "seconds": 1.41
+  }
+ }
+}

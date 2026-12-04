@@ -1,0 +1,176 @@
+{
+  "readInstruction": "Con tự đọc đoạn văn rồi chọn câu trả lời nhé.",
+  "placement": [
+    {
+      "skill": "WORD",
+      "prompt": "Người lớn nghe trẻ tự đọc tiếng này.",
+      "passage": "bàn"
+    },
+    {
+      "skill": "FLUENCY",
+      "prompt": "Nghe cách trẻ đọc theo cụm và dừng ở dấu chấm.",
+      "passage": "Mẹ mở cửa. Gió thổi vào nhà."
+    },
+    {
+      "skill": "VOCAB",
+      "prompt": "«Yên tĩnh» nghĩa là gì?",
+      "options": [
+        "Ít tiếng động",
+        "Rất sáng",
+        "Ấm áp"
+      ],
+      "answer": 0
+    },
+    {
+      "skill": "LISTEN",
+      "prompt": "An lấy gì để tưới cây?",
+      "passage": "Đất trong chậu khô. An lấy ca nước để tưới cây.",
+      "options": [
+        "Cái kéo",
+        "Ca nước",
+        "Cái khăn"
+      ],
+      "answer": 1
+    },
+    {
+      "skill": "READ",
+      "prompt": "Chiếc ô ở đâu?",
+      "passage": "Trời mưa. Mai lấy chiếc ô bên cửa.",
+      "options": [
+        "Trên bàn",
+        "Bên cửa",
+        "Trong tủ"
+      ],
+      "answer": 1,
+      "picture": "troi_mua"
+    },
+    {
+      "skill": "WORD",
+      "prompt": "Người lớn nghe trẻ tự đọc tiếng này.",
+      "passage": "mát"
+    },
+    {
+      "skill": "FLUENCY",
+      "prompt": "Nghe cách trẻ đọc theo cụm và dừng ở dấu chấm.",
+      "passage": "Nam mở cặp. Em lấy vở ra."
+    },
+    {
+      "skill": "VOCAB",
+      "prompt": "«Gọn gàng» nghĩa là gì?",
+      "options": [
+        "Bị ướt",
+        "Rất ồn",
+        "Được xếp ngăn nắp"
+      ],
+      "answer": 2
+    },
+    {
+      "skill": "LISTEN",
+      "prompt": "Vì sao Tú phơi khăn?",
+      "passage": "Khăn của Tú còn ướt. Tú mang khăn ra phơi để khăn khô.",
+      "options": [
+        "Để khăn khô",
+        "Để khăn đổi màu",
+        "Để lau bàn"
+      ],
+      "answer": 0
+    },
+    {
+      "skill": "READ",
+      "prompt": "Hà cất bóng ở đâu?",
+      "passage": "Hà cất bóng vào rổ rồi đi vào lớp.",
+      "options": [
+        "Trong cặp",
+        "Dưới ghế",
+        "Trong rổ"
+      ],
+      "answer": 2
+    }
+  ],
+  "followUp": [
+    {
+      "skill": "WORD",
+      "prompt": "Người lớn nghe trẻ tự đọc tiếng này.",
+      "passage": "lan"
+    },
+    {
+      "skill": "FLUENCY",
+      "prompt": "Nghe cách trẻ đọc theo cụm và dừng ở dấu chấm.",
+      "passage": "Lan mở cổng. Em đi ra sân."
+    },
+    {
+      "skill": "VOCAB",
+      "prompt": "«Ấm áp» nghĩa là gì?",
+      "options": [
+        "Ấm dễ chịu",
+        "Rất lạnh",
+        "Ồn ào"
+      ],
+      "answer": 0
+    },
+    {
+      "skill": "LISTEN",
+      "prompt": "Vy nhặt gì ở sân?",
+      "passage": "Sân có giấy vụn. Vy nhặt giấy rồi bỏ vào thùng.",
+      "options": [
+        "Lá cây",
+        "Giấy vụn",
+        "Viên đá"
+      ],
+      "answer": 1
+    },
+    {
+      "skill": "READ",
+      "prompt": "Nam để dép ở đâu?",
+      "passage": "Nam để dép ngoài cửa rồi đi vào nhà.",
+      "options": [
+        "Trong cặp",
+        "Bên giường",
+        "Ngoài cửa"
+      ],
+      "answer": 2
+    },
+    {
+      "skill": "WORD",
+      "prompt": "Người lớn nghe trẻ tự đọc tiếng này.",
+      "passage": "cát"
+    },
+    {
+      "skill": "FLUENCY",
+      "prompt": "Nghe cách trẻ đọc theo cụm và dừng ở dấu chấm.",
+      "passage": "Minh mở hộp. Em lấy bút chì."
+    },
+    {
+      "skill": "VOCAB",
+      "prompt": "«Cẩn thận» nghĩa là làm thế nào?",
+      "options": [
+        "Làm rất vội",
+        "Chú ý để tránh sai",
+        "Làm thật ồn"
+      ],
+      "answer": 1
+    },
+    {
+      "skill": "LISTEN",
+      "prompt": "Vì sao Minh đóng cửa?",
+      "passage": "Gió lạnh thổi vào phòng. Minh đóng cửa để phòng ấm hơn.",
+      "options": [
+        "Để phòng ấm hơn",
+        "Để ra sân",
+        "Để nghe gió"
+      ],
+      "answer": 0
+    },
+    {
+      "skill": "READ",
+      "prompt": "Chi cất vở ở đâu?",
+      "passage": "Chi viết xong rồi cất vở vào cặp.",
+      "options": [
+        "Trên bàn",
+        "Trong cặp",
+        "Ngoài cửa"
+      ],
+      "answer": 1
+    }
+  ]
+}

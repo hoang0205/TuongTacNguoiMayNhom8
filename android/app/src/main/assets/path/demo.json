@@ -1,0 +1,1154 @@
+{
+  "version": 1,
+  "ageGroup": "6-7",
+  "level": 1,
+  "chapterTitle": "Chặng 1",
+  "chapterSubtitle": "Họ vần an, at, om, op",
+  "instructions": {
+    "H01": "Nghe câu này. Mỗi tiếng, con chạm một vòng tròn.",
+    "H02": "Chọn thẻ chữ cho từng ô.",
+    "H03": "Con đọc to cho người lớn nghe.",
+    "H04": "Con thử đọc tiếng mới này.",
+    "H05": "Nghe rồi chọn tiếng con vừa nghe.",
+    "H06": "Đổi một phần rồi đọc tiếng mới.",
+    "H07": "Chọn âm đầu và dấu thanh để ghép tiếng.",
+    "H08": "Con nghe rồi đọc theo nhé.",
+    "H09": "Con đọc cùng người lớn nào.",
+    "H10": "Đây là câu mới. Con tự đọc nhé.",
+    "H11": "Nối mỗi từ với tranh phù hợp.",
+    "H12": "Cùng nghe câu chuyện nào.",
+    "H13": "Chạm vào câu giúp con tìm ra đáp án.",
+    "H14": "Con thử đọc lại câu này.",
+    "H15": "Hôm nay con học xong rồi!",
+    "H16": "Nghỉ một lát nhé?"
+  },
+  "praise": {
+    "K01": "Con đã tự đọc được tiếng mới.",
+    "K02": "Con đã đọc lại câu khó thêm một lần.",
+    "K03": "Con đã tìm đúng câu trong bài.",
+    "K04": "Con đã nghe rất kỹ.",
+    "K05": "Con đã thử lại sau khi sai."
+  },
+  "units": [
+    {
+      "id": "an",
+      "rhyme": "an",
+      "samples": [
+        {
+          "id": "an.s1",
+          "word": "can",
+          "spelling": "cờ – an – can"
+        },
+        {
+          "id": "an.s2",
+          "word": "bàn",
+          "spelling": "bờ – an – ban – huyền – bàn"
+        },
+        {
+          "id": "an.s3",
+          "word": "nhãn",
+          "spelling": "nhờ – an – nhan – ngã – nhãn"
+        }
+      ],
+      "boxes": [
+        {
+          "id": "an.b1",
+          "word": "bàn",
+          "onset": "b",
+          "rhyme": "an",
+          "tone": "huyền"
+        },
+        {
+          "id": "an.b2",
+          "word": "nhãn",
+          "onset": "nh",
+          "rhyme": "an",
+          "tone": "ngã"
+        }
+      ],
+      "newWords": [
+        {
+          "id": "an.n1",
+          "word": "tán",
+          "sentence": "Cây bàng có tán lá to."
+        },
+        {
+          "id": "an.n2",
+          "word": "gan",
+          "sentence": "Na gan lắm, dám ngủ một mình."
+        }
+      ],
+      "spare": {
+        "id": "an.r1",
+        "word": "đàn",
+        "sentence": "Bố đánh đàn cho cả nhà nghe."
+      },
+      "count": {
+        "id": "an.c1",
+        "sentence": "Cây bàng có tán lá to.",
+        "syllables": 6
+      },
+      "listenSets": [
+        {
+          "id": "an.l1",
+          "kind": "tone",
+          "options": [
+            "bàn",
+            "bán",
+            "bản"
+          ],
+          "answer": 0
+        },
+        {
+          "id": "an.l2",
+          "kind": "final",
+          "options": [
+            "lan",
+            "lang",
+            "lanh"
+          ],
+          "answer": 0
+        }
+      ],
+      "chain": {
+        "id": "an.ch1",
+        "steps": [
+          "ca",
+          "can",
+          "cán",
+          "bán",
+          "bàn"
+        ]
+      },
+      "grid": {
+        "id": "an.g1",
+        "onsets": [
+          "b",
+          "c",
+          "đ",
+          "t"
+        ],
+        "tones": [
+          "ngang",
+          "huyền",
+          "hỏi",
+          "ngã",
+          "sắc",
+          "nặng"
+        ],
+        "real": [
+          "ban",
+          "bàn",
+          "bản",
+          "bán",
+          "bạn",
+          "can",
+          "cán",
+          "cạn",
+          "đan",
+          "đàn",
+          "đạn",
+          "tan",
+          "tàn",
+          "tán"
+        ]
+      }
+    },
+    {
+      "id": "at",
+      "rhyme": "at",
+      "samples": [
+        {
+          "id": "at.s1",
+          "word": "hát",
+          "spelling": "hờ – at – hat – sắc – hát"
+        },
+        {
+          "id": "at.s2",
+          "word": "bát",
+          "spelling": "bờ – at – bat – sắc – bát"
+        },
+        {
+          "id": "at.s3",
+          "word": "nhạt",
+          "spelling": "nhờ – at – nhat – nặng – nhạt"
+        }
+      ],
+      "boxes": [
+        {
+          "id": "at.b1",
+          "word": "hát",
+          "onset": "h",
+          "rhyme": "at",
+          "tone": "sắc"
+        },
+        {
+          "id": "at.b2",
+          "word": "nhạt",
+          "onset": "nh",
+          "rhyme": "at",
+          "tone": "nặng"
+        }
+      ],
+      "newWords": [
+        {
+          "id": "at.n1",
+          "word": "cát",
+          "sentence": "Bé xúc cát vào xô."
+        },
+        {
+          "id": "at.n2",
+          "word": "nhát",
+          "sentence": "Chú thỏ nhát gan."
+        }
+      ],
+      "spare": {
+        "id": "at.r1",
+        "word": "tạt",
+        "sentence": "Mưa tạt vào cửa sổ."
+      },
+      "count": {
+        "id": "at.c1",
+        "sentence": "Bé xúc cát vào xô.",
+        "syllables": 5
+      },
+      "listenSets": [
+        {
+          "id": "at.l1",
+          "kind": "tone",
+          "options": [
+            "bát",
+            "bạt",
+            "bác"
+          ],
+          "answer": 0
+        },
+        {
+          "id": "at.l2",
+          "kind": "final",
+          "options": [
+            "cát",
+            "các",
+            "cách"
+          ],
+          "answer": 0
+        }
+      ],
+      "chain": {
+        "id": "at.ch1",
+        "steps": [
+          "ca",
+          "cá",
+          "cát",
+          "hát",
+          "hạt"
+        ]
+      },
+      "grid": {
+        "id": "at.g1",
+        "onsets": [
+          "b",
+          "c",
+          "h",
+          "t"
+        ],
+        "tones": [
+          "sắc",
+          "nặng"
+        ],
+        "real": [
+          "bát",
+          "bạt",
+          "cát",
+          "hát",
+          "hạt",
+          "tát",
+          "tạt"
+        ]
+      }
+    },
+    {
+      "id": "om",
+      "rhyme": "om",
+      "samples": [
+        {
+          "id": "om.s1",
+          "word": "gom",
+          "spelling": "gờ – om – gom"
+        },
+        {
+          "id": "om.s2",
+          "word": "hòm",
+          "spelling": "hờ – om – hom – huyền – hòm"
+        },
+        {
+          "id": "om.s3",
+          "word": "đóm",
+          "spelling": "đờ – om – đom – sắc – đóm"
+        }
+      ],
+      "boxes": [
+        {
+          "id": "om.b1",
+          "word": "hòm",
+          "onset": "h",
+          "rhyme": "om",
+          "tone": "huyền"
+        },
+        {
+          "id": "om.b2",
+          "word": "đóm",
+          "onset": "đ",
+          "rhyme": "om",
+          "tone": "sắc"
+        }
+      ],
+      "newWords": [
+        {
+          "id": "om.n1",
+          "word": "tóm",
+          "sentence": "Mèo tóm được con chuột nhắt."
+        },
+        {
+          "id": "om.n2",
+          "word": "chòm",
+          "sentence": "Ông có chòm râu bạc."
+        }
+      ],
+      "spare": {
+        "id": "om.r1",
+        "word": "khóm",
+        "sentence": "Bên ao có một khóm tre."
+      },
+      "count": {
+        "id": "om.c1",
+        "sentence": "Mèo tóm được con chuột nhắt.",
+        "syllables": 6
+      },
+      "listenSets": [
+        {
+          "id": "om.l1",
+          "kind": "tone",
+          "options": [
+            "khom",
+            "khòm",
+            "khóm"
+          ],
+          "answer": 2
+        },
+        {
+          "id": "om.l2",
+          "kind": "rhyme",
+          "options": [
+            "đóm",
+            "đám",
+            "đếm"
+          ],
+          "answer": 0
+        }
+      ],
+      "chain": {
+        "id": "om.ch1",
+        "steps": [
+          "đo",
+          "đó",
+          "đóm",
+          "khóm",
+          "khom"
+        ]
+      },
+      "grid": {
+        "id": "om.g1",
+        "onsets": [
+          "đ",
+          "h",
+          "kh",
+          "t"
+        ],
+        "tones": [
+          "ngang",
+          "huyền",
+          "hỏi",
+          "ngã",
+          "sắc",
+          "nặng"
+        ],
+        "real": [
+          "đóm",
+          "hòm",
+          "hóm",
+          "khom",
+          "khòm",
+          "khóm",
+          "tóm",
+          "tõm"
+        ]
+      }
+    },
+    {
+      "id": "op",
+      "rhyme": "op",
+      "samples": [
+        {
+          "id": "op.s1",
+          "word": "cọp",
+          "spelling": "cờ – op – cop – nặng – cọp"
+        },
+        {
+          "id": "op.s2",
+          "word": "họp",
+          "spelling": "hờ – op – hop – nặng – họp"
+        },
+        {
+          "id": "op.s3",
+          "word": "góp",
+          "spelling": "gờ – op – gop – sắc – góp"
+        }
+      ],
+      "boxes": [
+        {
+          "id": "op.b1",
+          "word": "cọp",
+          "onset": "c",
+          "rhyme": "op",
+          "tone": "nặng"
+        },
+        {
+          "id": "op.b2",
+          "word": "góp",
+          "onset": "g",
+          "rhyme": "op",
+          "tone": "sắc"
+        }
+      ],
+      "newWords": [
+        {
+          "id": "op.n1",
+          "word": "móp",
+          "sentence": "Cái ca nhựa bị móp."
+        },
+        {
+          "id": "op.n2",
+          "word": "chóp",
+          "sentence": "Chóp núi có mây trắng."
+        }
+      ],
+      "spare": {
+        "id": "op.r1",
+        "word": "mọp",
+        "sentence": "Chú chó nằm mọp dưới gầm bàn."
+      },
+      "count": {
+        "id": "op.c1",
+        "sentence": "Chóp núi có mây trắng.",
+        "syllables": 5
+      },
+      "listenSets": [
+        {
+          "id": "op.l1",
+          "kind": "tone",
+          "options": [
+            "cọp",
+            "cóp",
+            "cộp"
+          ],
+          "answer": 0
+        },
+        {
+          "id": "op.l2",
+          "kind": "rhyme",
+          "options": [
+            "họp",
+            "hộp",
+            "hợp"
+          ],
+          "answer": 0
+        }
+      ],
+      "chain": {
+        "id": "op.ch1",
+        "steps": [
+          "ho",
+          "họ",
+          "họp",
+          "cọp"
+        ]
+      },
+      "grid": {
+        "id": "op.g1",
+        "onsets": [
+          "c",
+          "g",
+          "h",
+          "m"
+        ],
+        "tones": [
+          "sắc",
+          "nặng"
+        ],
+        "real": [
+          "cóp",
+          "cọp",
+          "góp",
+          "họp",
+          "móp",
+          "mọp"
+        ]
+      }
+    }
+  ],
+  "fluency": [
+    {
+      "id": "f1",
+      "hardWords": [
+        "chủ nhật",
+        "cả nhà"
+      ],
+      "chunks": [
+        "Chiều chủ nhật,",
+        "bố đánh đàn",
+        "cho cả nhà",
+        "cùng hát.",
+        "Na vỗ tay",
+        "theo nhịp."
+      ],
+      "sentenceBreaks": [
+        3
+      ],
+      "fresh": "Tối thứ bảy, mẹ hát ru em bé. Em bé ngủ say trong nôi."
+    },
+    {
+      "id": "f2",
+      "hardWords": [
+        "lâu đài",
+        "xúc"
+      ],
+      "chunks": [
+        "Ở bãi biển,",
+        "Tí xúc cát",
+        "vào chiếc xô đỏ.",
+        "Bố giúp Tí",
+        "đắp lâu đài."
+      ],
+      "sentenceBreaks": [
+        2
+      ],
+      "fresh": "Bà đưa cháu ra bờ ao. Đàn vịt đang bơi dưới nước."
+    },
+    {
+      "id": "f3",
+      "hardWords": [
+        "rì rào",
+        "tán lá"
+      ],
+      "chunks": [
+        "Ngoài sân,",
+        "cây bàng",
+        "có tán lá to.",
+        "Lá bàng rì rào",
+        "trong gió."
+      ],
+      "sentenceBreaks": [
+        2
+      ],
+      "fresh": "Trước nhà, mẹ trồng một khóm tre. Gió thổi, tre kêu kẽo kẹt."
+    },
+    {
+      "id": "f4",
+      "hardWords": [
+        "lon ton",
+        "giỏ"
+      ],
+      "chunks": [
+        "Na lon ton",
+        "theo mẹ",
+        "ra vườn.",
+        "Hai mẹ con",
+        "hái rau",
+        "bỏ vào giỏ."
+      ],
+      "sentenceBreaks": [
+        2
+      ],
+      "fresh": "Chú mèo mướp nằm trên hiên. Nắng chiều chiếu vàng cả sân."
+    }
+  ],
+  "stories": [
+    {
+      "id": "khan-len",
+      "title": "Chiếc khăn len",
+      "sentences": [
+        "Trời trở lạnh.",
+        "Bà đan cho Na một chiếc khăn len màu đỏ.",
+        "Na quàng khăn mỗi khi đi học.",
+        "Bà dặn Na giữ ấm cổ."
+      ],
+      "keyWords": [
+        {
+          "word": "trở lạnh",
+          "meaning": "trời đang ấm, chuyển sang lạnh",
+          "example": "Trời trở lạnh, em mặc thêm áo.",
+          "ask": "Khi trời trở lạnh, con mặc gì?"
+        },
+        {
+          "word": "đan",
+          "meaning": "dùng que và sợi len để làm thành khăn, áo",
+          "example": "Mẹ đan cho em đôi tất.",
+          "ask": "Con đã thấy ai đan len chưa?"
+        }
+      ],
+      "pictures": [
+        {
+          "word": "khăn len",
+          "picture": "khan_len"
+        },
+        {
+          "word": "que đan",
+          "picture": "que_dan"
+        },
+        {
+          "word": "cuộn len",
+          "picture": "cuon_len"
+        }
+      ],
+      "listenQuestions": [
+        {
+          "id": "khan-len.q1",
+          "prompt": "Bà đan cho Na cái gì?",
+          "options": [
+            "Chiếc khăn len",
+            "Chiếc áo len",
+            "Đôi tất"
+          ],
+          "answer": 0,
+          "evidence": 1,
+          "explain": "Bà đan một chiếc khăn len cho Na."
+        },
+        {
+          "id": "khan-len.q2",
+          "prompt": "Chiếc khăn có màu gì?",
+          "options": [
+            "Màu xanh",
+            "Màu đỏ",
+            "Màu vàng"
+          ],
+          "answer": 1,
+          "evidence": 1,
+          "explain": "Khăn của Na màu đỏ."
+        },
+        {
+          "id": "khan-len.q3",
+          "prompt": "Na quàng khăn khi nào?",
+          "options": [
+            "Khi đi ngủ",
+            "Khi tắm",
+            "Khi đi học"
+          ],
+          "answer": 2,
+          "evidence": 2,
+          "explain": "Na quàng khăn khi đi học."
+        }
+      ],
+      "readQuestions": [
+        {
+          "id": "khan-len.p1",
+          "prompt": "Ai đan khăn cho Na?",
+          "options": [
+            "Mẹ",
+            "Bà",
+            "Cô giáo"
+          ],
+          "answer": 1,
+          "evidence": 1,
+          "explain": "Bà là người đan khăn cho Na."
+        },
+        {
+          "id": "khan-len.p2",
+          "prompt": "Khăn được đan bằng gì?",
+          "options": [
+            "Len",
+            "Vải",
+            "Giấy"
+          ],
+          "answer": 0,
+          "evidence": 1,
+          "explain": "Bà dùng len để đan khăn."
+        },
+        {
+          "id": "khan-len.p3",
+          "prompt": "Bà dặn Na điều gì?",
+          "options": [
+            "Giữ ấm cổ",
+            "Đi học sớm",
+            "Cất khăn đi"
+          ],
+          "answer": 0,
+          "evidence": 3,
+          "explain": "Bà dặn Na giữ ấm cổ."
+        }
+      ],
+      "dialogic": [
+        "Bà đan cho Na một chiếc khăn len màu gì?",
+        "Bà dặn Na điều gì?",
+        "Con kể lại chuyện chiếc khăn cho bố mẹ nghe được không?",
+        "Ai đan khăn cho Na?",
+        "Con có chiếc khăn nào được tặng không?"
+      ]
+    },
+    {
+      "id": "chiec-o",
+      "title": "Chiếc ô của Lan",
+      "sentences": [
+        "Sáng nay trời mưa.",
+        "Lan mang chiếc ô màu vàng đến trường.",
+        "Trước cổng trường, Lan gặp bạn Nam.",
+        "Hai bạn cùng đi vào lớp."
+      ],
+      "keyWords": [
+        {
+          "word": "cổng trường",
+          "meaning": "lối ra vào ở phía trước trường",
+          "example": "Mẹ đón em ở cổng trường.",
+          "ask": "Cổng trường con có màu gì?"
+        },
+        {
+          "word": "gặp",
+          "meaning": "thấy và đến gần một người",
+          "example": "Em gặp bà ở chợ.",
+          "ask": "Sáng nay con gặp ai đầu tiên?"
+        }
+      ],
+      "pictures": [
+        {
+          "word": "chiếc ô",
+          "picture": "chiec_o"
+        },
+        {
+          "word": "cổng trường",
+          "picture": "cong_truong"
+        },
+        {
+          "word": "trời mưa",
+          "picture": "troi_mua"
+        }
+      ],
+      "listenQuestions": [
+        {
+          "id": "chiec-o.q1",
+          "prompt": "Chiếc ô của Lan có màu gì?",
+          "options": [
+            "Vàng",
+            "Đỏ",
+            "Xanh"
+          ],
+          "answer": 0,
+          "evidence": 1,
+          "explain": "Chiếc ô của Lan màu vàng."
+        },
+        {
+          "id": "chiec-o.q2",
+          "prompt": "Lan gặp ai trước cổng trường?",
+          "options": [
+            "Bà",
+            "Nam",
+            "Mai"
+          ],
+          "answer": 1,
+          "evidence": 2,
+          "explain": "Lan gặp bạn Nam."
+        },
+        {
+          "id": "chiec-o.q3",
+          "prompt": "Thời tiết sáng nay thế nào?",
+          "options": [
+            "Có tuyết",
+            "Nắng",
+            "Mưa"
+          ],
+          "answer": 2,
+          "evidence": 0,
+          "explain": "Sáng nay trời mưa."
+        }
+      ],
+      "readQuestions": [
+        {
+          "id": "chiec-o.p1",
+          "prompt": "Lan mang gì đến trường?",
+          "options": [
+            "Chiếc ô",
+            "Chiếc cặp",
+            "Cái bút"
+          ],
+          "answer": 0,
+          "evidence": 1,
+          "explain": "Lan mang theo một chiếc ô."
+        },
+        {
+          "id": "chiec-o.p2",
+          "prompt": "Lan gặp Nam ở đâu?",
+          "options": [
+            "Trong lớp",
+            "Trước cổng trường",
+            "Ở nhà"
+          ],
+          "answer": 1,
+          "evidence": 2,
+          "explain": "Lan gặp Nam trước cổng trường."
+        },
+        {
+          "id": "chiec-o.p3",
+          "prompt": "Sau khi gặp nhau, hai bạn làm gì?",
+          "options": [
+            "Cùng đi vào lớp",
+            "Cùng về nhà",
+            "Cùng đi chợ"
+          ],
+          "answer": 0,
+          "evidence": 3,
+          "explain": "Hai bạn cùng đi vào lớp."
+        }
+      ],
+      "dialogic": [
+        "Chiếc ô của Lan màu gì?",
+        "Lan gặp ai trên đường vào lớp?",
+        "Con kể lại buổi sáng của Lan được không?",
+        "Khi trời mưa, con mang gì đi học?"
+      ]
+    },
+    {
+      "id": "be-ca",
+      "title": "Bể cá của Tí",
+      "sentences": [
+        "Nhà Tí có một bể cá nhỏ.",
+        "Trong bể có ba chú cá vàng.",
+        "Mỗi tối, Tí cho cá ăn một nhúm cám.",
+        "Tí không cho ăn nhiều để nước luôn trong."
+      ],
+      "keyWords": [
+        {
+          "word": "bể cá",
+          "meaning": "chỗ đựng nước để nuôi cá, thường làm bằng kính",
+          "example": "Bể cá đặt ở góc phòng khách.",
+          "ask": "Con đã thấy bể cá ở đâu?"
+        },
+        {
+          "word": "một nhúm",
+          "meaning": "một ít, lấy bằng mấy đầu ngón tay",
+          "example": "Mẹ bỏ một nhúm muối vào nồi canh.",
+          "ask": "Con thử làm động tác lấy một nhúm muối."
+        }
+      ],
+      "pictures": [
+        {
+          "word": "bể cá",
+          "picture": "be_ca"
+        },
+        {
+          "word": "cá vàng",
+          "picture": "ca_vang"
+        },
+        {
+          "word": "cám cá",
+          "picture": "cam_ca"
+        }
+      ],
+      "listenQuestions": [
+        {
+          "id": "be-ca.q1",
+          "prompt": "Trong bể có mấy chú cá?",
+          "options": [
+            "Hai",
+            "Ba",
+            "Năm"
+          ],
+          "answer": 1,
+          "evidence": 1,
+          "explain": "Trong bể có ba con cá."
+        },
+        {
+          "id": "be-ca.q2",
+          "prompt": "Tí cho cá ăn khi nào?",
+          "options": [
+            "Mỗi sáng",
+            "Buổi trưa",
+            "Mỗi tối"
+          ],
+          "answer": 2,
+          "evidence": 2,
+          "explain": "Tí cho cá ăn vào mỗi tối."
+        },
+        {
+          "id": "be-ca.q3",
+          "prompt": "Tí cho cá ăn gì?",
+          "options": [
+            "Cám",
+            "Bánh mì",
+            "Rau"
+          ],
+          "answer": 0,
+          "evidence": 2,
+          "explain": "Tí cho cá ăn cám."
+        }
+      ],
+      "readQuestions": [
+        {
+          "id": "be-ca.p1",
+          "prompt": "Cá trong bể là cá gì?",
+          "options": [
+            "Cá vàng",
+            "Cá chép",
+            "Cá rô"
+          ],
+          "answer": 0,
+          "evidence": 1,
+          "explain": "Trong bể là cá vàng."
+        },
+        {
+          "id": "be-ca.p2",
+          "prompt": "Tí không cho cá ăn nhiều để làm gì?",
+          "options": [
+            "Để cá ngủ ngon",
+            "Để nước luôn trong",
+            "Để cá bơi nhanh"
+          ],
+          "answer": 1,
+          "evidence": 3,
+          "explain": "Tí cho cá ăn vừa đủ để nước trong."
+        },
+        {
+          "id": "be-ca.p3",
+          "prompt": "Mỗi lần Tí cho cá ăn bao nhiêu cám?",
+          "options": [
+            "Một bát",
+            "Một nhúm",
+            "Một túi"
+          ],
+          "answer": 1,
+          "evidence": 2,
+          "explain": "Tí cho cá ăn một nhúm cám."
+        }
+      ],
+      "dialogic": [
+        "Cá trong bể của Tí có màu gì?",
+        "Tí cho cá ăn gì?",
+        "Tí chăm cá thế nào?",
+        "Nếu có bể cá ở nhà, con sẽ chăm cá ra sao?"
+      ]
+    },
+    {
+      "id": "vuon-rau",
+      "title": "Vườn rau của ông",
+      "sentences": [
+        "Chiều thứ bảy, Bình giúp ông tưới rau trong vườn.",
+        "Ông trồng rau cải và cà chua.",
+        "Bình dùng chiếc bình nhỏ để tưới nước."
+      ],
+      "keyWords": [
+        {
+          "word": "tưới",
+          "meaning": "rót hoặc phun nước lên cây",
+          "example": "Chiều nào bà cũng tưới hoa.",
+          "ask": "Cây không được tưới thì sẽ thế nào?"
+        },
+        {
+          "word": "rau cải",
+          "meaning": "loại rau lá xanh, thường nấu canh",
+          "example": "Mẹ nấu canh rau cải.",
+          "ask": "Con đã ăn rau cải chưa?"
+        }
+      ],
+      "pictures": [
+        {
+          "word": "rau cải",
+          "picture": "rau_cai"
+        },
+        {
+          "word": "cà chua",
+          "picture": "ca_chua"
+        },
+        {
+          "word": "bình tưới",
+          "picture": "binh_tuoi"
+        }
+      ],
+      "listenQuestions": [
+        {
+          "id": "vuon-rau.q1",
+          "prompt": "Bình giúp ông làm gì?",
+          "options": [
+            "Tưới rau",
+            "Sơn cửa",
+            "Đọc sách"
+          ],
+          "answer": 0,
+          "evidence": 0,
+          "explain": "Bình giúp ông tưới rau."
+        },
+        {
+          "id": "vuon-rau.q2",
+          "prompt": "Ông trồng những cây gì?",
+          "options": [
+            "Hoa hồng và hoa cúc",
+            "Rau cải và cà chua",
+            "Cam và xoài"
+          ],
+          "answer": 1,
+          "evidence": 1,
+          "explain": "Ông trồng rau cải và cà chua."
+        },
+        {
+          "id": "vuon-rau.q3",
+          "prompt": "Bình giúp ông vào hôm nào?",
+          "options": [
+            "Sáng chủ nhật",
+            "Chiều thứ bảy",
+            "Tối thứ hai"
+          ],
+          "answer": 1,
+          "evidence": 0,
+          "explain": "Bình giúp ông vào chiều thứ bảy."
+        }
+      ],
+      "readQuestions": [
+        {
+          "id": "vuon-rau.p1",
+          "prompt": "Bình giúp ai tưới rau?",
+          "options": [
+            "Bố",
+            "Ông",
+            "Bạn"
+          ],
+          "answer": 1,
+          "evidence": 0,
+          "explain": "Bình giúp ông tưới rau."
+        },
+        {
+          "id": "vuon-rau.p2",
+          "prompt": "Ngoài rau cải, ông còn trồng cây gì?",
+          "options": [
+            "Cà chua",
+            "Cam",
+            "Hoa hồng"
+          ],
+          "answer": 0,
+          "evidence": 1,
+          "explain": "Vườn của ông có rau cải và cà chua."
+        },
+        {
+          "id": "vuon-rau.p3",
+          "prompt": "Bình tưới nước bằng gì?",
+          "options": [
+            "Chiếc bình nhỏ",
+            "Cái xô",
+            "Cái chậu"
+          ],
+          "answer": 0,
+          "evidence": 2,
+          "explain": "Bình dùng một chiếc bình nhỏ để tưới."
+        }
+      ],
+      "dialogic": [
+        "Ngoài rau cải, ông còn trồng cây gì?",
+        "Bình dùng gì để tưới rau?",
+        "Con kể lại buổi chiều của Bình được không?",
+        "Con đã từng tưới cây gì?"
+      ]
+    }
+  ],
+  "pet": {
+    "listenHint": "Nghe kỹ phần cuối của tiếng rồi so với các thẻ.",
+    "countHint": "Con nghe lại câu mẫu. Mỗi lần nghe được một tiếng, con chạm thêm một vòng.",
+    "boxHint": "Điền lần lượt âm đầu, vần rồi thanh của tiếng.",
+    "wordHint": "Con thử ghép âm đầu với vần, rồi đọc cả tiếng.",
+    "lineHint": "Con đọc chậm từng cụm rồi thử đọc liền cả câu.",
+    "chainHint": "Con nhìn ô cần đổi trước. Hai ô còn lại giữ nguyên.",
+    "gridHint": "Thử đổi một dấu thanh rồi đọc tiếng con vừa ghép.",
+    "fluencyHint": "Con thử đọc chậm, nghỉ một chút giữa các cụm từ.",
+    "storyHint": "Con để ý các nhân vật và việc mỗi người làm.",
+    "keywordGuide": "Con nghe từ mới rồi thử dùng từ đó trong một câu.",
+    "keywordHint": "Con nghĩ xem mình đã gặp hoặc nghe từ này ở đâu.",
+    "pictureHint": "Con đọc từ đã chọn rồi tìm trong các bức tranh.",
+    "questionGuide": "Con nghe hoặc đọc câu hỏi, rồi chọn câu trả lời.",
+    "questionHint": "Để ý câu hỏi muốn tìm ai, việc gì hoặc ở đâu trong truyện.",
+    "dialogueGuide": "Con kể lại điều mình nhớ trong câu chuyện.",
+    "dialogueHint": "Con có thể bắt đầu bằng tên nhân vật hoặc một việc đã xảy ra.",
+    "encourage": "Con cứ từ từ. Mình thử thêm một lần nhé!",
+    "start": "Mình cùng làm nhé!",
+    "next": "Con thử câu tiếp theo nhé!",
+    "cheer": "Cố lên, Mây ở đây với con!"
+  },
+  "sessions": [
+    {
+      "number": 1,
+      "unit": "an",
+      "pass": 1,
+      "fluency": "f1",
+      "fluencyPass": 1,
+      "story": "khan-len",
+      "mode": "LISTEN"
+    },
+    {
+      "number": 2,
+      "unit": "an",
+      "pass": 2,
+      "fluency": "f1",
+      "fluencyPass": 2,
+      "story": "khan-len",
+      "mode": "READ"
+    },
+    {
+      "number": 3,
+      "unit": "at",
+      "pass": 1,
+      "fluency": "f2",
+      "fluencyPass": 1,
+      "story": "chiec-o",
+      "mode": "LISTEN"
+    },
+    {
+      "number": 4,
+      "unit": "at",
+      "pass": 2,
+      "fluency": "f2",
+      "fluencyPass": 2,
+      "story": "chiec-o",
+      "mode": "READ"
+    },
+    {
+      "number": 5,
+      "unit": "om",
+      "pass": 1,
+      "fluency": "f3",
+      "fluencyPass": 1,
+      "story": "be-ca",
+      "mode": "LISTEN"
+    },
+    {
+      "number": 6,
+      "unit": "om",
+      "pass": 2,
+      "fluency": "f3",
+      "fluencyPass": 2,
+      "story": "be-ca",
+      "mode": "READ"
+    },
+    {
+      "number": 7,
+      "unit": "op",
+      "pass": 1,
+      "fluency": "f4",
+      "fluencyPass": 1,
+      "story": "vuon-rau",
+      "mode": "LISTEN"
+    },
+    {
+      "number": 8,
+      "unit": "op",
+      "pass": 2,
+      "fluency": "f4",
+      "fluencyPass": 2,
+      "story": "vuon-rau",
+      "mode": "READ"
+    }
+  ]
+}
