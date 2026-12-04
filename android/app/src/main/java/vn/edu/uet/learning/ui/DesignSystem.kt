@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.data.ProfileSettings
 
-internal enum class Mark { HOME, BOOK, CHART, PERSON, ADULT, LOCK, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, STAR, CLOSE, PATH, REFRESH, CLOUD }
+internal enum class Mark { HOME, BOOK, CHART, PERSON, ADULT, LOCK, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, CLOSE, PATH, REFRESH, CLOUD }
 
 @Composable
 internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = Purple) {
@@ -80,7 +80,6 @@ internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = 
                     outline(listOf(Offset(8f,5f),Offset(16f,5f),Offset(19f,8f),Offset(16f,12f),
                         Offset(8f,12f),Offset(5f,15f),Offset(8f,19f),Offset(16f,19f)))
                 }
-                Mark.STAR -> outline(listOf(Offset(12f,3f),Offset(15f,9f),Offset(21f,10f),Offset(17f,15f),Offset(18f,21f),Offset(12f,18f),Offset(6f,21f),Offset(7f,15f),Offset(3f,10f),Offset(9f,9f)), closed=true)
             }
         }
     }

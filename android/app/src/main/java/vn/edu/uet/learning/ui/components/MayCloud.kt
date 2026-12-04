@@ -1,15 +1,14 @@
 package vn.edu.uet.learning.ui.components
 
-import android.os.SystemClock
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -35,7 +35,9 @@ import kotlinx.coroutines.launch
 import vn.edu.uet.learning.ui.Card
 import vn.edu.uet.learning.ui.Ink
 import vn.edu.uet.learning.ui.Effect
+import vn.edu.uet.learning.ui.LocalMayColor
 import vn.edu.uet.learning.ui.LocalMaySpeech
+import vn.edu.uet.learning.ui.LocalStopMaySpeech
 import vn.edu.uet.learning.ui.LocalPlayEffect
 import vn.edu.uet.learning.ui.Yel
 import kotlin.math.cos
@@ -71,136 +73,114 @@ internal fun MayCloud(
     cheerful: Boolean = false,
     line: String? = null,
     speakOnEntry: Boolean = false,
-    onHelp: (() -> Unit)? = null
+    lines: List<String> = if (line == null) Phrases else listOf(line)
 ) {
-    MotionViewport(modifier) { AnimatedMayCloud(diameter, cheerful, line, speakOnEntry, onHelp) }
+    MotionViewport(modifier) {
+        InteractiveMay(diameter, lines, speakOnEntry = speakOnEntry) { excited, mouth ->
+            MayFace(Modifier.matchParentSize(), cheerful, excited, mouth)
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun AnimatedMayCloud(
+internal fun InteractiveMay(
     diameter: Dp,
-    cheerful: Boolean,
-    line: String?,
-    speakOnEntry: Boolean,
-    onHelp: (() -> Unit)?
+    lines: List<String>,
+    description: String = "Mây",
+    speakOnEntry: Boolean = false,
+    content: @Composable BoxScope.(excited: Boolean, mouth: Float) -> Unit
 ) {
     val motion = rememberDecorationMotion()
     val speak = LocalMaySpeech.current
+    val stop = LocalStopMaySpeech.current
     val playEffect = LocalPlayEffect.current
-    var lastGesture by remember { mutableLongStateOf(-300L) }
-    var smiling by remember { mutableStateOf(false) }
-    val large = diameter > 64.dp
     val interaction = remember { MutableInteractionSource() }
-    var pressed by remember { mutableStateOf(false) }
+    val pressed by interaction.collectIsPressedAsState()
     var nextPhrase by rememberSaveable { mutableIntStateOf(0) }
-    var phrase by remember { mutableStateOf<String?>(null) }
+    var speaking by remember { mutableStateOf(false) }
+    var smiling by remember { mutableStateOf(false) }
     var gesture by remember { mutableIntStateOf(0) }
     var held by remember { mutableStateOf(false) }
-    var longPress by remember { mutableStateOf(false) }
-    var animatedGesture by remember { mutableIntStateOf(0) }
     val flight = remember { Animatable(1f) }
     val jump = remember { Animatable(0f) }
+    val mouth = remember { Animatable(0f) }
     val inflate = animateFloatAsState(
-        if (motion && pressed) 1.2f else 1f,
+        if (motion && (pressed || held && smiling)) 1.2f else 1f,
         if (motion) Motion.tweenSpec(if (pressed) Motion.CloudInflateMillis else Motion.CloudDeflateMillis) else snap(),
         label = "Mây phồng"
     )
-    fun celebrate(wasHeld: Boolean, automatic: Boolean = false) {
-        val now = SystemClock.elapsedRealtime()
-        if (!automatic && now - lastGesture < 260L) return
-        lastGesture = now
+
+    fun react(wasHeld: Boolean, automatic: Boolean = false) {
         held = wasHeld
         gesture++
-        val currentGesture = gesture
-        smiling = large || wasHeld
-        if (large && !wasHeld && !automatic) playEffect(Effect.MAY_BOING)
-        if (wasHeld && onHelp != null) {
-            onHelp()
+        smiling = true
+        if (!automatic) playEffect(if (wasHeld) Effect.MAY_PUFF else Effect.MAY_BOING)
+        if (speaking && !wasHeld) {
+            stop()
             return
         }
-        val words = if (wasHeld) "Oa!" else line ?: Phrases[nextPhrase++ % Phrases.size]
-        phrase = null
-        if (large) {
-            speak(words) { speaking ->
-                if (gesture == currentGesture) phrase = words.takeIf { speaking }
-            }
-        } else speak(words, null)
+        val words = when {
+            wasHeld -> "Oa!"
+            automatic -> lines.first()
+            else -> lines[nextPhrase % lines.size].also { nextPhrase = (nextPhrase + 1) % lines.size }
+        }
+        speak(words) { speaking = it }
+    }
+
+    val latestStop by rememberUpdatedState(stop)
+    DisposableEffect(Unit) {
+        onDispose { if (speaking) latestStop() }
     }
     LaunchedEffect(speakOnEntry) {
-        if (speakOnEntry && gesture == 0) celebrate(wasHeld = false, automatic = true)
+        if (speakOnEntry && gesture == 0) react(wasHeld = false, automatic = true)
     }
     LaunchedEffect(gesture) {
         if (gesture > 0) {
-            delay(Motion.CloudSpeechMillis.toLong())
+            delay(Motion.CloudFlightMillis.toLong())
             smiling = false
+            held = false
         }
     }
-    LaunchedEffect(phrase, gesture) {
-        if (phrase != null) {
-            delay(Motion.CloudSpeechMillis.toLong())
-            phrase = null
+    LaunchedEffect(speaking, motion) {
+        mouth.snapTo(0f)
+        while (speaking && motion) {
+            mouth.animateTo(1f, Motion.tweenSpec(125))
+            mouth.animateTo(0f, Motion.tweenSpec(155))
         }
     }
     LaunchedEffect(gesture, motion) {
-        if (!motion) {
-            flight.snapTo(1f)
-            jump.snapTo(0f)
-        }
-        if (gesture != animatedGesture) {
-            animatedGesture = gesture
-            if (motion && (large || held)) coroutineScope {
-                launch {
-                    flight.snapTo(0f)
-                    flight.animateTo(1f, Motion.tweenSpec(Motion.CloudFlightMillis))
-                }
-                launch {
-                    jump.snapTo(0f)
-                    if (!held) {
-                        jump.animateTo(1f, Motion.tweenSpec(Motion.CloudJumpMillis))
-                        jump.animateTo(0f, Motion.gentleSpring())
-                    }
-                }
+        flight.snapTo(1f)
+        jump.snapTo(0f)
+        if (motion && gesture > 0 && smiling) coroutineScope {
+            launch {
+                flight.snapTo(0f)
+                flight.animateTo(1f, Motion.tweenSpec(Motion.CloudFlightMillis))
             }
-        }
-    }
-    val latestCelebrate by rememberUpdatedState<(Boolean) -> Unit> { celebrate(it) }
-    LaunchedEffect(interaction) {
-        interaction.interactions.collect { event ->
-            when (event) {
-                is PressInteraction.Press -> pressed = true
-                is PressInteraction.Release -> {
-                    pressed = false
-                    if (longPress) latestCelebrate(true)
-                    longPress = false
-                }
-                is PressInteraction.Cancel -> {
-                    pressed = false
-                    longPress = false
-                }
+            if (!held) launch {
+                jump.animateTo(1f, Motion.tweenSpec(Motion.CloudJumpMillis))
+                jump.animateTo(0f, Motion.gentleSpring())
             }
         }
     }
 
-    Box(contentAlignment = Alignment.Center) {
-        MayFace(
-            Modifier.size(diameter).combinedClickable(
-                interactionSource = interaction, indication = null, role = Role.Button,
-                onClickLabel = "Nghe Mây nói",
-                onLongClickLabel = if (onHelp == null) "Làm Mây phồng lên" else "Mây giúp con",
-                onLongClick = {
-                    playEffect(Effect.MAY_PUFF)
-                    if (pressed) longPress = true else celebrate(true)
-                },
-                onClick = { celebrate(false) }
-            ).semantics { contentDescription = "Mây" }.graphicsLayer {
-                scaleX = inflate.value
-                scaleY = inflate.value
-                translationY = if (motion) -jump.value * 14.dp.toPx() else 0f
-            },
-            cheerful = cheerful,
-            excited = smiling
-        )
+    Box(
+        Modifier.size(diameter).combinedClickable(
+            interactionSource = interaction, indication = null, role = Role.Button,
+            onClickLabel = if (speaking) "Dừng Mây nói" else "Nghe Mây nói",
+            onLongClickLabel = "Tung sao cùng Mây",
+            onLongClick = { react(true) },
+            onClick = { react(false) }
+        ).semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.matchParentSize().graphicsLayer {
+            scaleX = inflate.value
+            scaleY = inflate.value
+            translationY = if (motion) -jump.value * minOf(14.dp, diameter / 6).toPx() else 0f
+        }) {
+            content(smiling || speaking, if (motion && speaking) mouth.value else 0f)
+        }
         if (motion && gesture > 0) {
             Canvas(Modifier.matchParentSize()) {
                 val fraction = flight.value
@@ -208,7 +188,8 @@ private fun AnimatedMayCloud(
                 val alpha = 1f - fraction
                 repeat(if (held) StarDestinations.size else StarDestinations.lastIndex) { index ->
                     val point = center + StarDestinations[index] * (diameter.toPx() * fraction)
-                    val radius = (if (index % 2 == 0) 8.dp else 6.dp).toPx()
+                    val starSize = diameter / if (index % 2 == 0) 11 else 15
+                    val radius = starSize.coerceIn(3.dp, 8.dp).toPx()
                     translate(point.x, point.y) {
                         rotate(fraction * (index - 2) * 28f, Offset.Zero) {
                             scale(radius, radius, Offset.Zero) {
@@ -220,23 +201,26 @@ private fun AnimatedMayCloud(
                 }
             }
         }
-        phrase?.let {
-            SpeechBubble(it, Modifier.align(Alignment.BottomCenter).offset(y = 16.dp), tailOnTop = true)
-        }
     }
 }
 
 @Composable
-internal fun MayBubble(text: String, modifier: Modifier = Modifier, spoken: String = text) {
-    val speak = LocalMaySpeech.current
-    Row(modifier.clickable(role = Role.Button, onClickLabel = "Nghe Mây nói") { speak(spoken, null) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        MayFace(Modifier.size(44.dp))
+internal fun MayBubble(text: String, modifier: Modifier = Modifier, spoken: String = text, showMay: Boolean = true) {
+    // A screen shows only one Mây. When the screen already has one, pass showMay = false:
+    // the bubble keeps its tail and tapping it reads the text aloud instead of drawing a second cloud.
+    if (!showMay) {
+        val speak = LocalMaySpeech.current
+        SpeechBubble(text, modifier.clickable(onClickLabel = "Nghe Mây nói") { speak(spoken, null) })
+        return
+    }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        MayCloud(diameter = 48.dp, line = spoken)
         SpeechBubble(text, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun SpeechBubble(text: String, modifier: Modifier, tailOnTop: Boolean = false) {
+private fun SpeechBubble(text: String, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     Box(modifier) {
         Text(
@@ -244,19 +228,11 @@ private fun SpeechBubble(text: String, modifier: Modifier, tailOnTop: Boolean = 
                 .padding(horizontal = 12.dp, vertical = 7.dp).semantics { liveRegion = LiveRegionMode.Polite },
             color = Ink, style = MaterialTheme.typography.bodySmall
         )
-        val tailModifier = if (!tailOnTop) Modifier.align(Alignment.CenterStart).offset(x = (-7).dp).size(10.dp, 12.dp)
-            else Modifier.align(Alignment.TopCenter).offset(y = (-7).dp).size(14.dp, 10.dp)
-        Spacer(tailModifier.drawWithCache {
+        Spacer(Modifier.align(Alignment.CenterStart).offset(x = (-7).dp).size(10.dp, 12.dp).drawWithCache {
             val tail = Path().apply {
-                if (tailOnTop) {
-                    moveTo(0f, size.height)
-                    lineTo(size.width / 2f, 0f)
-                    lineTo(size.width, size.height)
-                } else {
-                    moveTo(size.width, 0f)
-                    lineTo(0f, size.height / 2f)
-                    lineTo(size.width, size.height)
-                }
+                moveTo(size.width, 0f)
+                lineTo(0f, size.height / 2f)
+                lineTo(size.width, size.height)
             }
             val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             onDrawBehind {
@@ -268,12 +244,13 @@ private fun SpeechBubble(text: String, modifier: Modifier, tailOnTop: Boolean = 
 }
 
 @Composable
-private fun MayFace(modifier: Modifier, cheerful: Boolean = false, excited: Boolean = false) {
+internal fun MayFace(modifier: Modifier, cheerful: Boolean, excited: Boolean, mouth: Float) {
+    val color = LocalMayColor.current.fill
     Canvas(modifier) {
         val factor = size.minDimension / 64f
         scale(factor, factor, Offset.Zero) {
             translate(0f, 3f) {
-                drawPath(CloudShape, Card)
+                drawPath(CloudShape, color)
                 drawPath(CloudShape, Ink, style = CloudOutline)
                 if (excited) drawPath(HappyEyes, Ink, style = CloudOutline)
                 else {
@@ -283,7 +260,12 @@ private fun MayFace(modifier: Modifier, cheerful: Boolean = false, excited: Bool
                 val blush = if (excited) Color(0xFFED849C) else Color(0xFFF7B6C2)
                 drawCircle(blush, 3f, Offset(21f, 37f))
                 drawCircle(blush, 3f, Offset(43f, 37f))
-                drawPath(if (excited || cheerful) HappyMouth else QuietMouth, Ink, style = CloudOutline)
+                if (mouth > .1f) {
+                    val height = 2f + 5f * mouth
+                    drawOval(Ink, Offset(27f, 38f), Size(10f, height))
+                } else {
+                    drawPath(if (excited || cheerful) HappyMouth else QuietMouth, Ink, style = CloudOutline)
+                }
             }
         }
     }
