@@ -1,6 +1,7 @@
 package vn.edu.uet.learning.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -14,12 +15,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -134,91 +141,121 @@ internal val Observation.chartLabel: String
 private val Observation.chartColor: Color
     get() = when (this) {
         Observation.YES -> Grn
-        Observation.HELP -> Color(0xFFC28A24)
-        Observation.NO -> Color(0xFF776F69)
-        Observation.SKIP -> Line
+        Observation.HELP -> Color(0xFFF0C25A)
+        Observation.NO -> Color(0xFFA7A4A0)
+        Observation.SKIP -> Color.Transparent
     }
 
 @Composable
 internal fun ObservationDot(observation: Observation, label: String? = null) {
-    Box(Modifier.size(11.dp).background(observation.chartColor, CircleShape)
+    Box(Modifier.size(11.dp).background(observation.chartColor, CircleShape).border(1.dp, Ink.copy(alpha = .32f), CircleShape)
         .clearAndSetSemantics { if (label != null) contentDescription = label })
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ObservationLegend(includeSkipped: Boolean = false) {
+internal fun ObservationLegend(includeSkipped: Boolean = false, fullLabels: Boolean = false, squares: Boolean = false) {
     val observations = if (includeSkipped) ReportObservations + Observation.SKIP else ReportObservations
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
         observations.forEach { observation ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ObservationDot(observation)
-                Text(observation.chartLabel, style = MaterialTheme.typography.labelSmall, color = Muted)
+                if (squares) {
+                    val shape = RoundedCornerShape(3.dp)
+                    Box(Modifier.size(10.dp).background(observation.stackColor, shape).border(1.dp, Ink.copy(alpha = .3f), shape))
+                } else ObservationDot(observation)
+                Text(if (fullLabels) observation.label else observation.chartLabel,
+                    style = MaterialTheme.typography.labelSmall, color = Ink)
             }
         }
     }
 }
+
+private val Observation.stackColor: Color
+    get() = if (this == Observation.YES) Color(0xFF5F9A69) else chartColor
 
 internal data class SessionChartColumn(
     val sessionIndex: Int,
     val label: String,
     val shortLabel: String,
     val counts: vn.edu.uet.learning.data.PathCounts,
-    val weekday: String? = null
+    val weekday: String? = null,
+    val current: Boolean = false
 )
 
 @Composable
-internal fun SessionResultsChart(columns: List<SessionChartColumn>, selected: Int?, onSelect: (Int) -> Unit) {
+internal fun SessionResultsChart(
+    columns: List<SessionChartColumn>, selected: Int?, byChapter: Boolean, onSelect: (Int) -> Unit
+) {
     Text("Kết quả theo buổi", style = MaterialTheme.typography.titleMedium, color = Ink)
     if (columns.isEmpty()) {
-        Text("Chưa có kết quả theo buổi trong phạm vi này.", color = Muted)
+        Text("Chưa có buổi trong phạm vi này.", color = Muted)
         return
     }
-    val maxTotal = columns.maxOf { column -> column.counts.yes + column.counts.help + column.counts.no }.coerceAtLeast(1)
-    val chartModifier = Modifier.fillMaxWidth()
-    val centered = columns.size == 1
-    Row(
-        (if (centered) chartModifier else chartModifier.horizontalScroll(rememberScrollState())).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp, if (centered) Alignment.CenterHorizontally else Alignment.Start)
-    ) {
-        columns.forEach { column ->
-            val counts = with(column.counts) { listOf(yes, help, no) }
-            val total = counts.sum()
-            val label = listOfNotNull(column.label, column.weekday).joinToString(", ")
-            val description = if (total == 0) "$label, chưa có kết quả"
-                else label + ReportObservations.zip(counts).joinToString(prefix = ", ") { (observation, count) ->
-                    "${observation.chartLabel} $count"
-                }
-            Column(
-                Modifier.width(if (column.weekday == null) 44.dp else 58.dp).clip(ControlShape)
-                    .background(if (selected == column.sessionIndex) Card else Color.Transparent)
-                    .selectable(selected == column.sessionIndex, enabled = total > 0, role = Role.RadioButton) {
-                        onSelect(column.sessionIndex)
+    val maxTotal = columns.maxOf { it.counts.yes + it.counts.help + it.counts.no }.coerceAtLeast(1)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = if (byChapter) 2.dp else 4.dp
+        val axisWidth = if (byChapter) 24.dp else 0.dp
+        val count = columns.size.coerceAtMost(if (byChapter) 8 else 7)
+        val cellWidth = ((maxWidth - axisWidth - gap * (count - 1)) / count)
+            .coerceAtLeast(if (byChapter) 44.dp else 46.dp)
+        val trackHeight = if (byChapter) 108.dp else 118.dp
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.Top
+        ) {
+            if (byChapter) {
+                Text("Buổi", Modifier.width(axisWidth).padding(top = trackHeight + 12.dp),
+                    style = MaterialTheme.typography.labelSmall, color = Muted)
+            }
+            columns.forEach { column ->
+                val counts = with(column.counts) { listOf(yes, help, no) }
+                val total = counts.sum()
+                val inProgress = column.current && total > 0
+                val label = listOfNotNull(column.label, column.weekday, "Đang học".takeIf { inProgress }).joinToString(", ")
+                val description = if (total == 0) "$label, chưa có kết quả"
+                    else label + ReportObservations.zip(counts).joinToString(prefix = ", ") { (observation, count) ->
+                        "${observation.chartLabel} $count"
                     }
-                    .padding(vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+                val active = selected == column.sessionIndex
+                val shape = RoundedCornerShape(9.dp)
                 Column(
-                    Modifier.height(100.dp).clearAndSetSemantics { contentDescription = description },
-                    verticalArrangement = Arrangement.Bottom,
+                    Modifier.width(cellWidth).clip(shape)
+                        .selectable(active, enabled = total > 0, role = Role.RadioButton) { onSelect(column.sessionIndex) }
+                        .then(if (active) Modifier.background(Color(0xFFF5FBFE)).border(2.dp, Ink, shape) else Modifier)
+                        .padding(horizontal = 2.dp, vertical = 5.dp).semantics { contentDescription = description },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (total == 0) Box(Modifier.width(22.dp).height(4.dp).background(Line, CircleShape))
-                    else Column(
-                        Modifier.width(22.dp).height((100f * total / maxTotal).dp).clip(RoundedCornerShape(5.dp))
-                    ) {
-                        ReportObservations.zip(counts).asReversed().forEach { (observation, count) ->
-                            if (count > 0) Box(Modifier.weight(count.toFloat()).fillMaxWidth().background(observation.chartColor))
+                    val width = if (byChapter) 23.dp else 38.dp
+                    val height = trackHeight * (total.toFloat() / maxTotal)
+                    Box(Modifier.width(width).height(trackHeight), contentAlignment = Alignment.BottomCenter) {
+                        if (total == 0) {
+                            Spacer(Modifier.matchParentSize().drawBehind {
+                                drawRoundRect(Color(0xFF7893A2), cornerRadius = CornerRadius(6.dp.toPx()),
+                                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                            })
+                        } else {
+                            Column(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(6.dp, 6.dp, 2.dp, 2.dp))) {
+                                ReportObservations.zip(counts).asReversed().forEach { (observation, count) ->
+                                    if (count > 0) Box(Modifier.weight(count.toFloat()).fillMaxWidth().background(observation.stackColor))
+                                }
+                            }
+                            if (byChapter && inProgress) {
+                                Spacer(Modifier.align(Alignment.BottomCenter).offset(y = -height - 3.dp)
+                                    .size(7.dp).background(Org, CircleShape))
+                            }
                         }
                     }
-                }
-                Text(column.shortLabel, Modifier.padding(top = 4.dp).clearAndSetSemantics {},
-                    style = MaterialTheme.typography.labelSmall, color = Ink)
-                column.weekday?.let {
-                    Text(it, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = Muted)
+                    Text(column.shortLabel, Modifier.padding(top = 4.dp).clearAndSetSemantics {}, textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Ink)
+                    column.weekday?.let { Text(it, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = Muted) }
+                    if (inProgress && !byChapter) {
+                        Text("Đang học", Modifier.clearAndSetSemantics {}, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = Muted)
+                    }
                 }
             }
         }
     }
-    ObservationLegend()
+    ObservationLegend(squares = true)
 }
