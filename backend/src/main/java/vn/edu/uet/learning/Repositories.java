@@ -3,6 +3,7 @@ package vn.edu.uet.learning;
 import java.util.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import jakarta.persistence.LockModeType;
 
@@ -47,16 +48,26 @@ interface ProfileRepository extends JpaRepository<Profile, String> {
     boolean existsByOwner(String owner);
 }
 interface SubmissionRepository extends JpaRepository<Submission, Long> {
-    @org.springframework.data.jpa.repository.Modifying
+    @Modifying
     @Query("delete from Submission s where s.profileId = :profileId")
     void deleteByProfileId(String profileId);
+    @Modifying
+    @Query(value = """
+        insert into retired_submission_requests (profile_id, request_id)
+        select profile_id, request_id from submissions where profile_id = :profileId
+        """, nativeQuery = true)
+    void retireRequests(String profileId);
+    @Query(value = """
+        select count(*) from retired_submission_requests where profile_id = :profileId and request_id = :requestId
+        """, nativeQuery = true)
+    long countRetiredRequest(String profileId, String requestId);
     Optional<Submission> findByProfileIdAndRequestId(String profileId, String requestId);
     long countByProfileId(String profileId);
     // Submissions the server finished scoring, oldest first.
     List<Submission> findByProfileIdAndResultIsNotNullOrderByIdAsc(String profileId);
 }
 interface AnswerRepository extends JpaRepository<Answer, Long> {
-    @org.springframework.data.jpa.repository.Modifying
+    @Modifying
     @Query("delete from Answer a where a.profileId = :profileId")
     void deleteByProfileId(String profileId);
     List<Answer> findByProfileIdOrderByCreatedAtAscIdAsc(String profileId);

@@ -53,6 +53,9 @@ class LearningService {
         // Serialize submissions per profile; the DB constraint also enforces uniqueness.
         profiles.lockById(profileId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
         access.checkWrite(profileId, user);
+        if (submissions.countRetiredRequest(profileId, req.requestId.toString()) > 0) {
+            throw error(HttpStatus.CONFLICT, "Lượt này thuộc lịch sử đã xóa. Hãy bắt đầu một lượt làm bài mới.");
+        }
         String payload = json(req);
         var previous = submissions.findByProfileIdAndRequestId(profileId, req.requestId.toString());
         if (previous.isPresent()) {
@@ -100,6 +103,19 @@ class LearningService {
             engine.suggest(metrics, catalog, goal.map(s -> s.goalSkill).orElse(null), goal.map(s -> s.goalLevel).orElse(null)),
             lessonResults(scored), recentSubmissions(scored));
     }
+    @Transactional
+    public void resetProgress(String profileId, String username) {
+        var profile = profiles.lockById(profileId)
+            .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
+        access.checkWrite(profileId, username);
+        if (!username.equals(profile.owner)) {
+            throw error(HttpStatus.FORBIDDEN, "Chỉ người tạo hồ sơ được xóa lịch sử học.");
+        }
+        submissions.retireRequests(profileId);
+        answers.deleteByProfileId(profileId);
+        submissions.deleteByProfileId(profileId);
+    }
+
     @Transactional(readOnly = true)
     public ClassOverview classOverview(long classId, String user) {
         var schoolClass = access.requireClass(classId, user);

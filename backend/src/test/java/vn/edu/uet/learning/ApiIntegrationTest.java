@@ -352,6 +352,29 @@ class ApiIntegrationTest {
         assertTrue(defaults.get("version").asInt() > version);
     }
 
+    @Test void resetProgressClearsResultsAndRejectsOldRetries() throws Exception {
+        String owner = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", owner, Map.of("name", "Tiến độ"), 201)).get("id").asText();
+        var lesson = catalog.activeLessons().get(0);
+        var old = request(lesson, UUID.randomUUID(), true);
+        post(id, owner, old, 200);
+        String path = "/api/profiles/" + id + "/progress";
+        send("DELETE", path, "other-parent", null, 403);
+        send("DELETE", path, owner, null, 204);
+        send("DELETE", path, owner, null, 204);
+        var reset = mapper.readTree(send("GET", path, owner, null, 200));
+        assertEquals(0, reset.get("completedActivities").asLong());
+        assertEquals(0, reset.get("allAnswers").asInt());
+        assertTrue(reset.get("recentSubmissions").isEmpty());
+        post(id, owner, old, 409);
+        var fresh = request(lesson, UUID.randomUUID(), true);
+        post(id, owner, fresh, 200);
+        assertEquals(1, submissions.countByProfileId(id));
+        send("DELETE", "/api/profiles/" + id, owner, null, 204);
+        send("DELETE", "/api/profiles/" + id + "/purge", owner, null, 204);
+        assertEquals(0, submissions.countRetiredRequest(id, old.requestId().toString()));
+    }
+
     private String newParent() {
         String username = "creator-" + UUID.randomUUID();
         accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));

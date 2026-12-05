@@ -91,6 +91,8 @@ class ApiController {
     @GetMapping("/lessons") List<Catalog.PublicLesson> lessons() { return catalog.activeLessons().stream().map(catalog::publicLesson).toList(); }
     @GetMapping("/lessons/{id}") Catalog.PublicLesson lesson(@PathVariable String id) { return catalog.publicLesson(catalog.get(id)); }
     @GetMapping("/profiles/{id}/progress") LearningService.Progress progress(@PathVariable String id, Principal user) { return service.progress(id, user.getName()); }
+    @DeleteMapping("/profiles/{id}/progress") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetProgress(@PathVariable String id, Principal user) { service.resetProgress(id, user.getName()); }
     @PostMapping("/profiles/{id}/submissions") LearningService.SubmitResult submit(@PathVariable String id, @Valid @RequestBody LearningService.SubmitRequest request, Principal user) {
         return service.submit(id, user.getName(), request);
     }
