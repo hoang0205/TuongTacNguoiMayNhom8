@@ -24,13 +24,20 @@ class ProfileService {
     final ProfileSettingsRepository settings;
     final CaregiverLinkRepository caregivers;
     final ProfileAccess access;
-    ProfileService(ProfileRepository profiles, ProfileSettingsRepository settings, CaregiverLinkRepository caregivers, ProfileAccess access) {
+    private final AccountRepository accounts;
+    private final ClassMemberRepository members;
+    private final AnswerRepository answers;
+    private final SubmissionRepository submissions;
+    ProfileService(ProfileRepository profiles, ProfileSettingsRepository settings, CaregiverLinkRepository caregivers,
+                   ProfileAccess access, AccountRepository accounts, ClassMemberRepository members,
+                   AnswerRepository answers, SubmissionRepository submissions) {
         this.profiles = profiles; this.settings = settings; this.caregivers = caregivers; this.access = access;
+        this.accounts = accounts; this.members = members; this.answers = answers; this.submissions = submissions;
     }
 
     @Transactional
     public Profile create(String username, ProfileInput in) {
-        var account = access.account(username);
+        var account = lockParent(username);
         if (!Account.PARENT.equals(account.role)) throw error(HttpStatus.FORBIDDEN, "Chỉ người chăm sóc mới tạo được hồ sơ cho trẻ.");
         if (caregivers.countActiveByAccountId(account.id) >= MAX_PROFILES)
             throw error(HttpStatus.BAD_REQUEST, "Mỗi tài khoản có tối đa " + MAX_PROFILES + " hồ sơ.");
@@ -44,17 +51,68 @@ class ProfileService {
     }
     @Transactional
     public Profile update(String profileId, String username, ProfileInput in) {
+        var p = lockActive(profileId);
         access.checkWrite(profileId, username);
-        var p = profiles.findById(profileId).orElseThrow();
         apply(p, in);
         return profiles.save(p);
     }
     @Transactional
     public void archive(String profileId, String username) {
+        var p = lockActive(profileId);
         access.checkWrite(profileId, username);
-        var p = profiles.findById(profileId).orElseThrow();
         p.archived = true;
-        profiles.save(p);
+    }
+    @Transactional(readOnly = true)
+    public Profile detail(String profileId, String username) {
+        access.checkRead(profileId, username);
+        return profiles.findById(profileId).orElseThrow();
+    }
+    @Transactional(readOnly = true)
+    public List<Profile> archived(String username) {
+        if (!Account.PARENT.equals(access.account(username).role)) {
+            throw error(HttpStatus.FORBIDDEN, "Chỉ phụ huynh mới xem được hồ sơ đã lưu trữ.");
+        }
+        return profiles.findByOwnerAndArchivedTrueOrderById(username);
+    }
+    @Transactional
+    public Profile restore(String profileId, String username) {
+        var owner = lockParent(username);
+        var profile = lockOwned(profileId, owner);
+        if (!profile.archived) return profile;
+        if (caregivers.countActiveByAccountId(owner.id) >= MAX_PROFILES) {
+            throw error(HttpStatus.CONFLICT, "Đã đạt giới hạn hồ sơ đang hoạt động.");
+        }
+        profile.archived = false;
+        return profile;
+    }
+    @Transactional
+    public void purge(String profileId, String username) {
+        var profile = lockOwned(profileId, lockParent(username));
+        if (!profile.archived) throw error(HttpStatus.CONFLICT, "Hãy lưu trữ hồ sơ trước khi xóa vĩnh viễn.");
+        answers.deleteByProfileId(profileId);
+        submissions.deleteByProfileId(profileId);
+        settings.deleteById(profileId);
+        members.deleteByProfileId(profileId);
+        caregivers.deleteByProfileId(profileId);
+        profiles.delete(profile);
+    }
+    private Account lockParent(String username) {
+        var account = accounts.lockByUsername(username)
+            .filter(a -> a.enabled).orElseThrow(() -> error(HttpStatus.UNAUTHORIZED, "Tài khoản không còn hoạt động."));
+        if (!Account.PARENT.equals(account.role)) throw error(HttpStatus.FORBIDDEN, "Chỉ phụ huynh được thực hiện thao tác này.");
+        return account;
+    }
+    private Profile lockOwned(String profileId, Account account) {
+        var profile = profiles.lockIncludingArchived(profileId)
+            .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
+        if (!account.username.equals(profile.owner)) {
+            throw error(HttpStatus.FORBIDDEN, "Chỉ người tạo hồ sơ được thực hiện thao tác này.");
+        }
+        return profile;
+    }
+    private Profile lockActive(String profileId) {
+        return profiles.lockById(profileId)
+            .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));
     }
     @Transactional
     public ProfileSettings settings(String profileId, String username) {
@@ -63,6 +121,7 @@ class ProfileService {
     }
     @Transactional
     public ProfileSettings updateSettings(String profileId, String username, SettingsInput in) {
+        lockActive(profileId);
         access.checkWrite(profileId, username);
         if ((in.textSize() == null && in.largeText() == null) || in.ttsEnabled() == null || in.version() == null)
             throw error(HttpStatus.BAD_REQUEST, "Thiếu cỡ chữ, nghe đọc hoặc phiên bản cấu hình.");

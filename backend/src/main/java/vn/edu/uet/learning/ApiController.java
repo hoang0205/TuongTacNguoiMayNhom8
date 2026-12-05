@@ -51,12 +51,18 @@ class ApiController {
         return Map.of("username", a.username, "role", a.role, "displayName", Objects.requireNonNullElse(a.displayName, a.username));
     }
     @GetMapping("/profiles") List<Profile> profiles(Principal user) { return access.profilesOf(user.getName()); }
+    @GetMapping("/profiles/archived") List<Profile> archivedProfiles(Principal user) { return profileService.archived(user.getName()); }
+    @GetMapping("/profiles/{id}") Profile profile(@PathVariable String id, Principal user) { return profileService.detail(id, user.getName()); }
     @PostMapping("/profiles") @ResponseStatus(HttpStatus.CREATED)
     Profile createProfile(@RequestBody ProfileService.ProfileInput input, Principal user) { return profileService.create(user.getName(), input); }
     @PutMapping("/profiles/{id}")
     Profile updateProfile(@PathVariable String id, @RequestBody ProfileService.ProfileInput input, Principal user) { return profileService.update(id, user.getName(), input); }
     @DeleteMapping("/profiles/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
     void archiveProfile(@PathVariable String id, Principal user) { profileService.archive(id, user.getName()); }
+    @PostMapping("/profiles/{id}/restore")
+    Profile restoreProfile(@PathVariable String id, Principal user) { return profileService.restore(id, user.getName()); }
+    @DeleteMapping("/profiles/{id}/purge") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void purgeProfile(@PathVariable String id, Principal user) { profileService.purge(id, user.getName()); }
     @GetMapping("/profiles/{id}/settings")
     ProfileSettings settings(@PathVariable String id, Principal user) { return profileService.settings(id, user.getName()); }
     @PutMapping("/profiles/{id}/settings")

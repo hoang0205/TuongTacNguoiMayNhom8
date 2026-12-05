@@ -311,6 +311,28 @@ class ApiIntegrationTest {
                 .content(mapper.writeValueAsString(Map.of("username", "valid_user2", "password", "secret123", "role", "ADMIN"))))
             .andExpect(status().isBadRequest());
     }
+    @Test void profileDetailRestoreAndPurgeRespectOwnership() throws Exception {
+        String owner = newParent();
+        String path = "/api/profiles/" + mapper.readTree(send("POST", "/api/profiles", owner,
+            Map.of("name", "Hồ sơ vòng đời"), 201)).get("id").asText();
+        assertEquals("Hồ sơ vòng đời", mapper.readTree(send("GET", path, owner, null, 200)).get("name").asText());
+        send("GET", path, "other-parent", null, 403);
+        send("DELETE", path + "/purge", owner, null, 409);
+        send("DELETE", path, owner, null, 204);
+        send("GET", path, owner, null, 404);
+        assertEquals(1, mapper.readTree(send("GET", "/api/profiles/archived", owner, null, 200)).size());
+        send("POST", path + "/restore", "other-parent", null, 403);
+        send("POST", path + "/restore", owner, null, 200);
+        String id = path.substring(path.lastIndexOf('/') + 1);
+        post(id, owner, request(catalog.lessons.get(0), UUID.randomUUID(), true), 200);
+        send("DELETE", path, owner, null, 204);
+        send("DELETE", path + "/purge", owner, null, 204);
+        assertFalse(profiles.existsById(id));
+        assertEquals(0, submissions.countByProfileId(id));
+        assertTrue(answers.findByProfileIdOrderByCreatedAtAscIdAsc(id).isEmpty());
+        send("POST", path + "/restore", owner, null, 404);
+    }
+
     private String newParent() {
         String username = "creator-" + UUID.randomUUID();
         accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));
