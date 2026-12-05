@@ -333,6 +333,25 @@ class ApiIntegrationTest {
         send("POST", path + "/restore", owner, null, 404);
     }
 
+    @Test void resetSettingsRestoresDefaultsAndChecksVersion() throws Exception {
+        String owner = newParent();
+        String id = mapper.readTree(send("POST", "/api/profiles", owner, Map.of("name", "Cài đặt"), 201)).get("id").asText();
+        String path = "/api/profiles/" + id + "/settings";
+        var changed = settings(true, false, "DETAIL", "EXTENDED", 0);
+        changed.put("reduceMotion", true);
+        int version = mapper.readTree(send("PUT", path, owner, changed, 200)).get("version").asInt();
+        send("POST", path + "/reset", "other-parent", Map.of("version", version), 403);
+        send("POST", path + "/reset", owner, Map.of("version", 0), 409);
+        var defaults = mapper.readTree(send("POST", path + "/reset", owner, Map.of("version", version), 200));
+        assertEquals("MEDIUM", defaults.get("textSize").asText());
+        assertTrue(defaults.get("ttsEnabled").asBoolean());
+        assertFalse(defaults.get("largeText").asBoolean());
+        assertFalse(defaults.get("reduceMotion").asBoolean());
+        assertTrue(defaults.get("goalSkill").isNull());
+        assertTrue(defaults.get("goalLevel").isNull());
+        assertTrue(defaults.get("version").asInt() > version);
+    }
+
     private String newParent() {
         String username = "creator-" + UUID.randomUUID();
         accounts.save(new Account(username, encoder.encode("demo12345"), null, Account.PARENT));

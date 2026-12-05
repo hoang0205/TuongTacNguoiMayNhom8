@@ -69,6 +69,10 @@ class ApiController {
     ProfileSettings updateSettings(@PathVariable String id, @RequestBody ProfileService.SettingsInput input, Principal user) {
         return profileService.updateSettings(id, user.getName(), input);
     }
+    @PostMapping("/profiles/{id}/settings/reset")
+    ProfileSettings resetSettings(@PathVariable String id, @RequestBody ProfileService.ResetSettingsInput input, Principal user) {
+        return profileService.resetSettings(id, user.getName(), input);
+    }
     @GetMapping("/classes") List<ProfileAccess.ClassSummary> classes(Principal user) { return access.classesOf(user.getName()); }
     @GetMapping("/classes/{id}/profiles") List<Profile> classProfiles(@PathVariable long id, Principal user) { return access.classProfiles(id, user.getName()); }
     @GetMapping("/classes/{id}/overview") LearningService.ClassOverview classOverview(@PathVariable long id, Principal user) { return service.classOverview(id, user.getName()); }

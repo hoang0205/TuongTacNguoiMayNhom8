@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ProfileService {
     record ProfileInput(String name, String avatar, String ageGroup) {}
     record SettingsInput(String textSize, Boolean largeText, Boolean ttsEnabled, Boolean reduceMotion, String goalSkill, String goalLevel, Integer version) {}
+    record ResetSettingsInput(Integer version) {}
 
     static final int MAX_PROFILES = 10, MAX_NAME = 40;
     static final Set<String> AVATARS = Set.of("LILAC", "MINT", "PEACH");
@@ -116,8 +117,15 @@ class ProfileService {
     }
     @Transactional
     public ProfileSettings settings(String profileId, String username) {
+        lockActive(profileId);
         access.checkRead(profileId, username);
         return current(profileId);
+    }
+    @Transactional
+    public ProfileSettings resetSettings(String profileId, String username, ResetSettingsInput input) {
+        var defaults = new ProfileSettings(profileId);
+        return updateSettings(profileId, username, new SettingsInput(defaults.textSize, defaults.largeText,
+            defaults.ttsEnabled, defaults.reduceMotion, defaults.goalSkill, defaults.goalLevel, input.version()));
     }
     @Transactional
     public ProfileSettings updateSettings(String profileId, String username, SettingsInput in) {
