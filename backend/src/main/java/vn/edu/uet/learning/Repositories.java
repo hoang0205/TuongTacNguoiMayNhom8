@@ -8,6 +8,7 @@ import jakarta.persistence.LockModeType;
 
 interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByUsername(String username);
+    boolean existsByUsernameIgnoreCase(String username);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.username = :username")
     Optional<Account> lockByUsername(String username);
@@ -18,6 +19,7 @@ interface CaregiverLinkRepository extends JpaRepository<CaregiverLink, Long> {
     long countActiveByAccountId(Long accountId);
     boolean existsByAccountIdAndProfileId(Long accountId, String profileId);
     boolean existsByProfileId(String profileId);
+    boolean existsByAccountId(Long accountId);
     void deleteByProfileId(String profileId);
 }
 interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> {
@@ -42,6 +44,7 @@ interface ProfileRepository extends JpaRepository<Profile, String> {
     @Query("select p from Profile p where p.id = :id")
     Optional<Profile> lockIncludingArchived(String id);
     List<Profile> findByOwnerAndArchivedTrueOrderById(String owner);
+    boolean existsByOwner(String owner);
 }
 interface SubmissionRepository extends JpaRepository<Submission, Long> {
     @org.springframework.data.jpa.repository.Modifying

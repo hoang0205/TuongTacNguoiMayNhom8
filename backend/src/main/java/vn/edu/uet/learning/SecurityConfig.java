@@ -27,6 +27,7 @@ class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/register").permitAll()
+                .requestMatchers("/api/admin/**").hasRole(AdminAccess.ADMIN)
                 .anyRequest().authenticated())
             .httpBasic(b -> b.authenticationEntryPoint((req, res, ex) -> {
                 res.setStatus(HttpStatus.UNAUTHORIZED.value());

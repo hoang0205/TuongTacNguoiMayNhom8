@@ -1,6 +1,8 @@
 package vn.edu.uet.learning;
 
 import jakarta.validation.Valid;
+import java.nio.charset.StandardCharsets;
+import org.springframework.dao.DataIntegrityViolationException;
 import java.security.Principal;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -21,10 +23,12 @@ class ApiController {
     final ProfileService profileService;
     final Catalog catalog;
     final PasswordEncoder encoder;
+    final AccountManagementService accountManagement;
+    record RenameInput(String displayName) {}
     ApiController(LearningService service, ProfileRepository profiles, AccountRepository accounts, ProfileAccess access,
-                  ProfileService profileService, Catalog catalog, PasswordEncoder encoder) {
+                  ProfileService profileService, Catalog catalog, PasswordEncoder encoder, AccountManagementService accountManagement) {
         this.service = service; this.profiles = profiles; this.accounts = accounts; this.access = access;
-        this.profileService = profileService; this.catalog = catalog; this.encoder = encoder;
+        this.profileService = profileService; this.catalog = catalog; this.encoder = encoder; this.accountManagement = accountManagement;
     }
     @GetMapping("/health") Map<String, String> health() { return Map.of("status", "UP", "service", "Learning Analytics"); }
     @PostMapping("/register") @ResponseStatus(HttpStatus.CREATED)
@@ -33,22 +37,30 @@ class ApiController {
         if (!USERNAME_PATTERN.matcher(username).matches())
             throw LearningService.error(HttpStatus.BAD_REQUEST, "Tên đăng nhập dài 3–32 ký tự, chỉ gồm chữ, số, dấu chấm, gạch dưới hoặc gạch nối.");
         String password = input.password() == null ? "" : input.password();
-        if (password.length() < 6 || password.length() > 72)
-            throw LearningService.error(HttpStatus.BAD_REQUEST, "Mật khẩu cần từ 6 đến 72 ký tự.");
+        if (password.length() < 6 || password.getBytes(StandardCharsets.UTF_8).length > 72)
+            throw LearningService.error(HttpStatus.BAD_REQUEST, "Mật khẩu cần ít nhất 6 ký tự và tối đa 72 byte UTF-8.");
         String displayName = input.displayName() == null ? "" : input.displayName().strip();
         if (displayName.length() > 40)
             throw LearningService.error(HttpStatus.BAD_REQUEST, "Tên hiển thị tối đa 40 ký tự.");
         String role = (input.role() == null || input.role().isBlank()) ? Account.PARENT : input.role().strip().toUpperCase(Locale.ROOT);
         if (!Account.PARENT.equals(role) && !Account.TEACHER.equals(role))
             throw LearningService.error(HttpStatus.BAD_REQUEST, "Vai trò chỉ chấp nhận phụ huynh hoặc giáo viên.");
-        if (accounts.findByUsername(username).isPresent())
+        if (accounts.existsByUsernameIgnoreCase(username))
             throw LearningService.error(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại. Hãy chọn tên khác.");
-        var saved = accounts.save(new Account(username, encoder.encode(password), displayName.isEmpty() ? username : displayName, role));
-        return Map.of("username", saved.username, "role", saved.role, "displayName", Objects.requireNonNullElse(saved.displayName, saved.username));
+        try {
+            var saved = accounts.saveAndFlush(new Account(username, encoder.encode(password), displayName.isEmpty() ? username : displayName, role));
+            return Map.of("username", saved.username, "role", saved.role, "displayName", saved.displayName);
+        } catch (DataIntegrityViolationException conflict) {
+            throw LearningService.error(HttpStatus.CONFLICT, "Tên đăng nhập đã tồn tại. Hãy chọn tên khác.");
+        }
     }
     @GetMapping("/me") Map<String, String> me(Principal user) {
         var a = accounts.findByUsername(user.getName()).orElseThrow();
         return Map.of("username", a.username, "role", a.role, "displayName", Objects.requireNonNullElse(a.displayName, a.username));
+    }
+    @PatchMapping("/me")
+    AccountManagementService.AccountView rename(@RequestBody RenameInput input, Principal user) {
+        return accountManagement.renameSelf(user.getName(), input.displayName());
     }
     @GetMapping("/profiles") List<Profile> profiles(Principal user) { return access.profilesOf(user.getName()); }
     @GetMapping("/profiles/archived") List<Profile> archivedProfiles(Principal user) { return profileService.archived(user.getName()); }
