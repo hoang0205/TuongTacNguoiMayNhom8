@@ -88,7 +88,7 @@ class ApiController {
     @GetMapping("/classes") List<ProfileAccess.ClassSummary> classes(Principal user) { return access.classesOf(user.getName()); }
     @GetMapping("/classes/{id}/profiles") List<Profile> classProfiles(@PathVariable long id, Principal user) { return access.classProfiles(id, user.getName()); }
     @GetMapping("/classes/{id}/overview") LearningService.ClassOverview classOverview(@PathVariable long id, Principal user) { return service.classOverview(id, user.getName()); }
-    @GetMapping("/lessons") List<Catalog.PublicLesson> lessons() { return catalog.lessons.stream().map(catalog::publicLesson).toList(); }
+    @GetMapping("/lessons") List<Catalog.PublicLesson> lessons() { return catalog.activeLessons().stream().map(catalog::publicLesson).toList(); }
     @GetMapping("/lessons/{id}") Catalog.PublicLesson lesson(@PathVariable String id) { return catalog.publicLesson(catalog.get(id)); }
     @GetMapping("/profiles/{id}/progress") LearningService.Progress progress(@PathVariable String id, Principal user) { return service.progress(id, user.getName()); }
     @PostMapping("/profiles/{id}/submissions") LearningService.SubmitResult submit(@PathVariable String id, @Valid @RequestBody LearningService.SubmitRequest request, Principal user) {

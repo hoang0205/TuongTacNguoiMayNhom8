@@ -10,7 +10,7 @@ class RecommendationEngineTest {
     final RecommendationEngine engine = new RecommendationEngine();
     final Instant now = Instant.parse("2026-10-31T00:00:00Z");
     final Catalog catalog;
-    RecommendationEngineTest() throws Exception { catalog = new Catalog(new ObjectMapper()); }
+    RecommendationEngineTest() throws Exception { catalog = new Catalog(new ObjectMapper(), org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class)); }
     @Test void assistedFirstAnswerCannotBeReplacedWithUnassistedRetry() {
         var first = answer("q1", "HINT", true, now.minusSeconds(20));
         var retry = answer("q1", "NONE", true, now);

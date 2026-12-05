@@ -54,7 +54,7 @@ class DemoData implements SmartInitializingSingleton {
         }
         if (fresh) {
             for (String id : List.of("practice", "advance")) {
-                for (var lesson : catalog.lessons.stream().filter(l -> l.skill().equals("DETAIL") && l.level().equals("BASIC")).toList()) {
+                for (var lesson : catalog.activeLessons().stream().filter(l -> l.skill().equals("DETAIL") && l.level().equals("BASIC")).toList()) {
                     var choices = lesson.questions().stream().map(q -> new LearningService.Choice(q.id(), q.version(),
                         id.equals("advance") ? q.correctIndex() : (q.correctIndex() + 1) % q.options().size())).toList();
                     service.submit(id, "parent", new LearningService.SubmitRequest(UUID.randomUUID(), lesson.id(), LearningService.Mode.TEXT, LearningService.Assistance.NONE, choices));

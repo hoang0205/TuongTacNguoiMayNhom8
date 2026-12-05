@@ -81,7 +81,7 @@ class ApiIntegrationTest {
         caregivers.save(new CaregiverLink(accountId("other-parent"), profileId));
         mvc.perform(get("/api/profiles/" + profileId + "/progress").with(httpBasic("other-parent", "demo12345"))).andExpect(status().isOk());
         mvc.perform(get("/api/profiles").with(httpBasic("other-parent", "demo12345"))).andExpect(jsonPath("$[?(@.id == '" + profileId + "')]").exists());
-        post(profileId, "other-parent", request(catalog.lessons.get(0), UUID.randomUUID(), true), 200);
+        post(profileId, "other-parent", request(catalog.activeLessons().get(0), UUID.randomUUID(), true), 200);
     }
     @Test void teacherSeesOwnClassReadOnly() throws Exception {
         String classes = mvc.perform(get("/api/classes").with(httpBasic("teacher", "demo12345")))
@@ -96,7 +96,7 @@ class ApiIntegrationTest {
         mvc.perform(get("/api/profiles/new/progress").with(httpBasic("teacher", "demo12345"))).andExpect(status().isForbidden());
         mvc.perform(get("/api/profiles/private/progress").with(httpBasic("teacher", "demo12345"))).andExpect(status().isForbidden());
         long before = submissions.countByProfileId("practice");
-        post("practice", "teacher", request(catalog.lessons.get(0), UUID.randomUUID(), true), 403);
+        post("practice", "teacher", request(catalog.activeLessons().get(0), UUID.randomUUID(), true), 403);
         assertEquals(before, submissions.countByProfileId("practice"));
         // Parents teach no class: empty list, and another teacher's class is forbidden.
         mvc.perform(get("/api/classes").with(httpBasic("parent", "demo12345"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
@@ -105,7 +105,7 @@ class ApiIntegrationTest {
     }
     @Test void doesNotLeakAnswerKeys() throws Exception {
         mvc.perform(get("/api/lessons").with(httpBasic("parent", "demo12345")))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(catalog.lessons.size()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(catalog.activeLessons().size()))
             .andExpect(jsonPath("$[0].questions[0].correctIndex").doesNotExist())
             .andExpect(jsonPath("$[0].questions[0].explanation").doesNotExist());
         mvc.perform(get("/api/lessons/poem-ban-tay-co-giao").with(httpBasic("parent", "demo12345")))
@@ -120,7 +120,7 @@ class ApiIntegrationTest {
         }
     }
     @Test void submitIsAtomicAndIdempotentAndCannotChangePayload() throws Exception {
-        var lesson = catalog.lessons.get(0);
+        var lesson = catalog.activeLessons().get(0);
         var request = request(lesson, UUID.randomUUID(), true);
         long before = submissions.countByProfileId("private");
         long answerBefore = answers.count();
@@ -143,7 +143,7 @@ class ApiIntegrationTest {
         assertTrue(mine.get(0).get("attempts").asInt() >= 2);
     }
     @Test void invalidAndForbiddenSubmissionsCannotWrite() throws Exception {
-        var lesson = catalog.lessons.get(0);
+        var lesson = catalog.activeLessons().get(0);
         long before = answers.count();
         post("private", "parent", request(lesson, UUID.randomUUID(), true), 403);
         var invalid = new LearningService.SubmitRequest(UUID.randomUUID(), lesson.id(), LearningService.Mode.TEXT,
@@ -158,7 +158,7 @@ class ApiIntegrationTest {
         String profileId = "concurrent-" + UUID.randomUUID();
         profiles.save(new Profile(profileId, "other-parent", "Concurrent test", "Test-only profile"));
         caregivers.save(new CaregiverLink(accountId("other-parent"), profileId));
-        var request = request(catalog.lessons.get(0), UUID.randomUUID(), true);
+        var request = request(catalog.activeLessons().get(0), UUID.randomUUID(), true);
         var first = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.submit(profileId, "other-parent", request));
         var retry = java.util.concurrent.CompletableFuture.supplyAsync(() -> service.submit(profileId, "other-parent", request));
         assertEquals(first.get(10, java.util.concurrent.TimeUnit.SECONDS), retry.get(10, java.util.concurrent.TimeUnit.SECONDS));
@@ -261,8 +261,8 @@ class ApiIntegrationTest {
     @Test void progressIncludesRecentSubmissionsNewestFirst() throws Exception {
         String user = newParent();
         String id = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Lịch sử"), 201)).get("id").asText();
-        var first = catalog.lessons.get(0);
-        var second = catalog.lessons.get(1);
+        var first = catalog.activeLessons().get(0);
+        var second = catalog.activeLessons().get(1);
         post(id, user, request(first, UUID.randomUUID(), true), 200);
         post(id, user, request(second, UUID.randomUUID(), false), 200);
         var recent = mapper.readTree(send("GET", "/api/profiles/" + id + "/progress", user, null, 200)).get("recentSubmissions");
@@ -324,7 +324,7 @@ class ApiIntegrationTest {
         send("POST", path + "/restore", "other-parent", null, 403);
         send("POST", path + "/restore", owner, null, 200);
         String id = path.substring(path.lastIndexOf('/') + 1);
-        post(id, owner, request(catalog.lessons.get(0), UUID.randomUUID(), true), 200);
+        post(id, owner, request(catalog.activeLessons().get(0), UUID.randomUUID(), true), 200);
         send("DELETE", path, owner, null, 204);
         send("DELETE", path + "/purge", owner, null, 204);
         assertFalse(profiles.existsById(id));

@@ -30,6 +30,8 @@ class LearningService {
     // Class-level analytics for teachers (F26).
     record ClassSkillStat(String skill, String skillLabel, int validAnswers, int correctAnswers, double accuracy) {}
     record StudentAlert(String profileId, String name, String reason) {}
+    private record QuestionVersion(String id, int version) {}
+    private record LessonVersion(String id, int version) {}
     record HardQuestion(String questionId, String lessonTitle, String prompt, int attempts, int wrongCount) {}
     record ClassOverview(long classId, String className, int studentCount, int activeStudents, long totalActivities,
         List<ClassSkillStat> skills, List<StudentAlert> needsSupport, List<HardQuestion> hardestQuestions) {}
@@ -109,7 +111,7 @@ class LearningService {
         for (var s : List.of("DETAIL", "SEQUENCE", "MAIN_IDEA")) skillTotals.put(s, new int[2]);
         List<StudentAlert> needsSupport = new ArrayList<>();
         // Track first response per student+question so retries do not skew class difficulty.
-        Map<String, int[]> questionTotals = new HashMap<>();
+        Map<QuestionVersion, int[]> questionTotals = new HashMap<>();
         for (var p : members) {
             long count = submissions.countByProfileId(p.id);
             if (count > 0) { activeStudents++; totalActivities += count; }
@@ -125,10 +127,10 @@ class LearningService {
             if ("REINFORCE".equals(suggestion.type())) {
                 needsSupport.add(new StudentAlert(p.id, p.name, suggestion.reason()));
             }
-            Map<String, Answer> firstPerQuestion = new LinkedHashMap<>();
-            for (var a : all) firstPerQuestion.putIfAbsent(a.questionId + ":" + a.version, a);
+            Map<QuestionVersion, Answer> firstPerQuestion = new LinkedHashMap<>();
+            for (var a : all) firstPerQuestion.putIfAbsent(new QuestionVersion(a.questionId, a.version), a);
             for (var a : firstPerQuestion.values()) {
-                var qt = questionTotals.computeIfAbsent(a.questionId, k -> new int[2]);
+                var qt = questionTotals.computeIfAbsent(new QuestionVersion(a.questionId, a.version), k -> new int[2]);
                 qt[0]++;
                 if (!a.correct) qt[1]++;
             }
@@ -139,19 +141,22 @@ class LearningService {
                 int valid = e.getValue()[0], correct = e.getValue()[1];
                 return new ClassSkillStat(e.getKey(), RecommendationEngine.label(e.getKey()), valid, correct, (double) correct / valid);
             }).toList();
-        Map<String, String[]> questionMeta = new HashMap<>();
-        for (var l : catalog.lessons) {
-            for (var q : l.questions()) questionMeta.put(q.id(), new String[] { l.title(), q.prompt() });
+        Map<QuestionVersion, String[]> questionMeta = new HashMap<>();
+        for (var l : catalog.historicalLessons()) {
+            for (var q : l.questions()) {
+                var version = new QuestionVersion(q.id(), q.version());
+                if (questionTotals.containsKey(version)) questionMeta.put(version, new String[] { l.title(), q.prompt() });
+            }
         }
         List<HardQuestion> hardest = questionTotals.entrySet().stream()
             .filter(e -> e.getValue()[1] > 0 && questionMeta.containsKey(e.getKey()))
-            .sorted(Comparator.<Map.Entry<String, int[]>>comparingInt(e -> e.getValue()[1]).reversed()
+            .sorted(Comparator.<Map.Entry<QuestionVersion, int[]>>comparingInt(e -> e.getValue()[1]).reversed()
                 .thenComparingDouble(e -> (double) (e.getValue()[0] - e.getValue()[1]) / e.getValue()[0])
-                .thenComparing(Map.Entry::getKey))
+                .thenComparing(e -> e.getKey().id()).thenComparingInt(e -> e.getKey().version()))
             .limit(3)
             .map(e -> {
                 var meta = questionMeta.get(e.getKey());
-                return new HardQuestion(e.getKey(), meta[0], meta[1], e.getValue()[0], e.getValue()[1]);
+                return new HardQuestion(e.getKey().id(), meta[0], meta[1], e.getValue()[0], e.getValue()[1]);
             }).toList();
         return new ClassOverview(schoolClass.id, schoolClass.name, members.size(), activeStudents, totalActivities, skills, needsSupport, hardest);
     }
@@ -167,14 +172,24 @@ class LearningService {
         return List.copyOf(latest.values());
     }
     private List<RecentSubmission> recentSubmissions(List<Submission> scored) {
-        Map<String, Catalog.Lesson> byId = new HashMap<>();
-        for (var l : catalog.lessons) byId.put(l.id(), l);
+        Map<LessonVersion, Catalog.Lesson> versions = new HashMap<>();
         List<RecentSubmission> list = new ArrayList<>();
         for (int i = scored.size() - 1; i >= 0 && list.size() < 10; i--) {
             var s = scored.get(i);
             try {
                 var r = mapper.readValue(s.result, SubmitResult.class);
-                var l = byId.get(s.lessonId);
+                var stored = s.payload == null ? null : mapper.readValue(s.payload, SubmitRequest.class);
+                int version = stored == null || stored.answers() == null || stored.answers().isEmpty()
+                    ? 1 : stored.answers().get(0).version();
+                var key = new LessonVersion(s.lessonId, version);
+                if (!versions.containsKey(key)) {
+                    try { versions.put(key, catalog.edition(key.id(), key.version()).lesson()); }
+                    catch (ResponseStatusException missing) {
+                        if (missing.getStatusCode() != HttpStatus.NOT_FOUND) throw missing;
+                        versions.put(key, null);
+                    }
+                }
+                var l = versions.get(key);
                 list.add(new RecentSubmission(s.id, s.lessonId, l != null ? l.title() : s.lessonId,
                     l != null ? l.skill() : "DETAIL", l != null ? l.level() : "BASIC",
                     s.mode, s.assistance, r.correct(), r.total(), s.createdAt));
