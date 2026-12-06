@@ -26,6 +26,7 @@ class RecommendationEngine {
             return new Metric(a.skill, label(a.skill), a.level, a.mode, group.size(), correct, (double) correct / group.size());
         }).toList();
     }
+
     Suggestion suggest(List<Metric> metrics, Catalog catalog) { return suggest(metrics, catalog, null, null); }
     // goalSkill/goalLevel come from the profile settings (F05). They only choose the starting lesson while
     // data is insufficient; once results exist the rules below decide, as the explanation says.

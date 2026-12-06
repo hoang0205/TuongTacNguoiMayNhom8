@@ -1,0 +1,787 @@
+{
+  "may_hello": {
+    "text": "Chào con!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_tickle": {
+    "text": "Mây nhột quá!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_have_fun": {
+    "text": "Học vui nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_wow": {
+    "text": "Oa!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_good_morning": {
+    "text": "Chào buổi sáng, con!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_good_afternoon": {
+    "text": "Chào buổi chiều, con!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_good_evening": {
+    "text": "Chào buổi tối, con!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_ask_adult_gate": {
+    "text": "Nhờ bố mẹ mở nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_try_new_calculation": {
+    "text": "Thử phép tính mới nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pick_path": {
+    "text": "Làm bài kiểm tra đầu vào để Mây chọn lộ trình vừa sức.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_today_placement": {
+    "text": "Mời người lớn cùng con làm bài đầu vào nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_first_path": {
+    "text": "Mời người lớn cùng con làm bài kiểm tra đầu vào.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_today_start": {
+    "text": "Hôm nay mình học cùng nhau nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_locked_session": {
+    "text": "Học xong buổi trước rồi mở nhé",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_session_already_done": {
+    "text": "Con đã học xong buổi này!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chapter_done": {
+    "text": "Con đã học xong chặng này rồi!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_sticker_invitation": {
+    "text": "Học xong một vần để nhận nhãn dán nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_streak_three": {
+    "text": "Con đã học đều 3 ngày!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_streak_week": {
+    "text": "Trọn một tuần luyện đọc rồi!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_level_up": {
+    "text": "Con lên chặng mới!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_level_up_words": {
+    "text": "Con đã tự đọc tiếng mới!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_level_up_fluency": {
+    "text": "Con đã đọc trôi chảy hơn rồi!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_finish": {
+    "text": "Hôm nay mình học xong rồi.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_help_lesson": {
+    "text": "Con đọc lại đoạn văn rồi chọn đáp án. Có thể nhờ người lớn đọc cùng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_count_reminder": {
+    "text": "Nghe câu mẫu rồi chạm một chấm cho mỗi tiếng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_question_reminder": {
+    "text": "Con tìm câu nói về người hoặc việc được hỏi.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_dialogue_reminder": {
+    "text": "Con kể tên nhân vật hoặc một việc trong truyện.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen": {
+    "text": "Con nghe nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_change_part": {
+    "text": "Thử đổi một phần nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_evidence": {
+    "text": "Chạm câu có đáp án.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_tell_in_your_words": {
+    "text": "Con kể theo ý mình.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_correct": {
+    "text": "Đúng rồi!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_try_again": {
+    "text": "Thử lại nhé",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_count_again": {
+    "text": "Nghe và đếm lại nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_another_card": {
+    "text": "Con thử thẻ khác nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_try_other_card": {
+    "text": "Thử thẻ khác nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_other_picture": {
+    "text": "Con thử tranh khác nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_again": {
+    "text": "Nghe lại nhé, con.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_remind": {
+    "text": "Mây nhắc con nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_highlighted_sentence": {
+    "text": "Chạm câu tô vàng nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_try_again_child": {
+    "text": "Thử lại nhé, con.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_short_session": {
+    "text": "Buổi ngắn sẽ bỏ bước ôn đầu buổi.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_short_session_keep_review": {
+    "text": "Buổi ngắn sẽ bỏ bước ôn. Các bài ôn đang chờ sẽ được giữ lại.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_voice_unavailable": {
+    "text": "Chưa phát được giọng đọc tiếng Việt.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_change_focus": {
+    "text": "Đổi trọng tâm sẽ bắt đầu lại buổi đang học và giữ kết quả đã ghi.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_no_progress_yet": {
+    "text": "Mây sẽ ghi nhận khi con học.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_progress": {
+    "text": "Mây đã ghi lại những bài con tự làm được.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_progress_practice": {
+    "text": "Mây đã ghi lại những bài con tự làm được và phần con cần luyện thêm.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_practice_invitation": {
+    "text": "Mây gợi ý cho con một bài đọc ngắn.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_practice_topic": {
+    "text": "Mây gợi ý bài này để con luyện thêm.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_assessment_first": {
+    "text": "Mây sẽ nhận xét khi con làm xong bài kiểm tra.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_assessment_words": {
+    "text": "Cả hai mẫu cho thấy con cần thêm hỗ trợ khi tự đọc tiếng. Mây gợi ý luyện đọc tiếng và từ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_assessment_fluency": {
+    "text": "Con tự đọc được hai tiếng, nhưng còn vướng ở cả hai đoạn. Mây gợi ý luyện đọc theo cụm.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_assessment_meaning": {
+    "text": "Cùng con giải thích nghĩa từ và nối ý trong câu trước khi luyện đọc đoạn. Mây gợi ý luyện hiểu điều con đọc.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_assessment_reading": {
+    "text": "Cùng con tìm câu chứa thông tin và thử một đoạn mới vừa sức. Mây gợi ý luyện hiểu điều con đọc.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_observe_words": {
+    "text": "Cần thêm quan sát đọc tiếng để chọn điểm bắt đầu.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_observe_fluency": {
+    "text": "Cần thêm quan sát về cách đọc theo cụm.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_observe_reading": {
+    "text": "Cần thêm một đoạn tự đọc để quan sát đọc hiểu.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_recommend_no_data": {
+    "text": "Chưa có nhóm kỹ năng, mức bài và chế độ nào đủ 3 câu hợp lệ trong 14 ngày. Hãy chọn lộ trình cùng người lớn.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_01": {
+    "text": "Mỗi tiếng, chạm một chấm.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_02": {
+    "text": "Chạm loa để nghe tiếng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_03": {
+    "text": "Chạm tiếng con vừa nghe.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_04": {
+    "text": "Con chọn âm đầu và thanh.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_05": {
+    "text": "Con nghe nghĩa của từ nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_06": {
+    "text": "Chạm thẻ từ, rồi chạm tranh.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_07": {
+    "text": "Con chọn câu trả lời.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_08": {
+    "text": "Con kể điều con nhớ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_exercise_hint_09": {
+    "text": "Người lớn hỏi con tiếng này dùng để nói gì.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h01": {
+    "text": "Nghe câu này. Mỗi tiếng, con chạm một vòng tròn.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h02": {
+    "text": "Chọn thẻ chữ cho từng ô.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h03": {
+    "text": "Con đọc to cho người lớn nghe.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h04": {
+    "text": "Con thử đọc tiếng mới này.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h05": {
+    "text": "Nghe rồi chọn tiếng con vừa nghe.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h06": {
+    "text": "Đổi một phần rồi đọc tiếng mới.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h07": {
+    "text": "Chọn âm đầu và dấu thanh để ghép tiếng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h08": {
+    "text": "Con nghe rồi đọc theo nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h09": {
+    "text": "Con đọc cùng người lớn nào.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h10": {
+    "text": "Đây là câu mới. Con tự đọc nhé.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h11": {
+    "text": "Nối mỗi từ với tranh phù hợp.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h12": {
+    "text": "Cùng nghe câu chuyện nào.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h13": {
+    "text": "Chạm vào câu giúp con tìm ra đáp án.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h14": {
+    "text": "Con thử đọc lại câu này.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h15": {
+    "text": "Hôm nay con học xong rồi!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_instructions_h16": {
+    "text": "Nghỉ một lát nhé?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_praise_k01": {
+    "text": "Con đã tự đọc được tiếng mới.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_praise_k02": {
+    "text": "Con đã đọc lại câu khó thêm một lần.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_praise_k03": {
+    "text": "Con đã tìm đúng câu trong bài.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_praise_k04": {
+    "text": "Con đã nghe rất kỹ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_praise_k05": {
+    "text": "Con đã thử lại sau khi sai.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_listen_hint": {
+    "text": "Nghe kỹ phần cuối của tiếng rồi so với các thẻ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_count_hint": {
+    "text": "Con nghe lại câu mẫu. Mỗi lần nghe được một tiếng, con chạm thêm một vòng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_box_hint": {
+    "text": "Điền lần lượt âm đầu, vần rồi thanh của tiếng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_word_hint": {
+    "text": "Con thử ghép âm đầu với vần, rồi đọc cả tiếng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_line_hint": {
+    "text": "Con đọc chậm từng cụm rồi thử đọc liền cả câu.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_chain_hint": {
+    "text": "Con nhìn ô cần đổi trước. Hai ô còn lại giữ nguyên.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_grid_hint": {
+    "text": "Thử đổi một dấu thanh rồi đọc tiếng con vừa ghép.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_fluency_hint": {
+    "text": "Con thử đọc chậm, nghỉ một chút giữa các cụm từ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_story_hint": {
+    "text": "Con để ý các nhân vật và việc mỗi người làm.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_keyword_guide": {
+    "text": "Con nghe từ mới rồi thử dùng từ đó trong một câu.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_keyword_hint": {
+    "text": "Con nghĩ xem mình đã gặp hoặc nghe từ này ở đâu.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_picture_hint": {
+    "text": "Con đọc từ đã chọn rồi tìm trong các bức tranh.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_question_guide": {
+    "text": "Con nghe hoặc đọc câu hỏi, rồi chọn câu trả lời.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_question_hint": {
+    "text": "Để ý câu hỏi muốn tìm ai, việc gì hoặc ở đâu trong truyện.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_dialogue_guide": {
+    "text": "Con kể lại điều mình nhớ trong câu chuyện.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_dialogue_hint": {
+    "text": "Con có thể bắt đầu bằng tên nhân vật hoặc một việc đã xảy ra.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_encourage": {
+    "text": "Con cứ từ từ. Mình thử thêm một lần nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_start": {
+    "text": "Mình cùng làm nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_next": {
+    "text": "Con thử câu tiếp theo nhé!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_pet_cheer": {
+    "text": "Cố lên, Mây ở đây với con!",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_listen_explain_01": {
+    "text": "Bà đan một chiếc khăn len cho Na.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_listen_explain_02": {
+    "text": "Khăn của Na màu đỏ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_listen_explain_03": {
+    "text": "Na quàng khăn khi đi học.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_read_explain_01": {
+    "text": "Bà là người đan khăn cho Na.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_read_explain_02": {
+    "text": "Bà dùng len để đan khăn.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_read_explain_03": {
+    "text": "Bà dặn Na giữ ấm cổ.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_dialogue_01": {
+    "text": "Bà đan cho Na một chiếc khăn len màu gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_dialogue_02": {
+    "text": "Bà dặn Na điều gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_dialogue_03": {
+    "text": "Con kể lại chuyện chiếc khăn cho bố mẹ nghe được không?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_dialogue_04": {
+    "text": "Ai đan khăn cho Na?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_khan_len_dialogue_05": {
+    "text": "Con có chiếc khăn nào được tặng không?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_listen_explain_01": {
+    "text": "Chiếc ô của Lan màu vàng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_listen_explain_02": {
+    "text": "Lan gặp bạn Nam.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_listen_explain_03": {
+    "text": "Sáng nay trời mưa.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_read_explain_01": {
+    "text": "Lan mang theo một chiếc ô.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_read_explain_02": {
+    "text": "Lan gặp Nam trước cổng trường.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_read_explain_03": {
+    "text": "Hai bạn cùng đi vào lớp.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_dialogue_01": {
+    "text": "Chiếc ô của Lan màu gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_dialogue_02": {
+    "text": "Lan gặp ai trên đường vào lớp?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_dialogue_03": {
+    "text": "Con kể lại buổi sáng của Lan được không?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_chiec_o_dialogue_04": {
+    "text": "Khi trời mưa, con mang gì đi học?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_listen_explain_01": {
+    "text": "Trong bể có ba con cá.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_listen_explain_02": {
+    "text": "Tí cho cá ăn vào mỗi tối.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_listen_explain_03": {
+    "text": "Tí cho cá ăn cám.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_read_explain_01": {
+    "text": "Trong bể là cá vàng.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_read_explain_02": {
+    "text": "Tí cho cá ăn vừa đủ để nước trong.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_read_explain_03": {
+    "text": "Tí cho cá ăn một nhúm cám.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_dialogue_01": {
+    "text": "Cá trong bể của Tí có màu gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_dialogue_02": {
+    "text": "Tí cho cá ăn gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_dialogue_03": {
+    "text": "Tí chăm cá thế nào?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_be_ca_dialogue_04": {
+    "text": "Nếu có bể cá ở nhà, con sẽ chăm cá ra sao?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_listen_explain_01": {
+    "text": "Bình giúp ông tưới rau.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_listen_explain_02": {
+    "text": "Ông trồng rau cải và cà chua.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_listen_explain_03": {
+    "text": "Bình giúp ông vào chiều thứ bảy.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_read_explain_02": {
+    "text": "Vườn của ông có rau cải và cà chua.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_read_explain_03": {
+    "text": "Bình dùng một chiếc bình nhỏ để tưới.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_dialogue_01": {
+    "text": "Ngoài rau cải, ông còn trồng cây gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_dialogue_02": {
+    "text": "Bình dùng gì để tưới rau?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_dialogue_03": {
+    "text": "Con kể lại buổi chiều của Bình được không?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_vuon_rau_dialogue_04": {
+    "text": "Con đã từng tưới cây gì?",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_an_l1": {
+    "text": "Tiếng đúng là “bàn”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_an_l2": {
+    "text": "Tiếng đúng là “lan”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_at_l1": {
+    "text": "Tiếng đúng là “bát”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_at_l2": {
+    "text": "Tiếng đúng là “cát”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_om_l1": {
+    "text": "Tiếng đúng là “khóm”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_om_l2": {
+    "text": "Tiếng đúng là “đóm”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_op_l1": {
+    "text": "Tiếng đúng là “cọp”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  },
+  "may_listen_answer_op_l2": {
+    "text": "Tiếng đúng là “họp”.",
+    "model": "v3turbo",
+    "voice": "Ngọc Linh"
+  }
+}

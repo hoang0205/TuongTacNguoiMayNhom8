@@ -2,6 +2,9 @@ package vn.edu.uet.learning;
 
 import static vn.edu.uet.learning.LearningService.error;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.IntNode;
+import com.fasterxml.jackson.databind.node.NullNode;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -12,11 +15,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ProfileService {
     record ProfileInput(String name, String avatar, String ageGroup) {}
-    record SettingsInput(String textSize, Boolean largeText, Boolean ttsEnabled, Boolean reduceMotion, String goalSkill, String goalLevel, Integer version) {}
+    record SettingsInput(String textSize, Boolean largeText, Boolean ttsEnabled, Boolean reduceMotion,
+                         String goalSkill, String goalLevel, Integer version,
+                         String readingSpeed, JsonNode voice, String sessionLength, JsonNode adultUnlockMinutes) {}
     record ResetSettingsInput(Integer version) {}
 
     static final int MAX_PROFILES = 10, MAX_NAME = 40;
-    static final Set<String> AVATARS = Set.of("LILAC", "MINT", "PEACH");
+    static final Set<String> AVATARS = Set.of("LILAC", "MINT", "PEACH", "PINK", "SKY", "SUN");
+    static final Set<String> READING_SPEEDS = Set.of("SLOW", "NORMAL", "FAST");
+    static final Set<String> SESSION_LENGTHS = Set.of("FULL", "SHORT");
+    static final Set<Integer> UNLOCK_MINUTES = Set.of(5, 10, 30);
     static final Map<String, String> AGE_GROUPS = Map.of("6-7", "6–7 tuổi", "8-9", "8–9 tuổi", "10-11", "10–11 tuổi");
     static final Set<String> TEXT_SIZES = Set.of("SMALL", "MEDIUM", "LARGE");
     static final Set<String> SKILLS = Set.of("DETAIL", "SEQUENCE", "MAIN_IDEA"), LEVELS = Set.of("BASIC", "EXTENDED");
@@ -29,11 +37,16 @@ class ProfileService {
     private final ClassMemberRepository members;
     private final AnswerRepository answers;
     private final SubmissionRepository submissions;
+    private final PracticeLessonRepository practiceLessons;
+    private final PathStateRepository pathStates;
+    private final PathResultRepository pathResults;
     ProfileService(ProfileRepository profiles, ProfileSettingsRepository settings, CaregiverLinkRepository caregivers,
                    ProfileAccess access, AccountRepository accounts, ClassMemberRepository members,
-                   AnswerRepository answers, SubmissionRepository submissions) {
+                   AnswerRepository answers, SubmissionRepository submissions,
+                   PracticeLessonRepository practiceLessons, PathStateRepository pathStates, PathResultRepository pathResults) {
         this.profiles = profiles; this.settings = settings; this.caregivers = caregivers; this.access = access;
         this.accounts = accounts; this.members = members; this.answers = answers; this.submissions = submissions;
+        this.practiceLessons = practiceLessons; this.pathStates = pathStates; this.pathResults = pathResults;
     }
 
     @Transactional
@@ -92,6 +105,9 @@ class ProfileService {
         if (!profile.archived) throw error(HttpStatus.CONFLICT, "Hãy lưu trữ hồ sơ trước khi xóa vĩnh viễn.");
         answers.deleteByProfileId(profileId);
         submissions.deleteByProfileId(profileId);
+        pathResults.deleteByProfileId(profileId);
+        pathStates.deleteById(profileId);
+        practiceLessons.deleteByProfileId(profileId);
         settings.deleteById(profileId);
         members.deleteByProfileId(profileId);
         caregivers.deleteByProfileId(profileId);
@@ -125,7 +141,8 @@ class ProfileService {
     public ProfileSettings resetSettings(String profileId, String username, ResetSettingsInput input) {
         var defaults = new ProfileSettings(profileId);
         return updateSettings(profileId, username, new SettingsInput(defaults.textSize, defaults.largeText,
-            defaults.ttsEnabled, defaults.reduceMotion, defaults.goalSkill, defaults.goalLevel, input.version()));
+            defaults.ttsEnabled, defaults.reduceMotion, defaults.goalSkill, defaults.goalLevel, input.version(),
+            defaults.readingSpeed, NullNode.getInstance(), defaults.sessionLength, IntNode.valueOf(defaults.adultUnlockMinutes)));
     }
     @Transactional
     public ProfileSettings updateSettings(String profileId, String username, SettingsInput in) {
@@ -136,6 +153,15 @@ class ProfileService {
         if (in.textSize() != null && !TEXT_SIZES.contains(in.textSize())) throw error(HttpStatus.BAD_REQUEST, "Cỡ chữ không hợp lệ.");
         if (in.goalSkill() != null && !SKILLS.contains(in.goalSkill())) throw error(HttpStatus.BAD_REQUEST, "Kỹ năng mục tiêu không hợp lệ.");
         if (in.goalLevel() != null && !LEVELS.contains(in.goalLevel())) throw error(HttpStatus.BAD_REQUEST, "Mức bài mục tiêu không hợp lệ.");
+        if (in.readingSpeed() != null && !READING_SPEEDS.contains(in.readingSpeed()))
+            throw error(HttpStatus.BAD_REQUEST, "Tốc độ đọc phải là SLOW, NORMAL hoặc FAST.");
+        if (in.voice() != null && !in.voice().isNull() && (!in.voice().isTextual() || in.voice().textValue().length() > 80))
+            throw error(HttpStatus.BAD_REQUEST, "Giọng đọc phải là chuỗi tối đa 80 ký tự hoặc null.");
+        if (in.sessionLength() != null && !SESSION_LENGTHS.contains(in.sessionLength()))
+            throw error(HttpStatus.BAD_REQUEST, "Độ dài buổi học phải là FULL hoặc SHORT.");
+        var minutes = in.adultUnlockMinutes();
+        if (minutes != null && (!minutes.isIntegralNumber() || !minutes.canConvertToInt() || !UNLOCK_MINUTES.contains(minutes.intValue())))
+            throw error(HttpStatus.BAD_REQUEST, "Thời gian mở khóa người lớn phải là 5, 10 hoặc 30 phút.");
         var s = current(profileId);
         if (s.version != in.version()) throw error(HttpStatus.CONFLICT, "Cấu hình vừa được thay đổi ở nơi khác. Hãy tải lại rồi lưu lại.");
         // An older app sends only largeText: turning it off from LARGE means MEDIUM, otherwise the size is kept.
@@ -143,6 +169,10 @@ class ProfileService {
         s.largeText = "LARGE".equals(s.textSize); s.ttsEnabled = in.ttsEnabled();
         if (in.reduceMotion() != null) s.reduceMotion = in.reduceMotion();
         s.goalSkill = in.goalSkill(); s.goalLevel = in.goalLevel();
+        if (in.readingSpeed() != null) s.readingSpeed = in.readingSpeed();
+        if (in.voice() != null) s.voice = in.voice().textValue();
+        if (in.sessionLength() != null) s.sessionLength = in.sessionLength();
+        if (minutes != null) s.adultUnlockMinutes = minutes.intValue();
         s.updatedAt = Instant.now();
         return settings.saveAndFlush(s);
     }

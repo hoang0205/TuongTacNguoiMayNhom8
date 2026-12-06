@@ -19,3 +19,12 @@ backups/
 dist/
 docs
 *.md
+
+!.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/may-hoc-ui/
+!.agents/skills/may-hoc-ui/SKILL.md
+!.agents/skills/may-hoc-efficient/
+!.agents/skills/may-hoc-efficient/SKILL.md

@@ -24,11 +24,14 @@ class ApiController {
     final Catalog catalog;
     final PasswordEncoder encoder;
     final AccountManagementService accountManagement;
+    final PracticeLessonService practiceLessons;
     record RenameInput(String displayName) {}
     ApiController(LearningService service, ProfileRepository profiles, AccountRepository accounts, ProfileAccess access,
-                  ProfileService profileService, Catalog catalog, PasswordEncoder encoder, AccountManagementService accountManagement) {
+                  ProfileService profileService, Catalog catalog, PasswordEncoder encoder,
+                  AccountManagementService accountManagement, PracticeLessonService practiceLessons) {
         this.service = service; this.profiles = profiles; this.accounts = accounts; this.access = access;
-        this.profileService = profileService; this.catalog = catalog; this.encoder = encoder; this.accountManagement = accountManagement;
+        this.profileService = profileService; this.catalog = catalog; this.encoder = encoder;
+        this.accountManagement = accountManagement; this.practiceLessons = practiceLessons;
     }
     @GetMapping("/health") Map<String, String> health() { return Map.of("status", "UP", "service", "Learning Analytics"); }
     @PostMapping("/register") @ResponseStatus(HttpStatus.CREATED)
@@ -90,6 +93,25 @@ class ApiController {
     @GetMapping("/classes/{id}/overview") LearningService.ClassOverview classOverview(@PathVariable long id, Principal user) { return service.classOverview(id, user.getName()); }
     @GetMapping("/lessons") List<Catalog.PublicLesson> lessons() { return catalog.activeLessons().stream().map(catalog::publicLesson).toList(); }
     @GetMapping("/lessons/{id}") Catalog.PublicLesson lesson(@PathVariable String id) { return catalog.publicLesson(catalog.get(id)); }
+    @GetMapping("/profiles/{id}/practice-lessons")
+    List<PracticeLessonService.View> practiceLessons(@PathVariable String id,
+            @RequestParam(defaultValue = "false") boolean authoring, Principal user) {
+        return practiceLessons.list(id, user.getName(), authoring);
+    }
+    @PostMapping("/profiles/{id}/practice-lessons") @ResponseStatus(HttpStatus.CREATED)
+    PracticeLessonService.View createPracticeLesson(@PathVariable String id,
+            @RequestBody PracticeLessonService.Input input, Principal user) {
+        return practiceLessons.create(id, user.getName(), input);
+    }
+    @PutMapping("/profiles/{id}/practice-lessons/{lessonId}")
+    PracticeLessonService.View updatePracticeLesson(@PathVariable String id, @PathVariable String lessonId,
+            @RequestBody PracticeLessonService.Edit input, Principal user) {
+        return practiceLessons.update(id, user.getName(), lessonId, input);
+    }
+    @PostMapping("/profiles/{id}/practice-lessons/{lessonId}/assign")
+    PracticeLessonService.View assignPracticeLesson(@PathVariable String id, @PathVariable String lessonId, Principal user) {
+        return practiceLessons.assign(id, user.getName(), lessonId);
+    }
     @GetMapping("/profiles/{id}/progress") LearningService.Progress progress(@PathVariable String id, Principal user) { return service.progress(id, user.getName()); }
     @DeleteMapping("/profiles/{id}/progress") @ResponseStatus(HttpStatus.NO_CONTENT)
     void resetProgress(@PathVariable String id, Principal user) { service.resetProgress(id, user.getName()); }
