@@ -16,6 +16,7 @@ import retrofit2.http.*
 interface LearningApi {
     @POST("register") suspend fun register(@Body input: RegisterRequest): Account
     @GET("me") suspend fun me(): Account
+    @PATCH("me") suspend fun renameMe(@Body input: RenameInput): Account
     @PUT("me/password") suspend fun changePassword(@Body input: PasswordChangeInput)
     @GET("profiles") suspend fun profiles(): List<LearnerProfile>
     @GET("profiles/archived") suspend fun archivedProfiles(): List<LearnerProfile>
@@ -23,6 +24,7 @@ interface LearningApi {
     @PUT("profiles/{id}") suspend fun updateProfile(@Path("id") id: String, @Body input: ProfileInput): LearnerProfile
     @DELETE("profiles/{id}") suspend fun archiveProfile(@Path("id") id: String)
     @POST("profiles/{id}/restore") suspend fun restoreProfile(@Path("id") id: String): LearnerProfile
+    @DELETE("profiles/{id}/purge") suspend fun purgeProfile(@Path("id") id: String)
     @GET("profiles/{id}/settings") suspend fun settings(@Path("id") id: String): ProfileSettings
     @PUT("profiles/{id}/settings") suspend fun saveSettings(@Path("id") id: String, @Body input: RequestBody): ProfileSettings
     @POST("profiles/{id}/settings/reset") suspend fun resetSettings(@Path("id") id: String, @Body input: ResetSettingsInput): ProfileSettings

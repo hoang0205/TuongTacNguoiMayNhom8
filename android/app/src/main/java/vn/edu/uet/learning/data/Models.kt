@@ -26,6 +26,7 @@ data class SettingsInput(
 
 data class ResetSettingsInput(val version: Int)
 data class PasswordChangeInput(val currentPassword: String, val newPassword: String)
+data class RenameInput(val displayName: String)
 
 data class Question(
     val id: String, val version: Int, val prompt: String, val options: List<String>,

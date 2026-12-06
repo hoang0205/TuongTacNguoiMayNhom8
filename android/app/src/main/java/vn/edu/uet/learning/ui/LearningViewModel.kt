@@ -448,6 +448,16 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         profiles = api!!.profiles()
         archivedProfiles = optionalRequest { api!!.archivedProfiles() }.orEmpty()
     }
+    fun purgeProfile(profileId: String, onDone: () -> Unit = {}) = run {
+        api!!.purgeProfile(profileId)
+        archivedProfiles = optionalRequest { api!!.archivedProfiles() }.orEmpty()
+        onDone()
+    }
+    internal fun renameDisplayName(displayName: String, onSuccess: () -> Unit = {}) = run {
+        val updated = api!!.renameMe(RenameInput(displayName.trim()))
+        account = updated
+        onSuccess()
+    }
     internal fun resetServerProgress(onDone: () -> Unit = {}) = run {
         val selected = profile ?: return@run
         if (!adultUnlocked() || account?.role != "PARENT") {

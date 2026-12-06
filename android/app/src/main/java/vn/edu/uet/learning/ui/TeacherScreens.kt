@@ -4,7 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
@@ -57,10 +58,35 @@ internal fun TeacherScreen(vm: LearningViewModel, onLogout: (() -> Unit)? = null
                 SecondaryButton("Tải lại", onClick = vm::refreshClasses)
             }
             if (onLogout != null) {
+                var showRename by rememberSaveable { mutableStateOf(false) }
+                var showPassword by rememberSaveable { mutableStateOf(false) }
+                var statusMessage by rememberSaveable { mutableStateOf<String?>(null) }
+                val teacherName = vm.account?.displayName?.takeIf { it.isNotBlank() } ?: vm.account?.username.orEmpty()
                 Text("Tài khoản giáo viên", style = MaterialTheme.typography.titleMedium, color = Ink)
+                if (teacherName.isNotBlank()) {
+                    Text(teacherName, style = MaterialTheme.typography.bodyMedium, color = Muted)
+                }
+                statusMessage?.let { Text(it, color = Grn, style = MaterialTheme.typography.bodySmall) }
+                AccountRow(enabled = !vm.busy, onClick = { vm.dismissError(); showRename = true }) {
+                    Text("Đổi tên hiển thị", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
+                AccountRow(enabled = !vm.busy, onClick = { vm.dismissError(); showPassword = true }) {
+                    Text("Đổi mật khẩu", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
                 AccountRow(enabled = !vm.busy, onClick = onLogout) {
                     Text("Đăng xuất", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Text("›", color = Muted)
+                }
+                if (showRename) {
+                    RenameAccountSheet(vm, onDismiss = { showRename = false }) {
+                        showRename = false
+                        statusMessage = "Đã cập nhật tên hiển thị."
+                    }
+                }
+                if (showPassword) {
+                    ChangePasswordSheet(vm, onDismiss = { showPassword = false }) {
+                        showPassword = false
+                        statusMessage = "Đã đổi mật khẩu thành công."
+                    }
                 }
             }
         }

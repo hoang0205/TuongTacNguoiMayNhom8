@@ -180,7 +180,9 @@ internal fun AdultSettingsScreen(
     var sampleUnavailable by remember { mutableStateOf(false) }
     var voiceMenu by remember { mutableStateOf(false) }
     var showPasswordSheet by rememberSaveable(scope) { mutableStateOf(false) }
+    var showRenameSheet by rememberSaveable(scope) { mutableStateOf(false) }
     var showArchivedSheet by rememberSaveable(scope) { mutableStateOf(false) }
+    var purgeTarget by remember { mutableStateOf<LearnerProfile?>(null) }
     val voiceOptions = speech.voiceOptions
     val voiceLabel = voiceOptions.firstOrNull { it.first == voice }?.second ?: "Giọng đã lưu"
     val close = { if (!vm.busy) onBack() }
@@ -318,6 +320,14 @@ internal fun AdultSettingsScreen(
             }
 
             SettingsGroup("Tài khoản") {
+                val currentDisplayName = vm.account?.displayName?.takeIf { it.isNotBlank() } ?: vm.account?.username.orEmpty()
+                if (currentDisplayName.isNotBlank()) {
+                    SettingsRow("Tên hiển thị") { Text(currentDisplayName, fontWeight = FontWeight.Bold) }
+                }
+                SettingsRow("Đổi tên hiển thị", enabled = !vm.busy, onClick = {
+                    vm.dismissError()
+                    showRenameSheet = true
+                }) { Text("›") }
                 SettingsRow("Đổi mật khẩu", enabled = !vm.busy, onClick = {
                     vm.dismissError()
                     showPasswordSheet = true
@@ -365,6 +375,12 @@ internal fun AdultSettingsScreen(
             }
         }
     }
+    if (showRenameSheet) {
+        RenameAccountSheet(vm, onDismiss = { showRenameSheet = false }) {
+            showRenameSheet = false
+            statusNote = "Đã cập nhật tên hiển thị."
+        }
+    }
     if (showPasswordSheet) {
         ChangePasswordSheet(vm, onDismiss = { showPasswordSheet = false }) {
             showPasswordSheet = false
@@ -377,33 +393,91 @@ internal fun AdultSettingsScreen(
                 Text("Hiện không có hồ sơ nào đã lưu trữ.", color = Muted)
             } else {
                 vm.archivedProfiles.forEach { archived ->
-                    Row(
+                    Column(
                         Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column {
                             Text(archived.name, style = MaterialTheme.typography.titleMedium, color = Ink)
                             Text(archived.description, style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
-                        OutlinedButton(
-                            onClick = {
-                                vm.restoreProfile(archived.id)
-                                statusNote = "Đã khôi phục hồ sơ ${archived.name}."
-                                closeSheet()
-                            },
-                            enabled = !vm.busy,
-                            shape = ControlShape
-                        ) { Text("Khôi phục") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    vm.restoreProfile(archived.id)
+                                    statusNote = "Đã khôi phục hồ sơ ${archived.name}."
+                                    closeSheet()
+                                },
+                                enabled = !vm.busy,
+                                modifier = Modifier.weight(1f),
+                                shape = ControlShape
+                            ) { Text("Khôi phục") }
+                            OutlinedButton(
+                                onClick = { purgeTarget = archived },
+                                enabled = !vm.busy,
+                                modifier = Modifier.weight(1f),
+                                shape = ControlShape,
+                                border = BorderStroke(1.dp, Danger),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Danger)
+                            ) { Text("Xóa vĩnh viễn") }
+                        }
+                        HorizontalDivider(color = Line)
                     }
                 }
             }
         }
     }
+    purgeTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { purgeTarget = null },
+            title = { Text("Xóa vĩnh viễn ${target.name}?") },
+            text = { Text("Toàn bộ dữ liệu học tập, bài luyện thêm và lịch sử của hồ sơ này sẽ bị xóa vĩnh viễn và không thể khôi phục.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !vm.busy,
+                    onClick = {
+                        val deletedName = target.name
+                        purgeTarget = null
+                        vm.purgeProfile(target.id) {
+                            statusNote = "Đã xóa vĩnh viễn hồ sơ $deletedName."
+                        }
+                    }
+                ) { Text("Xóa vĩnh viễn", color = Danger) }
+            },
+            dismissButton = { TextButton(onClick = { purgeTarget = null }) { Text("Giữ lại") } }
+        )
+    }
 }
 
 @Composable
-private fun ChangePasswordSheet(
+internal fun RenameAccountSheet(
+    vm: LearningViewModel,
+    onDismiss: () -> Unit,
+    onRenamed: () -> Unit
+) {
+    val initial = vm.account?.displayName?.takeIf { it.isNotBlank() } ?: vm.account?.username.orEmpty()
+    var displayName by rememberSaveable(initial) { mutableStateOf(initial) }
+    val trimmed = displayName.trim()
+    val canSubmit = !vm.busy && trimmed.isNotEmpty() && trimmed != initial
+    AccountSheet("Đổi tên hiển thị", onDismiss = onDismiss) { _ ->
+        OutlinedTextField(
+            displayName, { displayName = it.take(40) },
+            label = { Text("Tên hiển thị (tối đa 40 ký tự)") },
+            singleLine = true, readOnly = vm.busy,
+            modifier = Modifier.fillMaxWidth(), shape = ControlShape
+        )
+        vm.error?.let { Text(it, color = Danger, style = MaterialTheme.typography.bodySmall) }
+        AccountAction(
+            if (vm.busy) "Đang lưu…" else "Lưu tên hiển thị",
+            enabled = canSubmit, primary = true, sheetSubmit = true
+        ) {
+            vm.renameDisplayName(trimmed, onRenamed)
+        }
+    }
+}
+
+@Composable
+internal fun ChangePasswordSheet(
     vm: LearningViewModel,
     onDismiss: () -> Unit,
     onChanged: () -> Unit
