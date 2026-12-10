@@ -41,7 +41,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT),
             navigationBarStyle=SystemBarStyle.light(android.graphics.Color.TRANSPARENT,android.graphics.Color.TRANSPARENT)
         )
-        setContent { LearningTheme { LearningApp() } }
+        setContent {
+            val vm = viewModel<LearningViewModel>()
+            LearningTheme(openDyslexic = vm.openDyslexic) { LearningApp(vm) }
+        }
     }
 }
 
@@ -51,7 +54,7 @@ private enum class Page(val label: String, val icon: Mark) {
     ADULT("Người lớn", Mark.ADULT)
 }
 
-@Composable private fun LearningApp(vm:LearningViewModel=viewModel()) {
+@Composable private fun LearningApp(vm: LearningViewModel) {
     val context=LocalContext.current
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val speech=remember(context) { ReadAloud(context) }

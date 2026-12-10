@@ -3,6 +3,8 @@ package vn.edu.uet.learning.ui
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -50,21 +52,22 @@ private val Andika = FontFamily(
     Font(R.font.andika_regular, FontWeight.Normal),
     Font(R.font.andika_bold, FontWeight.Bold)
 )
-internal val LearnText = TextStyle(fontFamily = Andika, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 39.sp)
+private val OpenDyslexic = FontFamily(
+    Font(R.font.opendyslexic_regular, FontWeight.Normal),
+    Font(R.font.opendyslexic_bold, FontWeight.Bold)
+)
+private val LocalReadingFont = staticCompositionLocalOf { Andika }
 
-private fun uiStyle(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = Lexend, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+internal val LearnText: TextStyle
+    @Composable get() = TextStyle(
+        fontFamily = LocalReadingFont.current, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 39.sp
+    )
 
-@Composable
-fun LearningTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Org, onPrimary = Color.White, primaryContainer = Soft, onPrimaryContainer = Ink,
-            secondary = Grn, secondaryContainer = GrnBg, background = Paper, onBackground = Ink,
-            surface = Card, surfaceVariant = Soft, onSurface = Ink, onSurfaceVariant = Muted, outline = Muted,
-            outlineVariant = Line, error = Danger, onError = Color.White, errorContainer = PinkBg, onErrorContainer = Ink
-        ),
-        typography = Typography(
+private fun appTypography(family: FontFamily): Typography {
+    fun uiStyle(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
+        TextStyle(fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+
+    return Typography(
             displayLarge = uiStyle(57, 64, FontWeight.ExtraBold), displayMedium = uiStyle(45, 52, FontWeight.ExtraBold),
             displaySmall = uiStyle(36, 44, FontWeight.ExtraBold), headlineLarge = uiStyle(32, 40, FontWeight.ExtraBold),
             headlineMedium = uiStyle(27, 35, FontWeight.Bold), headlineSmall = uiStyle(24, 32, FontWeight.Bold),
@@ -72,8 +75,26 @@ fun LearningTheme(content: @Composable () -> Unit) {
             titleSmall = uiStyle(15, 22, FontWeight.SemiBold), bodyLarge = uiStyle(17, 27),
             bodyMedium = uiStyle(16, 24), bodySmall = uiStyle(14, 20), labelLarge = uiStyle(16, 22, FontWeight.SemiBold),
             labelMedium = uiStyle(14, 20, FontWeight.SemiBold), labelSmall = uiStyle(13, 18, FontWeight.SemiBold)
-        ),
-        shapes = Shapes(small = ControlShape, medium = CardShape, large = CardShape),
-        content = content
     )
+}
+
+private val DefaultTypography = appTypography(Lexend)
+private val OpenDyslexicTypography = appTypography(OpenDyslexic)
+
+@Composable
+fun LearningTheme(openDyslexic: Boolean = false, content: @Composable () -> Unit) {
+    val readingFont = if (openDyslexic) OpenDyslexic else Andika
+    CompositionLocalProvider(LocalReadingFont provides readingFont) {
+        MaterialTheme(
+            colorScheme = lightColorScheme(
+                primary = Org, onPrimary = Color.White, primaryContainer = Soft, onPrimaryContainer = Ink,
+                secondary = Grn, secondaryContainer = GrnBg, background = Paper, onBackground = Ink,
+                surface = Card, surfaceVariant = Soft, onSurface = Ink, onSurfaceVariant = Muted, outline = Muted,
+                outlineVariant = Line, error = Danger, onError = Color.White, errorContainer = PinkBg, onErrorContainer = Ink
+            ),
+            typography = if (openDyslexic) OpenDyslexicTypography else DefaultTypography,
+            shapes = Shapes(small = ControlShape, medium = CardShape, large = CardShape),
+            content = content
+        )
+    }
 }

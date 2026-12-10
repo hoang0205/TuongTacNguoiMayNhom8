@@ -72,10 +72,11 @@ internal fun ProfilesScreen(vm: LearningViewModel) {
                         Text(profile.name, style = LearnText.copy(fontSize = 23.sp, lineHeight = 26.sp))
                         ProfileSubtitle(vm, profile)
                         rhymes[profile.id]?.let { rhyme ->
+                            val rhymeStyle = LearnText.toSpanStyle().copy(fontSize = 16.sp)
                             Text(
                                 buildAnnotatedString {
                                     append("Chặng 1, vần ")
-                                    withStyle(LearnText.toSpanStyle().copy(fontSize = 16.sp)) { append(rhyme) }
+                                    withStyle(rhymeStyle) { append(rhyme) }
                                 }, style = MaterialTheme.typography.bodySmall, color = Ink
                             )
                         }

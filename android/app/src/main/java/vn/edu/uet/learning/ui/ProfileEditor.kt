@@ -230,6 +230,14 @@ internal fun AdultSettingsScreen(
             }
 
             SettingsGroup("Đọc và nghe") {
+                SettingsRow("Đổi phông chữ") {
+                    Switch(
+                        checked = vm.openDyslexic,
+                        enabled = !vm.busy,
+                        onCheckedChange = vm::setOpenDyslexic,
+                        modifier = Modifier.semantics { contentDescription = "Đổi phông chữ" }
+                    )
+                }
                 SettingsRow("Cỡ chữ") {
                     AdultSegments(TextSize.entries.map { it to it.label }, size, Modifier.weight(1.75f), enabled = !vm.busy) {
                         size = it
@@ -334,6 +342,7 @@ internal fun AdultSettingsScreen(
                 }) { Text("›") }
                 SettingsRow("Đặt lại cài đặt mặc định", enabled = !vm.busy && stored != null, onClick = {
                     vm.resetSettingsToDefaults {
+                        vm.setOpenDyslexic(false)
                         saved = false
                         statusNote = "Đã đặt lại cài đặt về mặc định."
                     }

@@ -31,6 +31,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private val gson = Gson()
     private var api: LearningApi? = null
     private var appContext: Context? = null
+    private val readingFontChoices = mutableStateMapOf<String, Boolean>()
     private var pathWorker: Job? = null
     private var drawnPathScope: String? = null
     private val pathDownloadAttempt = MutableStateFlow<String?>(null)
@@ -39,6 +40,22 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     private var pathServer: String? = null
     internal val readingPathKey: String?
         get() = profile?.id?.let(::profileStorageKey)
+
+    private val readingFontPrefs
+        get() = appContext?.getSharedPreferences("reading_font", Context.MODE_PRIVATE)
+
+    internal val openDyslexic: Boolean
+        get() {
+            val key = readingPathKey ?: return false
+            return readingFontChoices[key] ?: readingFontPrefs?.getBoolean(key, false) ?: false
+        }
+
+    internal fun setOpenDyslexic(enabled: Boolean) {
+        val key = readingPathKey ?: return
+        val prefs = readingFontPrefs ?: return
+        readingFontChoices[key] = enabled
+        prefs.edit().putBoolean(key, enabled).apply()
+    }
 
     internal fun profileStorageKey(profileId: String): String? {
         val server = pathServer ?: return null

@@ -138,10 +138,11 @@ private fun TodayCard(
             !ready -> MayBubble("Mời người lớn cùng con làm bài đầu vào nhé!", showMay = false)
             session == null -> MayBubble("Con đã học xong chặng này rồi!", showMay = false)
             else -> {
+                val rhymeStyle = LearnText.copy(fontSize = 19.sp).toSpanStyle()
                 Text(
                     buildAnnotatedString {
                         append("${session.displayLabel}, vần ")
-                        withStyle(LearnText.copy(fontSize = 19.sp).toSpanStyle()) { append(rhyme.orEmpty()) }
+                        withStyle(rhymeStyle) { append(rhyme.orEmpty()) }
                     },
                     Modifier.padding(top = 4.dp, bottom = 6.dp),
                     color = Ink,
