@@ -139,7 +139,7 @@ internal fun AdultPathScreen(
     }
     if (focusSheet) FocusSheet(state.focus, suggestedFocus, onDismiss = { focusSheet = false }) { chosen ->
         requireAdult {
-            val updated = state.copy(focus = chosen, stepProgress = 0, activeReviewIds = null)
+            val updated = state.copy(focus = chosen, stepProgress = 0, activeReviewIds = null, skippedTaskIndices = emptyList())
             onUpdateState(updated.copy(step = PathEngine.initialStepForSession(updated)))
             focusSheet = false
         }
@@ -303,7 +303,10 @@ private fun SessionDetailScreen(
         AdultPageBody(Modifier.weight(1f)) {
             AdultHeading("${session.displayLabel}, vần ${pkg.unit(session.unitId).rhyme}")
             val assessed = results.count { it.observation != Observation.SKIP }
-            Text("Truyện ${pkg.story(session.storyId).title}. $assessed bài đã chấm lần đầu",
+            val practiced = results.count { it.practiceOnly }
+            val activitySummary = if (practiced == 0) "$assessed bài đã đánh giá"
+                else "$assessed bài đã đánh giá · $practiced hoạt động đã luyện"
+            Text("Truyện ${pkg.story(session.storyId).title}. $activitySummary",
                 style = MaterialTheme.typography.bodySmall, color = Muted)
             val groups = results.groupBy { it.step }
             val steps = listOf(SessionStep.REVIEW, SessionStep.FOCUS, SessionStep.STORY, SessionStep.FINISH)
@@ -335,7 +338,11 @@ private fun SessionResultGroup(title: String, rows: List<AdultResult>) {
                 if (!sample.isNullOrBlank()) Text(sample, style = LearnText.copy(fontSize = 18.sp), color = Ink)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     ObservationDot(result.observation)
-                    Text(result.observation.chartLabel, style = MaterialTheme.typography.bodySmall, color = Ink)
+                    Text(
+                        if (result.practiceOnly) "Đã luyện" else result.observation.chartLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Ink
+                    )
                 }
             }
         }

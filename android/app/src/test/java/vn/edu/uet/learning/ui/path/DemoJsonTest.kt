@@ -17,6 +17,20 @@ class DemoJsonTest {
     }
 
     @Test
+    fun eachWordGridCanReachTheFourWordGoal() {
+        val pkg = packageFile().bufferedReader().use { PathContentLoader.parse(it) }
+        for (unit in pkg.units) {
+            val grid = unit.grid
+            val buildableWords = grid.onsets.flatMap { onset ->
+                grid.tones.map { tone -> combineVietnameseWord(onset, unit.rhyme, tone, grid.real) }
+            }.filter { it in grid.real }.toSet()
+
+            assertTrue("Không đủ 4 tiếng ở ${grid.id}", buildableWords.size >= 4)
+            assertEquals("Có tiếng không ghép được ở ${grid.id}", grid.real.toSet(), buildableWords)
+        }
+    }
+
+    @Test
     fun validateStructureAndIdsAndForbiddenWords() {
         val file = packageFile()
         val pkg = file.bufferedReader().use { PathContentLoader.parse(it) }

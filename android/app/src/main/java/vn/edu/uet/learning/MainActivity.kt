@@ -30,6 +30,7 @@ import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.adult.AdultTabScreen
 import vn.edu.uet.learning.ui.components.ActiveBookScreen
 import vn.edu.uet.learning.ui.components.MotionSettings
+import vn.edu.uet.learning.ui.overview.FamilyReadingDialog
 import vn.edu.uet.learning.ui.overview.OverviewScreen
 import vn.edu.uet.learning.ui.path.PathEntry
 import vn.edu.uet.learning.ui.path.PathHostScreen
@@ -300,14 +301,34 @@ private enum class Page(val label: String, val icon: Mark) {
                     )
                     else if (screen == "home" && pathScope != null) {
                         overviewScreenState.SaveableStateProvider(pathScope) {
+                            var familyReadingOpen by rememberSaveable { mutableStateOf(false) }
                             OverviewScreen(
                                 scope = pathScope,
                                 learnerName = vm.profile?.name.orEmpty(),
                                 onPath = { openPath(PathEntry.MAP) },
                                 onStartSession = { openPath(PathEntry.SESSION) },
+                                onReadTogether = { familyReadingOpen = true },
                                 showStatus = vm.error != null
                             ) {
                                 ErrorBanner(vm)
+                            }
+                            if (familyReadingOpen) {
+                                FamilyReadingDialog(
+                                    scope = pathScope,
+                                    size = vm.textSize,
+                                    onListen = if (vm.ttsEnabled) ({ passage, onPlayback ->
+                                        val clip = speech.lessonClip(passage, readingVoice)
+                                        if (!speech.playClips(
+                                                listOf(clip), readingRate, readingVoice,
+                                                lesson = true, onPlayback = onPlayback
+                                            )
+                                        ) {
+                                            Toast.makeText(context, "Thiết bị chưa phát được giọng đọc tiếng Việt.", Toast.LENGTH_LONG).show()
+                                        }
+                                    }) else null,
+                                    onStopListening = speech::stop,
+                                    onClose = { familyReadingOpen = false }
+                                )
                             }
                         }
                     }
@@ -358,6 +379,12 @@ private enum class Page(val label: String, val icon: Mark) {
                                             mayEnabled = mayVoice.enabled(vm.profile?.id), lessonEnabled = vm.ttsEnabled
                                         )
                                     }
+                                },
+                                playRequestedSpeech = { text, completed ->
+                                    val started = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                                        speech.speakSegment(text, readingRate, readingVoice, completed)
+                                    if (!started) Toast.makeText(context, "Chưa phát được tiếng mẫu. Con có thể nhờ người lớn hỗ trợ.", Toast.LENGTH_SHORT).show()
+                                    started
                                 },
                                 stopSpeech = speech::stop,
                                 effect = playEffect,

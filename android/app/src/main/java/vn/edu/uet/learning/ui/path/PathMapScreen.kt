@@ -59,6 +59,7 @@ internal fun PathHostScreen(
     requireAdult: ((() -> Unit) -> Unit),
     speakAssessment: (List<String>) -> Unit,
     speakSession: (List<String>) -> Unit,
+    playRequestedSpeech: PathSpeechPlayback,
     mayEnabled: Boolean,
     stopSpeech: () -> Unit,
     effect: (Effect) -> Unit,
@@ -148,7 +149,7 @@ internal fun PathHostScreen(
         replayIndex = null
         var draft = latest
         if (latest.sessionIndex != nextSession.index) {
-            draft = latest.copy(sessionIndex = nextSession.index, stepProgress = 0, activeReviewIds = null)
+            draft = latest.copy(sessionIndex = nextSession.index, stepProgress = 0, activeReviewIds = null, skippedTaskIndices = emptyList())
             draft = draft.copy(step = PathEngine.initialStepForSession(draft))
         }
         if (draft.activeReviewIds == null) {
@@ -251,7 +252,8 @@ internal fun PathHostScreen(
                 val sessionState = if (open.replay) open.state.copy(
                     sessionIndex = displayedSession.index,
                     stepProgress = replayCursor,
-                    activeReviewIds = emptyList()
+                    activeReviewIds = emptyList(),
+                    skippedTaskIndices = emptyList()
                 ) else open.state
                 val uiKey = if (open.replay) "replay" else "session"
                 sessionUi.SaveableStateProvider(uiKey) {
@@ -263,6 +265,7 @@ internal fun PathHostScreen(
                         voiceEnabled = vm.ttsEnabled,
                         mayEnabled = mayEnabled,
                         speak = speakSession,
+                        playRequestedSpeech = playRequestedSpeech,
                         stopSpeech = stopSpeech,
                         effect = effect,
                         onUpdateState = { next ->
@@ -375,7 +378,7 @@ internal fun PathHostScreen(
                         hasPlacement = true
                         sessionUi.removeState("session")
                         val mapped = focusToStrand(focus)
-                        val updated = state.copy(focus = mapped, stepProgress = 0, activeReviewIds = null)
+                        val updated = state.copy(focus = mapped, stepProgress = 0, activeReviewIds = null, skippedTaskIndices = emptyList())
                         updateState(updated.copy(step = PathEngine.initialStepForSession(updated)))
                         onPlacementSaved()
                     },

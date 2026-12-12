@@ -409,9 +409,7 @@ private fun ColumnScope.CheckItem(
         PrimaryButton("Lưu và tiếp tục", enabled = selected >= 0) {
             record(
                 if (options.isEmpty()) (ReportObservations + Observation.SKIP)[selected]
-                else if (support) Observation.HELP
-                else if (selected == item.answer) Observation.YES
-                else Observation.NO
+                else scoreAssessmentChoice(selected, item.answer, support)
             )
         }
     }

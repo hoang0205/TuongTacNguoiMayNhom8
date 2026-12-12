@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -120,20 +122,15 @@ internal fun buildSessionTasks(
                 for (st in pkg.stories) {
                     val lIdx = st.listenQuestions.indexOfFirst { it.id == reviewId }
                     if (lIdx >= 0) {
-                        val parallel = st.readQuestions.getOrNull(lIdx)
-                        tasks += SessionTask.ReviewQuestion(
-                            reviewId, st, parallel ?: st.listenQuestions[lIdx],
-                            if (parallel == null) StoryMode.LISTEN else StoryMode.READ
-                        )
+                        tasks += SessionTask.ReviewQuestion(reviewId, st, st.listenQuestions[lIdx], StoryMode.LISTEN)
                         break
                     }
                     val rIdx = st.readQuestions.indexOfFirst { it.id == reviewId }
                     if (rIdx >= 0) {
-                        val parallel = st.listenQuestions.getOrNull(rIdx)
-                        tasks += SessionTask.ReviewQuestion(
-                            reviewId, st, parallel ?: st.readQuestions[rIdx],
-                            if (parallel == null) StoryMode.READ else StoryMode.LISTEN
-                        )
+                        val mode = if (state.results.lastOrNull { it.itemId == reviewId }?.strand == Strand.M4) {
+                            StoryMode.LISTEN
+                        } else StoryMode.READ
+                        tasks += SessionTask.ReviewQuestion(reviewId, st, st.readQuestions[rIdx], mode)
                         break
                     }
                 }
@@ -291,6 +288,16 @@ internal fun buildSessionTasks(
     return tasks
 }
 
+internal typealias PathSpeechPlayback = (String, (Boolean) -> Unit) -> Boolean
+
+internal suspend fun awaitPathSpeech(text: String, play: PathSpeechPlayback): Boolean =
+    suspendCancellableCoroutine { continuation ->
+        val started = play(text) { completed ->
+            if (continuation.isActive) continuation.resume(completed)
+        }
+        if (!started && continuation.isActive) continuation.resume(false)
+    }
+
 internal data class ExerciseMistake(val kind: String, val correct: String, val wrong: String?)
 
 @Composable
@@ -302,6 +309,7 @@ internal fun SessionScreen(
     voiceEnabled: Boolean,
     mayEnabled: Boolean,
     speak: (List<String>) -> Unit,
+    playRequestedSpeech: PathSpeechPlayback,
     stopSpeech: () -> Unit,
     effect: (Effect) -> Unit,
     onUpdateState: (PathState) -> Unit,
@@ -354,6 +362,11 @@ internal fun SessionScreen(
             speak(if (feedback != null) listOf(tryAgain, words) else listOf(words))
         }
     }
+    val speakRequested: (String) -> Unit = { text ->
+        retry?.cancel()
+        retry = null
+        playRequestedSpeech(text) {}
+    }
     val exerciseEffect: (Effect) -> Unit = { response ->
         if (response == Effect.RETRY && mayEnabled) {
             retry?.cancel()
@@ -393,14 +406,20 @@ internal fun SessionScreen(
         eligibleForReviewQueue
     )
 
-    fun advance(nextState: PathState) {
+    val canSkipTask = state.canSkipSessionTask(safeCursor, tasks.lastIndex)
+
+    fun advance(nextState: PathState, skipped: Boolean = false) {
+        if (skipped && !canSkipTask) return
+        val updated = if (skipped) {
+            nextState.copy(skippedTaskIndices = (nextState.skippedTaskIndices + safeCursor).distinct())
+        } else nextState
         retry?.cancel()
         stopSpeech()
         effect(Effect.WHOOSH)
         val nextCursor = (safeCursor + 1).coerceAtMost(tasks.lastIndex)
         val nextTask = tasks[nextCursor]
-        if (nextTask == SessionTask.FinishTask) onComplete(nextState)
-        else onUpdateState(nextState.copy(step = nextTask.step, stepProgress = nextCursor))
+        if (nextTask == SessionTask.FinishTask) onComplete(updated)
+        else onUpdateState(updated.copy(step = nextTask.step, stepProgress = nextCursor))
     }
 
     Column(
@@ -442,6 +461,7 @@ internal fun SessionScreen(
                             instruction = pkg.instructions["H05"],
                             size = size,
                             speak = speakInExercise,
+                            listen = speakRequested,
                             effect = exerciseEffect,
                             onComplete = { obs, mistake ->
                                 val updated = recordResult(
@@ -464,6 +484,7 @@ internal fun SessionScreen(
                             instructions = pkg.instructions,
                             size = size,
                             speak = speakInExercise,
+                            listen = speakRequested,
                             effect = exerciseEffect,
                             onComplete = { obs, mistake ->
                                 val updated = recordResult(
@@ -499,8 +520,8 @@ internal fun SessionScreen(
                             item = t.item,
                             instruction = pkg.instructions["H02"],
                             size = size,
-                            speak = speakInExercise,
-                            effect = exerciseEffect,
+                            speak = speakInExercise.takeIf { narrationEnabled },
+                            effect = effect,
                             onComplete = { obs, mistake ->
                                 val updated = recordResult(
                                     ItemResult(t.item.id, Strand.M1, obs, transfer = false, day = PathEngine.currentEpochDay()),
@@ -538,6 +559,7 @@ internal fun SessionScreen(
                             instruction = pkg.instructions["H05"],
                             size = size,
                             speak = speakInExercise,
+                            listen = speakRequested,
                             effect = exerciseEffect,
                             onComplete = { obs, mistake ->
                                 val updated = recordResult(
@@ -555,7 +577,7 @@ internal fun SessionScreen(
                             chain = t.item,
                             instruction = pkg.instructions["H06"],
                             size = size,
-                            speak = speakInExercise,
+                            listenTarget = speakRequested,
                             effect = exerciseEffect,
                             onComplete = { obs, mistake ->
                                 val updated = recordResult(
@@ -588,13 +610,18 @@ internal fun SessionScreen(
                             fluencyPass = t.fluencyPass,
                             instructions = pkg.instructions,
                             size = size,
-                            speak = speakInExercise,
+                            speak = speakRequested,
+                            playSegment = playRequestedSpeech,
+                            stopSpeech = stopSpeech,
                             effect = exerciseEffect,
                             onComplete = { obs, score ->
                                 val isTransfer = t.fluencyPass >= 2
                                 val itemId = if (isTransfer) "${t.fluency.id}.fresh" else t.fluency.id
                                 val updated = recordResult(
-                                    ItemResult(itemId, Strand.M2, obs, transfer = isTransfer, day = PathEngine.currentEpochDay(), fluencyScore = score)
+                                    ItemResult(
+                                        itemId, Strand.M2, obs, transfer = isTransfer, day = PathEngine.currentEpochDay(),
+                                        fluencyScore = score, practiceOnly = !isTransfer
+                                    )
                                 )
                                 advance(updated)
                             }
@@ -605,7 +632,8 @@ internal fun SessionScreen(
                             story = t.story,
                             instruction = pkg.instructions["H12"],
                             size = size,
-                            speak = speakInExercise,
+                            speak = speakRequested,
+                            playSegment = playRequestedSpeech,
                             onComplete = { advance(state) }
                         )
                     }
@@ -616,10 +644,17 @@ internal fun SessionScreen(
                             size = size,
                             speak = speakInExercise,
                             onComplete = {
-                                val updated = recordResult(
-                                    ItemResult("${t.story.id}.kw", Strand.M3, Observation.YES, transfer = false, day = PathEngine.currentEpochDay())
-                                )
-                                advance(updated)
+                                if (t.story.keyWords.isEmpty()) {
+                                    advance(state)
+                                } else {
+                                    val updated = recordResult(
+                                        ItemResult(
+                                            "${t.story.id}.kw", Strand.M3, Observation.SKIP, transfer = false,
+                                            day = PathEngine.currentEpochDay(), practiceOnly = true
+                                        )
+                                    )
+                                    advance(updated)
+                                }
                             }
                         )
                     }
@@ -651,6 +686,7 @@ internal fun SessionScreen(
                             instructions = pkg.instructions,
                             size = size,
                             speak = speakInExercise,
+                            listen = speakRequested,
                             effect = exerciseEffect,
                             onComplete = { obs, mistake ->
                                 val updated = recordResult(
@@ -691,20 +727,22 @@ internal fun SessionScreen(
                 onUpdateState(state.copy(step = currentTask.step, stepProgress = safeCursor))
                 onExitToMap()
             }
-            if (currentTask != SessionTask.FinishTask) {
+            if (canSkipTask) {
                 TextButton(
                     onClick = { confirmSkip = true },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
                     Text("Bỏ qua bài này", color = Muted)
                 }
+            } else if (currentTask != SessionTask.FinishTask) {
+                Text("Con cần làm ít nhất một bài để hoàn thành buổi học.", color = Muted)
             }
         }
         if (confirmSkip) {
             SessionSkipConfirmation(onDismiss = { confirmSkip = false }) {
                 confirmSkip = false
                 showPauseDialog = false
-                advance(state)
+                advance(state, skipped = true)
             }
         }
     }
@@ -760,7 +798,7 @@ internal fun SessionCompletionScreen(
     onMap: () -> Unit,
     onAdultResults: () -> Unit
 ) {
-    val praiseKey = remember(state.results.size, session.index) { PathEngine.selectPraiseKey(state, session) }
+    val praiseKey = remember(state.results, session) { PathEngine.selectPraiseKey(state, session) }
     val finishLine = pkg.instructions["H15"] ?: "Hôm nay mình học xong rồi."
     val praiseLine = praiseKey?.let(pkg.praise::get) ?: finishLine
     val milestoneMessage = when (streakMilestone) {
@@ -813,7 +851,7 @@ internal fun SessionCompletionScreen(
                 textAlign = TextAlign.Center
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Con đã học vần", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text("Vần của buổi này", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     pkg.unit(session.unitId).rhyme, style = LearnText,
                     modifier = Modifier.background(Yel, ControlShape).border(2.dp, Ink, ControlShape)
@@ -822,7 +860,7 @@ internal fun SessionCompletionScreen(
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (newStars > 0) {
-                    CompletionStat("+$newStars", "sao mới", Modifier.weight(1f)) { PathStar(Modifier.size(44.dp)) }
+                    CompletionStat("+$newStars", "sao hoàn thành buổi", Modifier.weight(1f)) { PathStar(Modifier.size(44.dp)) }
                 }
                 CompletionStat("$streak", "ngày học liền", Modifier.weight(1f)) { StreakFlame(Modifier.size(44.dp), streak > 0) }
             }

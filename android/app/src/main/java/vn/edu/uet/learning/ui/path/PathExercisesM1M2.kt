@@ -48,7 +48,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.components.*
 
@@ -81,7 +80,7 @@ internal fun ExerciseFrame(
             SessionCornerMay(hints)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val viewport = maxHeight
+            val viewport = this.maxHeight
             SessionScroll(Modifier.fillMaxSize(), padding = PaddingValues(horizontal = 15.dp)) {
                 Layout(
                     modifier = Modifier.fillMaxWidth().heightIn(min = viewport),
@@ -391,6 +390,9 @@ internal fun StimulusCard(
 // 5.1 CountSyllables (M1-1 Đếm tiếng)
 // =========================================================================
 
+internal fun toggleSyllableCircle(selected: List<Int>, index: Int): ArrayList<Int> =
+    ArrayList(selected).apply { if (!remove(index)) add(index) }
+
 @Composable
 internal fun CountSyllablesExercise(
     item: SyllableCountItem,
@@ -401,7 +403,8 @@ internal fun CountSyllablesExercise(
     onComplete: (Observation, ExerciseMistake?) -> Unit
 ) {
     val maxCircles = 7
-    var litCount by rememberSaveable(item.id) { mutableIntStateOf(0) }
+    var litCircles by rememberSaveable(item.id) { mutableStateOf(arrayListOf<Int>()) }
+    val litCount = litCircles.size
     var attempts by rememberSaveable(item.id) { mutableIntStateOf(0) }
     var wrongCount by rememberSaveable(item.id) { mutableStateOf<Int?>(null) }
     var done by rememberSaveable(item.id) { mutableStateOf(false) }
@@ -436,9 +439,10 @@ internal fun CountSyllablesExercise(
         },
         bottom = {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val availableWidth = this.maxWidth
                 val gap = 10.dp
-                val columns = if (maxWidth >= 254.dp) 4 else 3
-                val diameter = ((maxWidth - gap * (columns - 1)) / columns - 3.dp).coerceAtMost(56.dp)
+                val columns = if (availableWidth >= 254.dp) 4 else 3
+                val diameter = ((availableWidth - gap * (columns - 1)) / columns - 3.dp).coerceAtMost(56.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                     (0 until maxCircles).chunked(columns).forEach { range ->
                         Row(
@@ -446,11 +450,11 @@ internal fun CountSyllablesExercise(
                             horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
                         ) {
                             for (idx in range) {
-                                val isLit = idx < litCount
+                                val isLit = idx in litCircles
                                 Box(
                                     modifier = Modifier
                                         .bookClickable(enabled = !done, effect = Effect.SELECT) {
-                                            litCount = if (litCount == idx + 1) idx else idx + 1
+                                            litCircles = toggleSyllableCircle(litCircles, idx)
                                             hintMessage = null
                                         }
                                         .sessionSurface(if (isLit) Yel else Card, CircleShape)
@@ -481,7 +485,7 @@ internal fun SoundBoxesExercise(
     item: SoundBoxItem,
     instruction: String?,
     size: TextSize,
-    speak: (String) -> Unit,
+    speak: ((String) -> Unit)?,
     effect: (Effect) -> Unit,
     onComplete: (Observation, ExerciseMistake?) -> Unit
 ) {
@@ -492,7 +496,6 @@ internal fun SoundBoxesExercise(
     var rejectedCards by rememberSaveable(item.id) { mutableStateOf(arrayListOf<String>()) }
     var wrongSlot by rememberSaveable(item.id) { mutableIntStateOf(-1) }
     var wrongCard by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
-    var hint by rememberSaveable(item.id) { mutableStateOf<String?>(null) }
 
     val onsetPool = remember(item.id) {
         (listOf(item.onset) + listOf("b", "c", "h", "nh", "g", "m").filter { it != item.onset }.take(2)).sorted()
@@ -509,6 +512,10 @@ internal fun SoundBoxesExercise(
     val allCorrect = pendingSlot == -1
     val activeSlot = selectedSlot ?: pendingSlot.takeIf { it >= 0 } ?: 2
     val pools = listOf(onsetPool, rhymePool, tonePool)
+    val needsRetry = chosenParts.mapIndexed { index, part ->
+        part == null && pools[index].any { card -> "$index/$card" in rejectedCards }
+    }
+    val retrying = needsRetry[activeSlot]
 
     fun tryPlaceInSlot(slotIndex: Int, cardValue: String) {
         val expected = when (slotIndex) {
@@ -523,7 +530,6 @@ internal fun SoundBoxesExercise(
                 else -> chosenTone = cardValue
             }
             selectedSlot = slotIndex.takeIf { chosenParts.count { it == null } == 1 }
-            hint = null
             effect(Effect.CORRECT)
         } else {
             if (wrongCard == null) {
@@ -531,17 +537,15 @@ internal fun SoundBoxesExercise(
                 wrongCard = cardValue
             }
             effect(Effect.RETRY)
-            speak(item.word)
             rejectedCards = ArrayList(rejectedCards).apply { add("$slotIndex/$cardValue") }
-            hint = "Con thử thẻ khác nhé."
         }
     }
 
     ExerciseFrame(
         "Ghép tiếng", instruction, "Chọn thẻ chữ cho từng ô.",
-        footer = if (allCorrect) {
-            {
-                ExerciseFeedback(correct = true) {
+        footer = {
+            when {
+                allCorrect -> ExerciseFeedback(correct = true) {
                     val mistake = wrongCard?.let { card ->
                         when (wrongSlot) {
                             0 -> ExerciseMistake("onset", item.onset, card)
@@ -551,9 +555,20 @@ internal fun SoundBoxesExercise(
                     }
                     onComplete(if (mistake == null) Observation.YES else Observation.HELP, mistake)
                 }
+                retrying -> Box(
+                    Modifier.fillMaxWidth().heightIn(min = 68.dp).background(PinkBg)
+                        .padding(horizontal = 15.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        "Con chọn lại thẻ ở ô ${SlotNames[activeSlot]} nhé.",
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Ink
+                    )
+                }
+                else -> SessionPrimaryButton("Tiếp", enabled = false) {}
             }
-        } else {
-            { SessionPrimaryButton("Tiếp", enabled = false) {} }
         },
         bottom = {
             Row(
@@ -566,14 +581,11 @@ internal fun SoundBoxesExercise(
                         active = activeSlot == index && !allCorrect,
                         highlightFill = true,
                         filled = filled != null,
-                        onClick = if (filled == null) ({
-                            selectedSlot = index
-                            hint = null
-                        }) else null
+                        needsRetry = needsRetry[index],
+                        onClick = if (filled == null) ({ selectedSlot = index }) else null
                     )
                 }
             }
-            hint?.let { MayBubble(it, showMay = false) }
             if (!allCorrect) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pools[activeSlot].forEach { card ->
                     val rejected = "$activeSlot/$card" in rejectedCards
@@ -593,14 +605,21 @@ internal fun SoundBoxesExercise(
     ) {
         StimulusCard(item.word, size, singleWord = true)
         if (item.word == "hát") SingingIllustration()
-        SessionAudioButton(if (allCorrect) "Đọc liền" else "Nghe tiếng mẫu") {
-            if (allCorrect) effect(Effect.CORRECT)
-            speak(item.word)
+        if (speak != null) {
+            val audioLabel = when {
+                allCorrect -> "Đọc liền"
+                retrying -> "Nghe lại tiếng mẫu"
+                else -> "Nghe tiếng mẫu"
+            }
+            SessionAudioButton(audioLabel) {
+                if (allCorrect) effect(Effect.CORRECT)
+                speak(item.word)
+            }
         }
     }
 }
 
-private val SlotNames = listOf("Âm đầu", "Vần", "Thanh")
+private val SlotNames = listOf("Âm đầu", "Vần", "Dấu thanh")
 
 @Composable
 private fun SyllableSlot(
@@ -610,26 +629,42 @@ private fun SyllableSlot(
     active: Boolean,
     filled: Boolean = false,
     onClick: (() -> Unit)? = null,
-    highlightFill: Boolean = false
+    highlightFill: Boolean = false,
+    needsRetry: Boolean = false
 ) {
     val shape = RoundedCornerShape(18.dp)
     val action = if (onClick == null) Modifier else Modifier.bookClickable(onClick = onClick)
     Column(
-        modifier.then(action).sessionSurface(
+        modifier.then(action).semantics {
+            if (onClick != null) selected = active
+            if (filled) stateDescription = "Đã đúng"
+        }.sessionSurface(
             color = when {
+                needsRetry -> PinkBg
                 filled -> GrnBg
                 active && highlightFill -> Yel.copy(alpha = .5f).compositeOver(Card)
                 else -> Card
             },
             shape = shape,
-            outline = if (active && !highlightFill) Org else Ink,
+            outline = when {
+                needsRetry -> Danger
+                active && !highlightFill -> Org
+                else -> Ink
+            },
+            borderWidth = if (needsRetry && active) 3.5.dp else 2.5.dp,
             shadow = Ink
         ).heightIn(min = 56.dp).padding(5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(SlotNames[index], style = MaterialTheme.typography.labelMedium, color = Ink, fontWeight = FontWeight.Bold)
-        Text(value, style = if (index == 2 && value.length > 1) MaterialTheme.typography.titleMedium
+        val shownValue = when {
+            !needsRetry -> value
+            active -> "Chọn lại"
+            else -> "Cần sửa"
+        }
+        Text(shownValue,
+            style = if (needsRetry || index == 2 && value.length > 1) MaterialTheme.typography.titleMedium
             else LearnText.copy(fontSize = 24.sp, lineHeight = 30.sp), textAlign = TextAlign.Center)
     }
 }
@@ -714,6 +749,7 @@ internal fun ListenChooseExercise(
     instruction: String?,
     size: TextSize,
     speak: (String) -> Unit,
+    listen: (String) -> Unit,
     effect: (Effect) -> Unit,
     review: Boolean = false,
     onComplete: (Observation, ExerciseMistake?) -> Unit
@@ -782,7 +818,7 @@ internal fun ListenChooseExercise(
             },
             showMay = false
         )
-        SessionSpeaker("Nghe tiếng", large = true, primary = result == null) { speak(targetWord) }
+        SessionSpeaker("Nghe tiếng", large = true, primary = result == null) { listen(targetWord) }
     }
 }
 
@@ -821,16 +857,13 @@ internal fun ChangeOneExercise(
     chain: WordChainItem,
     instruction: String?,
     size: TextSize,
-    speak: (String) -> Unit,
+    listenTarget: (String) -> Unit,
     effect: (Effect) -> Unit,
     onComplete: (Observation, ExerciseMistake?) -> Unit
 ) {
     val nextQuestion = LocalPetNextQuestion.current
     var stepIndex by rememberSaveable(chain.id) { mutableIntStateOf(0) }
     var cardPicked by rememberSaveable(chain.id) { mutableStateOf(false) }
-    var adultGraded by rememberSaveable(chain.id) { mutableStateOf<Boolean?>(null) }
-    var hadHelp by rememberSaveable(chain.id) { mutableStateOf(false) }
-
     var mistakeParts by rememberSaveable(chain.id) { mutableStateOf<ArrayList<String>?>(null) }
 
     val currentWord = chain.steps[stepIndex]
@@ -841,9 +874,9 @@ internal fun ChangeOneExercise(
         ExerciseFrame(
             "Đổi một phần", instruction, "Con đã đổi hết chuỗi tiếng.",
             footer = {
-                ExerciseFeedback(correct = true) {
+                SessionPrimaryButton("Tiếp") {
                     val mistake = mistakeParts?.let { (kind, correct, wrong) -> ExerciseMistake(kind, correct, wrong) }
-                    onComplete(if (hadHelp) Observation.HELP else Observation.YES, mistake)
+                    onComplete(if (mistake == null) Observation.YES else Observation.HELP, mistake)
                 }
             }
         ) {
@@ -877,13 +910,15 @@ internal fun ChangeOneExercise(
     val shownWord = if (cardPicked) nextWord else currentWord
     val shownParts = if (cardPicked) nxt else cur
     ExerciseFrame(
-        "Đổi một phần", instruction, "Con thay một thẻ rồi đọc.",
+        "Đổi một phần", instruction,
+        if (cardPicked) "Con đọc tiếng mới rồi bấm Bước tiếp theo." else "Con thay thẻ được viền để tạo tiếng đích.",
         footer = {
-            SessionPrimaryButton("Bước tiếp theo", enabled = adultGraded != null) {
-                stepIndex++
-                cardPicked = false
-                adultGraded = null
-                if (stepIndex < chain.steps.lastIndex) nextQuestion(null)
+            SessionPrimaryButton("Bước tiếp theo", enabled = cardPicked) {
+                if (cardPicked) {
+                    cardPicked = false
+                    stepIndex++
+                    if (stepIndex < chain.steps.lastIndex) nextQuestion(null)
+                }
             }
         },
         bottom = {
@@ -898,11 +933,11 @@ internal fun ChangeOneExercise(
                             option, readingText = changedSlot != 2, modifier = Modifier.weight(1f),
                             enabled = !rejected, wrong = rejected, dimmed = rejected
                         ) {
+                            if (cardPicked || option in rejectedChoices) return@PathActionBtn
                             if (option == correctReplacement) {
-                                effect(Effect.CORRECT)
                                 cardPicked = true
+                                effect(Effect.CORRECT)
                             } else {
-                                hadHelp = true
                                 rejectedChoices = ArrayList(rejectedChoices).apply { add(option) }
                                 if (mistakeParts == null) {
                                     val kind = when (changedSlot) {
@@ -917,24 +952,11 @@ internal fun ChangeOneExercise(
                         }
                     }
                 }
-            } else {
-                AdultTray {
-                    PathActionBtn("Đúng", selected = adultGraded == true, minHeightDp = 44, flat = true, leftAligned = true) {
-                        adultGraded = true
-                        effect(Effect.CORRECT)
-                        speak(nextWord)
-                    }
-                    PathActionBtn("Chưa", selected = adultGraded == false, minHeightDp = 44, flat = true, leftAligned = true) {
-                        adultGraded = false
-                        hadHelp = true
-                        effect(Effect.RETRY)
-                        speak(nextWord)
-                    }
-                }
             }
         }
     ) {
         ChainHistory(chain.steps.take(stepIndex + if (cardPicked) 1 else 0))
+        if (!cardPicked) Text("Đổi thành: $nextWord", style = MaterialTheme.typography.titleLarge)
         StimulusCard(shownWord, size, singleWord = true)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(shownParts.onset, shownParts.rhyme, shownParts.tone).forEachIndexed { index, value ->
@@ -945,7 +967,7 @@ internal fun ChangeOneExercise(
                 )
             }
         }
-        SessionAudioButton("Nghe tiếng đang đổi") { speak(shownWord) }
+        SessionAudioButton("Nghe tiếng đích") { listenTarget(nextWord) }
     }
 }
 
@@ -1011,26 +1033,44 @@ internal fun BuildGridExercise(
     var selectedTone by rememberSaveable(grid.id) { mutableStateOf<String?>(null) }
     var basket by rememberSaveable(grid.id) { mutableStateOf(arrayListOf<String>()) }
 
+    val goal = 4
+    val complete = basket.size >= goal
+    val availableTones = remember(grid, rhyme) {
+        grid.tones.filter { tone ->
+            grid.onsets.any { combineVietnameseWord(it, rhyme, tone, grid.real) in grid.real }
+        }
+    }
     val onset = selectedOnset
-    val builtWord = if (onset != null) selectedTone?.let { combineVietnameseWord(onset, rhyme, it, grid.real) } else null
+    val tone = selectedTone?.takeIf { it in availableTones }
+    val builtWord = if (onset != null && tone != null) combineVietnameseWord(onset, rhyme, tone, grid.real) else null
     val isReal = builtWord != null && builtWord in grid.real
     val inBasket = builtWord != null && builtWord in basket
 
     ExerciseFrame(
-        "Ghép tiếng vào rổ", instruction, "Con chọn âm đầu và thanh.",
-        footer = { SessionPrimaryButton(if (basket.size >= 4) "Tiếp" else "Xong") { onComplete(Observation.YES) } },
+        "Ghép tiếng vào rổ", instruction, "Ghép $goal tiếng khác nhau.",
+        footer = {
+            SessionPrimaryButton("Tiếp", enabled = complete) {
+                if (basket.size >= goal) onComplete(Observation.YES)
+            }
+        },
         bottom = {
             GridChoiceRow("Âm đầu", grid.onsets, selectedOnset, readingText = true) { selectedOnset = it }
-            val usedTones = if (onset == null) emptyList() else grid.tones.filter {
+            val usedTones = if (onset == null) emptyList() else availableTones.filter {
                 combineVietnameseWord(onset, rhyme, it, grid.real) in basket
             }
-            GridChoiceRow("Thanh", grid.tones, selectedTone, readingText = false, usedOptions = usedTones) { selectedTone = it }
+            GridChoiceRow("Dấu thanh", availableTones, tone, readingText = false, usedOptions = usedTones) { selectedTone = it }
             Column(
                 Modifier.fillMaxWidth().semantics { contentDescription = "Rổ tiếng" }
                     .background(Soft, ControlShape).border(2.5.dp, Ink, ControlShape).padding(9.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                (0 until maxOf(4, basket.size)).chunked(4).forEach { row ->
+                Text(
+                    if (complete) "Đã đủ $goal tiếng. Con có thể bấm Tiếp."
+                    else "Đã ghép ${basket.size}/$goal tiếng",
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelLarge
+                )
+                (0 until maxOf(goal, basket.size)).chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         row.forEach { index ->
                             val word = basket.getOrNull(index)
@@ -1055,7 +1095,7 @@ internal fun BuildGridExercise(
                 dimmed = !isReal || inBasket,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (builtWord != null && !inBasket) {
+                if (builtWord != null && builtWord in grid.real && builtWord !in basket) {
                     basket = ArrayList(basket).apply { add(builtWord) }
                     effect(Effect.DROP)
                     speak(builtWord)
@@ -1064,10 +1104,18 @@ internal fun BuildGridExercise(
         }
     ) {
         StimulusCard(builtWord ?: rhyme, size, singleWord = true)
-        if (isReal && builtWord != null) {
+        if (isReal) {
             SessionAudioButton("Nghe tiếng", onClick = { speak(builtWord) })
         } else if (builtWord != null) {
-            MayBubble("Thử đổi một phần nhé.", showMay = false)
+            val canKeepOnset = availableTones.any { option ->
+                val candidate = combineVietnameseWord(requireNotNull(onset), rhyme, option, grid.real)
+                candidate in grid.real && candidate !in basket
+            }
+            MayBubble(
+                if (canKeepOnset) "Tiếng này chưa có trong bài. Giữ âm đầu $onset và thử dấu khác nhé."
+                else "Tiếng này chưa có trong bài. Con thử âm đầu khác nhé.",
+                showMay = false
+            )
         }
     }
 }
@@ -1117,6 +1165,8 @@ internal fun EchoChoralExercise(
     instructions: Map<String, String>,
     size: TextSize,
     speak: (String) -> Unit,
+    playSegment: PathSpeechPlayback,
+    stopSpeech: () -> Unit,
     effect: (Effect) -> Unit,
     onComplete: (Observation, Int) -> Unit
 ) {
@@ -1140,10 +1190,9 @@ internal fun EchoChoralExercise(
             choralHighlight = -1
             choralPlaying = false
         } else if (choralPlaying) {
-            speak(fluency.chunks.joinToString(" "))
-            for (i in fluency.chunks.indices) {
-                choralHighlight = i
-                delay(950)
+            for ((index, chunk) in fluency.chunks.withIndex()) {
+                choralHighlight = index
+                if (!awaitPathSpeech(chunk, playSegment)) break
             }
             choralHighlight = -1
             choralPlaying = false
@@ -1185,11 +1234,12 @@ internal fun EchoChoralExercise(
                     }
                 }
                 2 -> SessionPrimaryButton(if (fluencyPass >= 2) "Thử đọc câu mới" else "Xong phần đọc") {
+                    choralPlaying = false
+                    stopSpeech()
                     if (fluencyPass >= 2) {
                         subPhase = 3
                     } else {
-                        effect(Effect.CORRECT)
-                        onComplete(Observation.YES, 3)
+                        onComplete(Observation.SKIP, 0)
                     }
                 }
                 else -> SessionPrimaryButton("Tiếp", enabled = chosenRubric > 0) {
@@ -1218,7 +1268,7 @@ internal fun EchoChoralExercise(
                 SessionAudioButton("Nghe từ mẫu") { speak(word) }
             }
             1, 2 -> {
-                val highlighted = if (subPhase == 1 || choralHighlight == -1) chunkIndex else choralHighlight
+                val highlighted = if (subPhase == 1) chunkIndex else choralHighlight
                 val passage = buildAnnotatedString {
                     fluency.chunks.forEachIndexed { index, chunk ->
                         if (index != 0) append(' ')

@@ -69,5 +69,17 @@ class PathSyncTest {
         assertEquals(first, second)
         assertNotEquals(first[0].clientId, first[1].clientId)
         assertEquals(1, first[0].upload()?.sessionIndex)
+        assertFalse(first[0].practiceOnly)
+    }
+
+    @Test
+    fun keepsPracticeInSessionHistoryWithoutUploadingItAsAnAssessment() {
+        val practice = result().copy(observation = Observation.SKIP, practiceOnly = true)
+        val raw = com.google.gson.Gson().toJson(PathState(results = listOf(practice)))
+        val restored = checkNotNull(PathStore.decode(raw)).results.single()
+
+        assertTrue(restored.practiceOnly)
+        assertNull(restored.upload())
+        assertEquals(Observation.HELP.name, result().upload()?.observation)
     }
 }

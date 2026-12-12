@@ -124,6 +124,7 @@ internal object PathEngine {
             step = cursor.step,
             stepProgress = cursor.stepProgress,
             activeReviewIds = cursor.activeReviewIds,
+            skippedTaskIndices = cursor.skippedTaskIndices,
             inserted = inserted,
             done = (local.done.map { remap(it, localPositions) } + remote.done.map { remap(it, remotePositions) }).distinct().sorted(),
             results = results,
@@ -324,19 +325,24 @@ internal object PathEngine {
             sessionIndex = nextIndex,
             stepProgress = 0,
             activeReviewIds = null,
+            skippedTaskIndices = emptyList(),
             strandLevel = newLevels
         )
         return nextState.copy(step = initialStepForSession(nextState, today))
     }
 
     fun selectPraiseKey(state: PathState, session: GeneratedSession): String? {
-        val recent = state.results.takeLast(12)
+        val results = state.results.filter { result ->
+            result.observation != Observation.SKIP && !result.practiceOnly &&
+                if (result.sessionBaseNumber != null && result.sessionInserted != null) {
+                    result.sessionBaseNumber == session.baseNumber && result.sessionInserted == session.isInserted
+                } else result.sessionIndex == session.index
+        }
         return when {
-            recent.any { it.transfer && it.observation == Observation.YES } -> "K01"
-            state.focus == FocusStrand.M2 && recent.any { it.strand == Strand.M2 } -> "K02"
-            session.mode == StoryMode.READ && recent.any { it.strand == Strand.M5 && it.observation == Observation.YES } -> "K03"
-            session.mode == StoryMode.LISTEN -> "K04"
-            recent.any { it.observation == Observation.HELP } -> "K05"
+            results.any { it.transfer && it.strand == Strand.M1 && it.observation == Observation.YES } -> "K01"
+            results.any { it.transfer && it.strand == Strand.M2 && it.observation == Observation.YES } -> "K02"
+            results.any { it.strand == Strand.M5 && it.observation == Observation.YES } -> "K03"
+            results.any { it.strand == Strand.M4 && it.observation == Observation.YES } -> "K04"
             else -> null
         }
     }

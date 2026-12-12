@@ -297,18 +297,24 @@ internal fun StoryListeningExercise(
     instruction: String?,
     size: TextSize,
     speak: (String) -> Unit,
+    playSegment: PathSpeechPlayback,
     onComplete: () -> Unit
 ) {
     ExerciseFrame(
         story.title, instruction, "Con nghe truyện nhé.",
         footer = { SessionPrimaryButton("Tiếp", onClick = onComplete) }
     ) {
-        ListeningPassage(story, size, speak)
+        ListeningPassage(story, size, speak, playSegment)
     }
 }
 
 @Composable
-private fun ListeningPassage(story: PathStory, size: TextSize, speak: (String) -> Unit) {
+private fun ListeningPassage(
+    story: PathStory,
+    size: TextSize,
+    speak: (String) -> Unit,
+    playSegment: PathSpeechPlayback
+) {
     var activeSentence by remember { mutableIntStateOf(-1) }
     var playing by remember { mutableStateOf(false) }
     val overlayOpen = LocalSessionPlaybackBlocked.current
@@ -317,10 +323,9 @@ private fun ListeningPassage(story: PathStory, size: TextSize, speak: (String) -
             activeSentence = -1
             playing = false
         } else if (playing) {
-            for (index in story.sentences.indices) {
+            for ((index, sentence) in story.sentences.withIndex()) {
                 activeSentence = index
-                speak(story.sentences[index])
-                delay(2400)
+                if (!awaitPathSpeech(sentence, playSegment)) break
             }
             activeSentence = -1
             playing = false
@@ -355,16 +360,24 @@ private fun PassageSentence(
     size: TextSize,
     color: Color,
     compact: Boolean = false,
+    evidence: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.fillMaxWidth().heightIn(min = if (compact) 36.dp else 48.dp).bookClickable(onClick = onClick)
+            .semantics { if (evidence) stateDescription = "Câu dẫn chứng" }
             .clip(shape).background(color).padding(horizontal = 5.dp, vertical = 3.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         Text(sentence, style = LearnText, fontSize = size.body * 1.05f, lineHeight = size.bodyLine * .86f)
     }
+}
+
+internal fun scoreStoryAnswer(correct: Boolean, previousMistakes: Int): Observation? = when {
+    correct -> if (previousMistakes == 0) Observation.YES else Observation.HELP
+    previousMistakes > 0 -> Observation.NO
+    else -> null
 }
 
 @Composable
@@ -377,31 +390,22 @@ internal fun StoryQuestionsExercise(
     instructions: Map<String, String>,
     size: TextSize,
     speak: (String) -> Unit,
+    listen: (String) -> Unit,
     effect: (Effect) -> Unit,
     review: Boolean = false,
     onComplete: (Observation, ExerciseMistake?) -> Unit
 ) {
     var listeningIntro by rememberSaveable(question.id) { mutableStateOf(mode == StoryMode.LISTEN && listenBeforeQuestion) }
-    var mistakes by rememberSaveable(question.id) { mutableIntStateOf(0) }
     var eliminated by rememberSaveable(question.id) { mutableStateOf(listOf<Int>()) }
-    var answerDone by rememberSaveable(question.id) { mutableStateOf(false) }
-    var finalObs by rememberSaveable(question.id) { mutableStateOf<Observation?>(null) }
-
-    val requiresEvidenceTap = mode == StoryMode.READ
-    var evidenceTapped by rememberSaveable(question.id) { mutableStateOf(false) }
-    var evidenceHintShown by rememberSaveable(question.id) { mutableStateOf(false) }
+    var result by rememberSaveable(question.id) { mutableStateOf<Observation?>(null) }
+    val answerDone = result != null
+    val evidenceSentence = story.sentences.getOrNull(question.evidence)
 
     val reportSample = LocalPetSample.current
-    val sample = if (listeningIntro) story.sentences.joinToString(" ")
-    else question.prompt
+    val sample = if (listeningIntro) story.sentences.joinToString(" ") else question.prompt
     SideEffect { reportSample(sample) }
 
-    val title = when {
-        review -> "Ôn câu hỏi truyện"
-        mode == StoryMode.READ -> "Tìm câu trong truyện"
-        else -> "Câu hỏi truyện"
-    }
-
+    val title = if (review) "Ôn câu hỏi truyện" else "Câu hỏi truyện"
     if (listeningIntro) {
         ExerciseFrame(
             title, instructions["H12"], "Con nghe truyện trước nhé.",
@@ -409,32 +413,28 @@ internal fun StoryQuestionsExercise(
         ) {
             StoryIllustration(story, 168.dp)
             Text(story.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-            SessionSpeaker("Nghe truyện", large = true, primary = false) { speak(story.sentences.joinToString(" ")) }
+            SessionSpeaker("Nghe truyện", large = true, primary = false) { listen(story.sentences.joinToString(" ")) }
         }
         return
     }
 
-    val awaitingEvidence = requiresEvidenceTap && answerDone && !evidenceTapped
-    val currentInstruction = when {
-        awaitingEvidence -> instructions["H13"]
-        mistakes == 1 && !answerDone -> instructions["H14"]
-        else -> null
-    }
+    val retrying = !answerDone && eliminated.isNotEmpty()
+    val hint = if (answerDone) "Bấm Tiếp để sang bước sau." else "Con chọn câu trả lời."
     val spokenQuestion = (listOf(question.prompt) + question.options).joinToString(". ")
-    val hasResult = answerDone && (!requiresEvidenceTap || evidenceTapped)
     val mistake = eliminated.firstOrNull()?.let {
         ExerciseMistake("story", question.options[question.answer], question.options[it])
     }
 
     ExerciseFrame(
-        title, currentInstruction, if (awaitingEvidence) "Chạm câu có đáp án." else "Con chọn câu trả lời.",
+        title, instructions["H14"].takeIf { retrying }, hint,
         footer = {
-            when {
-                hasResult && finalObs == Observation.NO ->
-                    ExerciseFeedback(false, "Mây nhắc con nhé.") { onComplete(finalObs ?: Observation.YES, mistake) }
-                hasResult -> ExerciseFeedback(correct = true) { onComplete(finalObs ?: Observation.YES, mistake) }
-                !answerDone && mistakes > 0 -> ExerciseFeedback(false, "Thử lại nhé, con.")
-                requiresEvidenceTap -> SessionPrimaryButton("Tiếp", enabled = false) {}
+            val answer = result
+            if (answer != null) {
+                ExerciseFeedback(correct = answer != Observation.NO, message = "Mây nhắc con nhé.") {
+                    onComplete(answer, mistake)
+                }
+            } else if (retrying) {
+                ExerciseFeedback(false, "Thử lại nhé, con.")
             }
         },
         bottom = {
@@ -462,57 +462,37 @@ internal fun StoryQuestionsExercise(
                                 dimmed = index in eliminated,
                                 modifier = Modifier.weight(1f).fillMaxHeight()
                             ) {
-                                if (index == question.answer) {
+                                if (result != null || index in eliminated) return@PathActionBtn
+                                val correct = index == question.answer
+                                result = scoreStoryAnswer(correct, eliminated.size)
+                                if (correct) {
                                     effect(Effect.CORRECT)
-                                    answerDone = true
-                                    finalObs = if (mistakes == 0) Observation.YES else Observation.HELP
                                 } else {
-                                    mistakes++
-                                    effect(Effect.RETRY)
                                     eliminated = eliminated + index
-                                    if (mistakes == 1) {
-                                        speak(story.sentences[question.evidence])
-                                    } else {
-                                        answerDone = true
-                                        finalObs = Observation.NO
-                                        speak(question.explain)
-                                    }
+                                    effect(Effect.RETRY)
+                                    speak(if (result == null) evidenceSentence ?: question.explain else question.explain)
                                 }
                             }
                         }
                     }
                 }
             }
-            if (awaitingEvidence) {
-                MayBubble(if (evidenceHintShown) "Con tìm câu khác nhé." else "Chạm câu cho biết đáp án.", showMay = false)
-            }
-            if (hasResult && finalObs == Observation.NO) MayBubble(question.explain, showMay = false)
         }
     ) {
         if (mode == StoryMode.READ) {
             if (focus == FocusStrand.M1) {
-                SessionAudioButton("Nghe cả bài") { speak(story.sentences.joinToString(" ")) }
+                SessionAudioButton("Nghe cả bài") { listen(story.sentences.joinToString(" ")) }
             }
             StoryPassageCard {
                 story.sentences.forEachIndexed { index, sentence ->
-                    val isEvidenceTarget = index == question.evidence
+                    val evidenceShown = index == question.evidence && (answerDone || retrying)
                     val color = when {
-                        isEvidenceTarget && evidenceTapped -> GrnBg
-                        isEvidenceTarget && mistakes >= 1 -> Yel
-                        else -> Card
+                        !evidenceShown -> Card
+                        result == Observation.YES || result == Observation.HELP -> GrnBg
+                        else -> Yel
                     }
-                    PassageSentence(sentence, size, color, compact = true) {
-                        if (awaitingEvidence) {
-                            if (isEvidenceTarget) {
-                                effect(Effect.CORRECT)
-                                evidenceTapped = true
-                            } else {
-                                effect(Effect.RETRY)
-                                evidenceHintShown = true
-                            }
-                        } else {
-                            speak(sentence)
-                        }
+                    PassageSentence(sentence, size, color, compact = true, evidence = evidenceShown) {
+                        listen(sentence)
                     }
                 }
             }
@@ -521,16 +501,16 @@ internal fun StoryQuestionsExercise(
                     question.prompt, Modifier.weight(1f), style = LearnText,
                     fontSize = size.prompt, lineHeight = size.promptLine
                 )
-                SessionSpeaker("Nghe câu hỏi") { speak(spokenQuestion) }
+                SessionSpeaker("Nghe câu hỏi") { listen(spokenQuestion) }
             }
         } else {
             StoryIllustration(story, 90.dp)
-            SessionAudioButton("Nghe câu hỏi") { speak(spokenQuestion) }
-            if (mistakes > 0 && !answerDone) {
-                val sentence = story.sentences[question.evidence]
-                StimulusCard(sentence, size)
+            SessionAudioButton("Nghe câu hỏi") { listen(spokenQuestion) }
+            if (retrying && evidenceSentence != null) {
+                StimulusCard(evidenceSentence, size)
             }
         }
+        if (result == Observation.NO) MayBubble(question.explain, showMay = false)
     }
 }
 

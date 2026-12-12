@@ -14,8 +14,16 @@ internal class PathSync(private val context: Context, private val api: LearningA
     private val gson = Gson()
     private val contentVersion = pkg.version.toString()
 
+    suspend fun flushReset(profileId: String, scope: String): Boolean {
+        val resetId = PathStore.readForSync(context, scope).second.resetId ?: return false
+        api.resetProgress(profileId)
+        update(scope, allowPendingReset = true) { state, metadata -> state to metadata.completeReset(resetId) }
+        return true
+    }
+
     suspend fun download(profileId: String, scope: String) {
         val (state, metadata) = PathStore.readForSync(context, scope)
+        if (metadata.resetId != null) return
         val cleanBeforeDownload = if (metadata.dirty) null else state ?: PathStore.load(context, scope)
         val response = api.pathState(profileId)
         if (!response.isSuccessful) throw HttpException(response)
@@ -26,7 +34,7 @@ internal class PathSync(private val context: Context, private val api: LearningA
     suspend fun uploadState(profileId: String, scope: String): Boolean {
         repeat(3) {
             val (state, metadata) = PathStore.readForSync(context, scope)
-            if (state == null || !metadata.dirty) return false
+            if (state == null || !metadata.dirty || metadata.resetId != null) return false
             val prepared = state.copy(results = state.results.map { PathEngine.describeResult(pkg, it) })
             val remote = try {
                 api.savePathState(profileId, PathStateInput(snapshotJson(prepared), contentVersion, metadata.serverVersion))
@@ -53,9 +61,10 @@ internal class PathSync(private val context: Context, private val api: LearningA
 
     suspend fun uploadResults(profileId: String, scope: String): Boolean {
         val (state, metadata) = PathStore.readForSync(context, scope)
-        if (metadata.results.isEmpty()) return false
+        if (metadata.results.isEmpty() || metadata.resetId != null) return false
         val results = state?.results.orEmpty().associateBy { it.clientId }
         for (batch in metadata.results.chunked(200)) {
+            if (PathStore.readForSync(context, scope).second.resetId != null) return false
             val uploads = batch.map { payload ->
                 results[payload.clientId]?.let { PathEngine.describeResult(pkg, it).upload() } ?: payload
             }
@@ -105,9 +114,14 @@ internal class PathSync(private val context: Context, private val api: LearningA
         }
     }
 
-    private fun update(scope: String, transform: (PathState?, PathStore.SavedPath) -> Pair<PathState?, PathStore.SavedPath>) {
+    private fun update(
+        scope: String,
+        allowPendingReset: Boolean = false,
+        transform: (PathState?, PathStore.SavedPath) -> Pair<PathState?, PathStore.SavedPath>
+    ) {
         do {
             val (state, metadata) = PathStore.readForSync(context, scope)
+            if (metadata.resetId != null && !allowPendingReset) return
             val (next, updated) = transform(state, metadata)
             if (state == next && metadata == updated) return
         } while (!PathStore.applySync(context, scope, metadata, next, updated))

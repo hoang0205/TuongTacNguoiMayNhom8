@@ -148,6 +148,17 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
                 }
                 for ((id, storageKey) in scopes) {
                     if (id == current && storageKey != drawnPathScope) continue
+                    val resetApplied = withContext(Dispatchers.IO) {
+                        optionalRequest { sync.flushReset(id, storageKey) } == true
+                    }
+                    val resetStillPending = withContext(Dispatchers.IO) {
+                        PathStore.readForSync(context, storageKey).second.resetId != null
+                    }
+                    if (resetStillPending) continue
+                    if (resetApplied && profile?.id == id) {
+                        progress = optionalRequest { client.progress(id) }
+                        pathSummaryRevision++
+                    }
                     val downloadNeeded = id == current && (downloaded != id || pathDownloadAttempt.value != storageKey)
                     if (downloadNeeded && pathDownloadAttempt.value == storageKey) pathDownloadAttempt.value = null
                     val downloadedNow = downloadNeeded && withContext(Dispatchers.IO) {
@@ -474,17 +485,6 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         val updated = api!!.renameMe(RenameInput(displayName.trim()))
         account = updated
         onSuccess()
-    }
-    internal fun resetServerProgress(onDone: () -> Unit = {}) = run {
-        val selected = profile ?: return@run
-        if (!adultUnlocked() || account?.role != "PARENT") {
-            error = "Hãy mở lại mục Người lớn để tiếp tục."
-            return@run
-        }
-        optionalRequest { api!!.resetProgress(selected.id) }
-        progress = optionalRequest { api!!.progress(selected.id) }
-        pathSummaryRevision++
-        onDone()
     }
     internal fun resetSettingsToDefaults(onDone: () -> Unit = {}) = run {
         val selected = profile ?: return@run

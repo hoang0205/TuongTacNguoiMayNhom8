@@ -74,6 +74,12 @@ internal data class Evidence(val independent: Int, val observed: Int, val assist
     val consistent get() = observed == 2 && independent == 2
 }
 
+internal fun scoreAssessmentChoice(selected: Int, answer: Int, supported: Boolean): Observation = when {
+    selected != answer -> Observation.NO
+    supported -> Observation.HELP
+    else -> Observation.YES
+}
+
 internal fun evidence(results: List<Observation>, skill: Skill): Evidence {
     val observed = results.filterIndexed { index, _ -> index % Skill.entries.size == skill.ordinal }
         .filter { it != Observation.SKIP }

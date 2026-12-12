@@ -24,9 +24,9 @@
   },
   "praise": {
     "K01": "Con đã tự đọc được tiếng mới.",
-    "K02": "Con đã đọc lại câu khó thêm một lần.",
-    "K03": "Con đã tìm đúng câu trong bài.",
-    "K04": "Con đã nghe rất kỹ.",
+    "K02": "Con đã tự đọc được câu mới theo cụm.",
+    "K03": "Con đã trả lời đúng câu hỏi về bài đọc.",
+    "K04": "Con đã trả lời đúng câu hỏi về đoạn nghe.",
     "K05": "Con đã thử lại sau khi sai."
   },
   "units": [
@@ -145,12 +145,15 @@
           "can",
           "cán",
           "cạn",
+          "càn",
+          "cản",
           "đan",
           "đàn",
           "đạn",
           "tan",
           "tàn",
-          "tán"
+          "tán",
+          "tản"
         ]
       }
     },
@@ -380,6 +383,7 @@
           "khom",
           "khòm",
           "khóm",
+          "hõm",
           "tóm",
           "tõm"
         ]
@@ -491,6 +495,7 @@
           "cọp",
           "góp",
           "họp",
+          "hóp",
           "móp",
           "mọp"
         ]

@@ -47,11 +47,16 @@ internal data class PathState(
     val strandLevel: Map<Strand, Int> = Strand.entries.associateWith { 1 },
     val shortenSession: Boolean = false,
     val activeReviewIds: List<String>? = null,
-    val completionsByDay: Map<Long, Int>? = null
+    val completionsByDay: Map<Long, Int>? = null,
+    val skippedTaskIndices: List<Int> = emptyList()
 ) {
     val stars: Int
         get() = done.distinct().size * 3
 }
+
+internal fun PathState.canSkipSessionTask(index: Int, taskCount: Int): Boolean =
+    index in 0 until taskCount &&
+        (index < taskCount - 1 || (0 until index).any { it !in skippedTaskIndices })
 
 internal data class ItemResult(
     val itemId: String,
@@ -66,12 +71,14 @@ internal data class ItemResult(
     val sessionInserted: Boolean? = null,
     val clientId: String = UUID.randomUUID().toString(),
     val errorType: PathErrorType? = null,
-    val example: String? = null
+    val example: String? = null,
+    // Practice visits are shown in session details and excluded from assessed results.
+    val practiceOnly: Boolean = false
 ) {
     fun upload(): PathResultInput? {
         val index = sessionIndex ?: return null
         val recordedStep = step ?: return null
-        if (observation == Observation.SKIP || recordedStep == SessionStep.FINISH) return null
+        if (practiceOnly || observation == Observation.SKIP || recordedStep == SessionStep.FINISH) return null
         return PathResultInput(clientId, itemId, index, recordedStep.name, strand.name, observation.name,
             transfer, day, errorType, example?.take(160), fluencyScore,
             sessionBaseNumber.takeIf { sessionInserted != null }, sessionInserted.takeIf { sessionBaseNumber != null })
@@ -115,8 +122,20 @@ internal object PathStore {
         val updatedAt: String? = null,
         val serverVersion: Int? = null,
         val dirty: Boolean = false,
-        val results: List<PathResultInput> = emptyList()
-    )
+        val results: List<PathResultInput> = emptyList(),
+        val resetId: String? = null
+    ) {
+        fun pendingReset(id: String, time: String): SavedPath = copy(
+            revision = id,
+            updatedAt = time,
+            dirty = true,
+            results = emptyList(),
+            resetId = id
+        )
+
+        fun completeReset(id: String): SavedPath =
+            if (resetId == id) copy(serverVersion = null, resetId = null) else this
+    }
 
     private val localWrites = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val writes = localWrites.asSharedFlow()
@@ -218,10 +237,15 @@ internal object PathStore {
         edit.apply()
     }
 
+    @Synchronized
     fun clear(context: Context, scope: String): PathState {
         val initialFocus = placementFocus(context, scope) ?: FocusStrand.M1
-        val fresh = PathState(focus = initialFocus, shortenSession = load(context, scope).shortenSession)
-        return fresh.copy(step = PathEngine.initialStepForSession(fresh))
-            .also { save(context, scope, it) }
+        val (previous, metadata) = readForSync(context, scope)
+        val fresh = PathState(focus = initialFocus, shortenSession = previous?.shortenSession ?: false)
+        val reset = fresh.copy(step = PathEngine.initialStepForSession(fresh))
+        val id = UUID.randomUUID().toString()
+        store(context, scope, reset, metadata.pendingReset(id, java.time.Instant.now().toString()))
+        localWrites.tryEmit(Unit)
+        return reset
     }
 }

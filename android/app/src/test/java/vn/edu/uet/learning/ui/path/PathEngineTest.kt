@@ -1,8 +1,10 @@
 package vn.edu.uet.learning.ui.path
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import vn.edu.uet.learning.ui.Observation
+import vn.edu.uet.learning.ui.scoreAssessmentChoice
 import java.io.File
 
 class PathEngineTest {
@@ -277,6 +279,30 @@ class PathEngineTest {
     }
 
     @Test
+    fun correctlyAnsweringWhereLanMetNamIsReadyToRecordBeforeTheNextQuestion() {
+        val pkg = loadPackage()
+        val state = PathState(focus = FocusStrand.M5)
+        val session = PathEngine.buildSessions(pkg, state).first {
+            it.mode == StoryMode.READ && it.storyId == "chiec-o"
+        }
+        val tasks = buildSessionTasks(pkg, state, session).filterIsInstance<SessionTask.StoryQuestionTask>()
+        val index = tasks.indexOfFirst { it.question.id == "chiec-o.p2" }
+        val task = tasks[index]
+
+        assertEquals(StoryMode.READ, task.effectiveMode)
+        assertEquals("Trước cổng trường", task.question.options[task.question.answer])
+        assertEquals(Observation.YES, scoreStoryAnswer(correct = true, previousMistakes = 0))
+        assertEquals("chiec-o.p3", tasks[index + 1].question.id)
+    }
+
+    @Test
+    fun storyQuestionKeepsTheRetryAndAssistedScores() {
+        assertNull(scoreStoryAnswer(correct = false, previousMistakes = 0))
+        assertEquals(Observation.HELP, scoreStoryAnswer(correct = true, previousMistakes = 1))
+        assertEquals(Observation.NO, scoreStoryAnswer(correct = false, previousMistakes = 1))
+    }
+
+    @Test
     fun keepsReviewOrderAfterAnItemIsRescheduled() {
         val pkg = loadPackage()
         val story = pkg.stories.first()
@@ -288,17 +314,95 @@ class PathEngineTest {
         val session = PathEngine.buildSessions(pkg, state).first()
         val task = buildSessionTasks(pkg, state, session).filterIsInstance<SessionTask.ReviewQuestion>().first()
         assertEquals(originalIds.first(), task.sourceItemId)
-        assertEquals(story.readQuestions.first().id, task.question.id)
-        assertEquals(StoryMode.READ, task.mode)
+        assertEquals(story.listenQuestions.first().id, task.question.id)
+        assertEquals(StoryMode.LISTEN, task.mode)
 
         val reviewed = PathEngine.recordResult(
-            state, ItemResult(task.sourceItemId, Strand.M5, Observation.YES, false, 100L),
+            state, ItemResult(task.sourceItemId, Strand.M4, Observation.YES, false, 100L),
             isReviewStep = true
         )
         val resumed = buildSessionTasks(pkg, reviewed, session)
             .filterIsInstance<SessionTask.ReviewQuestion>()
         assertEquals(originalIds, resumed.map { it.sourceItemId })
         assertEquals(103L, reviewed.reviewQueue.first().dueDay)
+    }
+
+    @Test
+    fun requiresAtLeastOneCompletedTaskBeforeSkippingTheLastTask() {
+        val state = PathState(skippedTaskIndices = listOf(0, 1))
+        assertTrue(state.canSkipSessionTask(1, 3))
+        assertFalse(state.canSkipSessionTask(2, 3))
+        assertTrue(state.copy(skippedTaskIndices = listOf(0)).canSkipSessionTask(2, 3))
+        assertFalse(PathState().canSkipSessionTask(0, 1))
+    }
+
+    @Test
+    fun praisesOnlyAnswersFromTheSessionJustCompleted() {
+        val pkg = loadPackage()
+        val session = PathEngine.buildSessions(pkg, PathState())[1]
+        val older = ItemResult("old", Strand.M1, Observation.YES, transfer = true, day = 20L, sessionIndex = 0)
+        val current = ItemResult("current", Strand.M5, Observation.YES, transfer = false, day = 20L, sessionIndex = 1)
+        assertNull(PathEngine.selectPraiseKey(PathState(results = listOf(older)), session))
+        assertEquals("K03", PathEngine.selectPraiseKey(PathState(results = listOf(older, current)), session))
+    }
+
+    @Test
+    fun supportDoesNotTurnAnIncorrectPlacementAnswerIntoAnAssistedSuccess() {
+        assertEquals(Observation.NO, scoreAssessmentChoice(selected = 1, answer = 0, supported = true))
+        assertEquals(Observation.HELP, scoreAssessmentChoice(selected = 0, answer = 0, supported = true))
+        assertEquals(Observation.YES, scoreAssessmentChoice(selected = 0, answer = 0, supported = false))
+    }
+
+    @Test
+    fun tappingTheSixthCircleCountsOnlyOneSyllable() {
+        val selected = toggleSyllableCircle(emptyList(), 5)
+        assertEquals(listOf(5), selected)
+        assertEquals(listOf(5, 2), toggleSyllableCircle(selected, 2))
+        assertTrue(toggleSyllableCircle(selected, 5).isEmpty())
+    }
+
+    @Test
+    fun theAtChainTargetsCatAfterCaWithOnlyTheRhymeChanged() {
+        val unit = loadPackage().unit("at")
+        assertEquals(listOf("ca", "cá", "cát"), unit.chain.steps.take(3))
+        assertEquals(DecomposedSyllable("c", "a", "sắc"), decomposeVietnameseSyllable(unit.chain.steps[1]))
+        assertEquals(DecomposedSyllable("c", "at", "sắc"), decomposeVietnameseSyllable(unit.chain.steps[2]))
+    }
+
+    @Test
+    fun wordGridsAcceptTheValidMissingWords() {
+        val pkg = loadPackage()
+        for ((rhyme, onset, tone, expected) in listOf(
+            listOf("an", "c", "hỏi", "cản"), listOf("an", "t", "hỏi", "tản"),
+            listOf("om", "h", "ngã", "hõm"), listOf("op", "h", "sắc", "hóp")
+        )) {
+            val grid = pkg.unit(rhyme).grid
+            assertTrue(onset in grid.onsets && tone in grid.tones)
+            assertEquals(expected, combineVietnameseWord(onset, rhyme, tone, grid.real))
+        }
+    }
+
+    @Test
+    fun playbackOnlyAdvancesAfterTheAudioReportsCompletion() = runBlocking {
+        assertTrue(awaitPathSpeech("cát") { _, complete -> complete(true); true })
+        assertFalse(awaitPathSpeech("cát") { _, complete -> complete(false); true })
+        assertFalse(awaitPathSpeech("cát") { _, _ -> false })
+    }
+
+    @Test
+    fun resetsDiscardOldUploadsAndKeepNewerResetPending() {
+        val old = ItemResult("old", Strand.M1, Observation.YES, false, 10L, sessionIndex = 0, step = SessionStep.FOCUS)
+        val metadata = PathStore.SavedPath(serverVersion = 5, results = listOf(requireNotNull(old.upload())))
+        val pending = metadata.pendingReset("reset-1", "time")
+        assertTrue(pending.results.isEmpty())
+        assertTrue(pending.dirty)
+        val newer = pending.pendingReset("reset-2", "later")
+        assertEquals("reset-2", newer.completeReset("reset-1").resetId)
+        val newResult = requireNotNull(old.copy(itemId = "new").upload())
+        val resetDone = newer.copy(results = listOf(newResult)).completeReset("reset-2")
+        assertNull(resetDone.resetId)
+        assertNull(resetDone.serverVersion)
+        assertEquals(listOf(newResult), resetDone.results)
     }
 
     @Test

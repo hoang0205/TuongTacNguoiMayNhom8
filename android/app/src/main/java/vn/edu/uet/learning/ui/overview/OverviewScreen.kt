@@ -51,6 +51,7 @@ internal fun OverviewScreen(
     learnerName: String,
     onPath: () -> Unit,
     onStartSession: () -> Unit,
+    onReadTogether: () -> Unit,
     showStatus: Boolean,
     status: @Composable ColumnScope.() -> Unit
 ) {
@@ -86,6 +87,22 @@ internal fun OverviewScreen(
                                 onAction = if (ready && current != null) onStartSession else onPath
                             )
                         }
+                    }
+                }
+            }
+            item(key = "family-reading") {
+                InkCard(OverviewContent, onClick = onReadTogether) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LineIcon(Mark.BOOK, Modifier.size(24.dp), OrgDark)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SummaryTitle("Đọc cùng con")
+                            Text("Ba bài đọc để con và bố mẹ cùng trò chuyện.", color = Muted,
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        LineIcon(Mark.ARROW, Modifier.size(20.dp), Ink)
                     }
                 }
             }

@@ -29,7 +29,8 @@ internal data class AdultResult(
     val step: SessionStep?,
     val title: String,
     val sample: String?,
-    val topic: PracticeTopic
+    val topic: PracticeTopic,
+    val practiceOnly: Boolean = false
 )
 
 private data class ExerciseInfo(
@@ -100,7 +101,7 @@ internal fun adultResultsBySession(
             Strand.M5 -> PracticeTopic.COMPREHENSION
         }
         sessionIndex to AdultResult(result.observation, result.day, step, info?.title ?: result.strand.title,
-            (result.example ?: info?.sample)?.replace('\u00b7', ','), topic)
+            (result.example ?: info?.sample)?.replace('\u00b7', ','), topic, result.practiceOnly)
     }.groupBy({ it.first }, { it.second })
 }
 

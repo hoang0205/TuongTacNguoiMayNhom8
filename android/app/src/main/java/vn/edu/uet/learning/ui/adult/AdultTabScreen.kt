@@ -158,7 +158,7 @@ internal fun AdultTabScreen(
                             DeleteProgressScreen(name, onBack = backToSettings) {
                                 requireAdult {
                                     state = PathStore.clear(context, scope)
-                                    vm.resetServerProgress()
+                                    vm.startPathSync(scope)
                                     onPathSessionReset()
                                     pageState.removeState(AdultDestination.OVERVIEW.name)
                                     backToSettings()
@@ -178,7 +178,7 @@ internal fun AdultTabScreen(
                             },
                             onFocusSelected = { focus ->
                                 hasPlacement = true
-                                val updated = state.copy(focus = focusToStrand(focus), stepProgress = 0, activeReviewIds = null)
+                                val updated = state.copy(focus = focusToStrand(focus), stepProgress = 0, activeReviewIds = null, skippedTaskIndices = emptyList())
                                 updateState(updated.copy(step = PathEngine.initialStepForSession(updated)))
                                 onPathSessionReset()
                                 pageState.removeState(destination.name)

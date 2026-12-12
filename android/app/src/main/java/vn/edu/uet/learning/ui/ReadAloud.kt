@@ -46,10 +46,11 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     private val main = Handler(Looper.getMainLooper())
     private var utterance = 0L
     private var pendingUtterance: String? = null
-    private var onUtteranceDone: (() -> Unit)? = null
+    private var onUtteranceDone: ((Boolean) -> Unit)? = null
     private var reading = false
     private var queuedMay: (() -> Unit)? = null
     private var onFinished: (() -> Unit)? = null
+    private var onCompletion: ((Boolean) -> Unit)? = null
     private var phoneReady by mutableStateOf(false)
     val voiceOptions: List<Pair<String?, String>>
         get() = listOf(null to "Tiếng Việt mặc định", RECORDED_VOICE to "Quỳnh Anh") +
@@ -105,18 +106,18 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         engine.setAudioAttributes(attributes)
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) = complete(utteranceId)
+            override fun onDone(utteranceId: String?) = complete(utteranceId, true)
             @Deprecated("Deprecated by Android")
-            override fun onError(utteranceId: String?) = complete(utteranceId)
-            override fun onError(utteranceId: String?, errorCode: Int) = complete(utteranceId)
+            override fun onError(utteranceId: String?) = complete(utteranceId, false)
+            override fun onError(utteranceId: String?, errorCode: Int) = complete(utteranceId, false)
 
-            private fun complete(id: String?) {
+            private fun complete(id: String?, completed: Boolean) {
                 main.post {
                     if (id != null && id == pendingUtterance) {
                         pendingUtterance = null
                         val done = onUtteranceDone
                         onUtteranceDone = null
-                        done?.invoke()
+                        done?.invoke(completed)
                     }
                 }
             }
@@ -132,6 +133,9 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
             else listOf(SpeechClip(segments.joinToString(". ")))
         return playClips(clips, rate, voice, lesson = true)
     }
+
+    fun speakSegment(text: String, rate: Float, voice: String?, onCompletion: (Boolean) -> Unit): Boolean =
+        playClips(listOf(lessonClip(text, voice)), rate, voice, lesson = true, onCompletion = onCompletion)
 
     fun lessonClip(text: String, voice: String?): SpeechClip {
         val name = "${segmentKey(text)}.ogg"
@@ -150,16 +154,18 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         voice: String?,
         lesson: Boolean,
         onPlayback: ((Boolean) -> Unit)? = null,
-        interruptLesson: Boolean = false
+        interruptLesson: Boolean = false,
+        onCompletion: ((Boolean) -> Unit)? = null
     ): Boolean {
         if (clips.isEmpty()) return false
         if (!lesson && reading && !interruptLesson) {
-            queuedMay = { playClips(clips, rate, voice, lesson = false, onPlayback = onPlayback) }
+            queuedMay = { playClips(clips, rate, voice, lesson = false, onPlayback = onPlayback, onCompletion = onCompletion) }
             return true
         }
         stop()
         reading = lesson
         onFinished = onPlayback?.let { callback -> { callback(false) } }
+        this.onCompletion = onCompletion
         return playNext(clips, 0, rate, voice).also { started ->
             if (started) onPlayback?.invoke(true)
         }
@@ -167,11 +173,14 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
 
     private fun playNext(clips: List<SpeechClip>, index: Int, rate: Float, voice: String?): Boolean {
         if (index >= clips.size) {
-            finish()
+            finish(completed = true)
             return false
         }
         val clip = clips[index]
         val advance: () -> Unit = { playNext(clips, index + 1, rate, voice) }
+        val onSpeechFinished: (Boolean) -> Unit = { completed ->
+            if (completed || onCompletion == null) advance() else finish(completed = false)
+        }
         if (clip.asset != null) {
             val next = MediaPlayer()
             try {
@@ -188,7 +197,7 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
                     if (player === failed) {
                         player = null
                         failed.release()
-                        if (!speakOnDevice(clip.text, rate, voice, advance)) advance()
+                        if (!speakOnDevice(clip.text, rate, voice, onSpeechFinished)) onSpeechFinished(false)
                     }
                     true
                 }
@@ -201,11 +210,13 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
                 next.release()
             }
         }
-        if (speakOnDevice(clip.text, rate, voice, advance)) return true
-        return playNext(clips, index + 1, rate, voice)
+        if (speakOnDevice(clip.text, rate, voice, onSpeechFinished)) return true
+        if (onCompletion == null) return playNext(clips, index + 1, rate, voice)
+        finish(completed = false)
+        return false
     }
 
-    private fun speakOnDevice(text: String, rate: Float, voice: String?, done: () -> Unit): Boolean {
+    private fun speakOnDevice(text: String, rate: Float, voice: String?, done: (Boolean) -> Unit): Boolean {
         if (!phoneReady) return false
         engine.setLanguage(vietnamese)
         deviceVoice(voice)?.let { engine.voice = it }
@@ -217,13 +228,16 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         return true
     }
 
-    private fun finish() {
+    private fun finish(completed: Boolean) {
         reading = false
         val done = onFinished
+        val completion = onCompletion
         val next = queuedMay
         onFinished = null
+        onCompletion = null
         queuedMay = null
         done?.invoke()
+        completion?.invoke(completed)
         next?.invoke()
     }
 
@@ -243,7 +257,7 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         pendingUtterance = null
         onUtteranceDone = null
         engine.stop()
-        finish()
+        finish(completed = false)
     }
 
     fun shutdown() {
