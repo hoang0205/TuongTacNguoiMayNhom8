@@ -2,6 +2,7 @@ package vn.edu.uet.learning.ui.games
 
 import com.google.gson.Gson
 import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import java.io.Reader
 import java.text.Normalizer
@@ -22,13 +23,49 @@ internal data class PronunciationSample(
     @SerializedName("label_status") val labelStatus: String
 )
 
+internal const val MAX_REVIEW_WORDS = 2
+
+internal data class PronunciationReviewPrompt(
+    val sample: PronunciationSample,
+    val sentence: String,
+    val highlight: IntRange
+) {
+    fun matches(alternatives: List<String>): Boolean =
+        matchesPronunciation(sample.text, alternatives) || matchesPronunciation(sentence, alternatives)
+}
+
+internal fun toggleReviewWord(selected: List<String>, id: String): List<String> = when {
+    id in selected -> selected - id
+    selected.size < MAX_REVIEW_WORDS -> selected + id
+    else -> selected
+}
+
 internal object PronunciationDataset {
     const val ASSET_PATH = "games/vietnamese_pronunciation_200.json"
+    const val REVIEW_ASSET_PATH = "games/non_la_review_contexts.json"
     private const val ROUND_SIZE = 5
 
     fun parse(reader: Reader): List<PronunciationSample> =
         Gson().fromJson(reader, Array<PronunciationSample>::class.java)?.toList()
             ?: throw JsonParseException("Bộ từ luyện đọc bị thiếu nội dung.")
+
+    fun parseReviewContexts(reader: Reader): Map<String, String> {
+        val json = JsonParser.parseReader(reader)
+        if (!json.isJsonObject) throw JsonParseException("Thiếu câu luyện lại.")
+        return json.asJsonObject.entrySet().associate { (id, value) ->
+            if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) {
+                throw JsonParseException("Câu luyện lại không hợp lệ: $id")
+            }
+            id to value.asString
+        }
+    }
+
+    fun reviewPrompt(sample: PronunciationSample, sentence: String): PronunciationReviewPrompt? {
+        val target = Regex.escape(sample.text)
+        val matches = Regex("(?<![\\p{L}\\p{M}])$target(?![\\p{L}\\p{M}])", RegexOption.IGNORE_CASE)
+            .findAll(sentence).toList()
+        return matches.singleOrNull()?.let { PronunciationReviewPrompt(sample, sentence, it.range) }
+    }
 
     fun round(
         samples: List<PronunciationSample>,

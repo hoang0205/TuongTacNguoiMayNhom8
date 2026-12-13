@@ -15,6 +15,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +56,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -63,6 +68,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.gson.JsonParseException
 import java.io.IOException
+import java.io.Reader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -94,31 +100,43 @@ import kotlin.random.Random
 private val ModeOptions = PronunciationMode.entries.map { it to it.label }
 private val FeedbackShape = RoundedCornerShape(12.dp)
 
+private data class NonLaContent(
+    val samples: List<PronunciationSample>,
+    val reviewContexts: Map<String, String>
+)
+
+private fun <T> readGameAsset(context: Context, path: String, parse: (Reader) -> T): T? = try {
+    context.assets.open(path).bufferedReader().use(parse)
+} catch (_: IOException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
+} catch (_: JsonParseException) {
+    null
+}
+
 @Composable
 internal fun NonLaGameScreen(
     scope: String,
     active: Boolean,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier,
     readingSize: TextSize = TextSize.MEDIUM
 ) {
     val context = LocalContext.current.applicationContext
-    val samples by produceState<List<PronunciationSample>?>(null, context) {
+    val scroll = rememberScrollState()
+    val content by produceState<NonLaContent?>(null, context) {
         value = withContext(Dispatchers.IO) {
-            try {
-                context.assets.open(PronunciationDataset.ASSET_PATH).bufferedReader()
-                    .use(PronunciationDataset::parse)
-            } catch (_: IOException) {
-                emptyList()
-            } catch (_: IllegalArgumentException) {
-                emptyList()
-            } catch (_: JsonParseException) {
-                emptyList()
-            }
+            val samples = readGameAsset(context, PronunciationDataset.ASSET_PATH, PronunciationDataset::parse)
+            val reviewContexts = readGameAsset(
+                context, PronunciationDataset.REVIEW_ASSET_PATH, PronunciationDataset::parseReviewContexts
+            )
+            NonLaContent(samples.orEmpty(), reviewContexts.orEmpty())
         }
     }
 
     Column(
-        modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState())
+        modifier.fillMaxSize().background(Paper).verticalScroll(scroll)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -131,11 +149,11 @@ internal fun NonLaGameScreen(
             )
             Text("Đọc theo nhịp của con để đưa nón lá qua từng bờ ruộng.",
                 style = MaterialTheme.typography.bodyMedium, color = Muted)
-            val loaded = samples
+            val loaded = content
             when {
                 loaded == null -> InkCard { Text("Đang mở trò chơi…", color = Muted) }
-                loaded.isEmpty() -> InkCard { Text("Chưa mở được bộ từ luyện đọc.", color = Ink) }
-                else -> NonLaBoard(scope, active, loaded, readingSize)
+                loaded.samples.isEmpty() -> InkCard { Text("Chưa mở được bộ từ luyện đọc.", color = Ink) }
+                else -> NonLaBoard(scope, active, loaded, readingSize, scroll, onDone)
             }
         }
     }
@@ -145,8 +163,10 @@ internal fun NonLaGameScreen(
 private fun NonLaBoard(
     scope: String,
     active: Boolean,
-    samples: List<PronunciationSample>,
-    readingSize: TextSize
+    content: NonLaContent,
+    readingSize: TextSize,
+    scroll: ScrollState,
+    onDone: () -> Unit
 ) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -159,6 +179,8 @@ private fun NonLaBoard(
     var mode by rememberSaveable(scope) { mutableStateOf(PronunciationMode.WORD) }
     var seed by rememberSaveable(scope) { mutableLongStateOf(Random.nextLong()) }
     var completed by rememberSaveable(scope) { mutableIntStateOf(0) }
+    var selectedReviewIds by rememberSaveable(scope) { mutableStateOf(arrayListOf<String>()) }
+    var reviewIndex by rememberSaveable(scope) { mutableIntStateOf(-1) }
     var paused by rememberSaveable(scope) { mutableStateOf(false) }
     var feedback by remember(scope) { mutableStateOf<String?>(null) }
     var jumpingPrompt by remember(scope) { mutableStateOf<PronunciationSample?>(null) }
@@ -171,13 +193,25 @@ private fun NonLaBoard(
     var micUnavailable by remember(scope) { mutableStateOf(false) }
     var retry by remember(scope) { mutableIntStateOf(0) }
     var busyRetries by remember(scope) { mutableIntStateOf(0) }
-    val round = remember(samples, mode, seed) {
-        PronunciationDataset.round(samples, mode, Random(seed))
+    val round = remember(content.samples, mode, seed) {
+        PronunciationDataset.round(content.samples, mode, Random(seed))
     }
+    val reviewOptions = remember(round, content.reviewContexts) {
+        round.mapNotNull { sample ->
+            content.reviewContexts[sample.id]?.let { PronunciationDataset.reviewPrompt(sample, it) }
+        }
+    }
+    val reviewQueue = remember(reviewOptions, selectedReviewIds) {
+        reviewOptions.filter { it.sample.id in selectedReviewIds }.take(MAX_REVIEW_WORDS)
+    }
+    val reviewing = reviewIndex >= 0 && reviewQueue.isNotEmpty()
+    val total = if (reviewing) reviewQueue.size else round.size
+    val progress = if (reviewing) reviewIndex else completed
     val jumping = jumpingPrompt != null
-    val displayCompleted = if (jumping) completed - 1 else completed
-    val done = completed >= round.size && !jumping
-    val prompt = jumpingPrompt ?: round.getOrNull(completed)
+    val displayCompleted = if (jumping) progress - 1 else progress
+    val done = progress >= total && !jumping
+    val reviewPrompt = if (reviewing) reviewQueue.getOrNull(displayCompleted) else null
+    val prompt = jumpingPrompt ?: if (reviewing) reviewPrompt?.sample else round.getOrNull(completed)
     val canPlay = active && foreground && !paused && !jumping && !done
     val manualMode = !mic.available || micUnavailable ||
         (permissionRequested && !permissionGranted && !permissionInFlight)
@@ -187,6 +221,8 @@ private fun NonLaBoard(
         mode = nextMode
         seed = Random.nextLong()
         completed = 0
+        reviewIndex = -1
+        selectedReviewIds = arrayListOf()
         paused = false
         feedback = null
         micUnavailable = false
@@ -194,16 +230,21 @@ private fun NonLaBoard(
         busyRetries = 0
     }
 
+    fun leaveGame() {
+        reset(mode)
+        onDone()
+    }
+
     fun advance() {
         if (!tabActive || !foreground || paused || jumpingPrompt != null) return
-        val previous = round.getOrNull(completed) ?: return
+        val previous = prompt ?: return
         mic.stop()
         feedback = null
         retry = 0
         busyRetries = 0
         if (motionEnabled) jumpingPrompt = previous
-        completed++
-        playEffect(if (completed == round.size) Effect.CHEER else Effect.MAY_BOING)
+        if (reviewing) reviewIndex++ else completed++
+        playEffect(if (!reviewing && completed == round.size) Effect.CHEER else Effect.MAY_BOING)
         if (motionEnabled) {
             coroutineScope.launch {
                 try {
@@ -215,6 +256,8 @@ private fun NonLaBoard(
             }
         }
     }
+
+    LaunchedEffect(seed, reviewing, done) { scroll.scrollTo(0) }
 
     val requestMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionGranted = granted
@@ -228,7 +271,7 @@ private fun NonLaBoard(
         }
     }
     val shouldListen = canPlay && mic.available && permissionGranted && !permissionInFlight && !micUnavailable
-    LaunchedEffect(shouldListen, prompt?.id, retry) {
+    LaunchedEffect(shouldListen, reviewing, prompt?.id, retry) {
         if (!shouldListen) {
             mic.stop()
             return@LaunchedEffect
@@ -240,7 +283,8 @@ private fun NonLaBoard(
         mic.start(
             onResult = { alternatives ->
                 busyRetries = 0
-                if (matchesPronunciation(sample.text, alternatives)) {
+                val matched = reviewPrompt?.matches(alternatives) ?: matchesPronunciation(sample.text, alternatives)
+                if (matched) {
                     advance()
                 } else {
                     feedback = "Mây chưa nhận ra. Con thử đọc lại nhé."
@@ -289,17 +333,38 @@ private fun NonLaBoard(
             return@InkCard
         }
         if (done) {
-            NonLaGameEnding(roundSize = round.size, onReplay = { reset(mode) })
+            if (reviewing) {
+                NonLaReviewComplete(count = total, onReplay = { reset(mode) }, onDone = ::leaveGame)
+            } else {
+                NonLaGameEnding(
+                    roundSize = round.size,
+                    reviewOptions = reviewOptions.map { it.sample },
+                    selectedReviewIds = selectedReviewIds,
+                    onToggleReview = { id ->
+                        selectedReviewIds = ArrayList(toggleReviewWord(selectedReviewIds, id))
+                    },
+                    onReview = {
+                        if (reviewQueue.isNotEmpty()) {
+                            feedback = null
+                            retry = 0
+                            busyRetries = 0
+                            reviewIndex = 0
+                        }
+                    },
+                    onReplay = { reset(mode) },
+                    onDone = ::leaveGame
+                )
+            }
             return@InkCard
         }
         RiceFieldScene(jump.value)
         Row(
             Modifier.fillMaxWidth().semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(displayCompleted.toFloat(), 0f..round.size.toFloat())
+                progressBarRangeInfo = ProgressBarRangeInfo(displayCompleted.toFloat(), 0f..total.toFloat())
             },
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            repeat(round.size) { index ->
+            repeat(total) { index ->
                 val segmentColor = when {
                     index < displayCompleted -> Org
                     index == displayCompleted -> Yel
@@ -316,19 +381,42 @@ private fun NonLaBoard(
             Text(
                 when {
                     paused -> "Đang nghỉ"
-                    else -> "Đọc thành tiếng · Lượt ${displayCompleted + 1}/${round.size}"
+                    reviewing -> "Luyện lại · ${displayCompleted + 1}/$total"
+                    else -> "Đọc thành tiếng · Lượt ${displayCompleted + 1}/$total"
                 },
                 style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = Muted
             )
-            Text(
-                prompt?.text.orEmpty(),
-                Modifier.fillMaxWidth().semantics { heading(); liveRegion = LiveRegionMode.Polite },
-                style = LearnText.copy(
-                    fontSize = (readingSize.prompt.value + 8).sp,
-                    lineHeight = (readingSize.promptLine.value + 8).sp
-                ),
-                color = Ink, textAlign = TextAlign.Center
-            )
+            if (reviewPrompt != null) {
+                Text(
+                    "Đọc từ được tô màu hoặc đọc cả câu.",
+                    style = MaterialTheme.typography.bodySmall, color = Muted, textAlign = TextAlign.Center
+                )
+                val sentence = remember(reviewPrompt) {
+                    buildAnnotatedString {
+                        append(reviewPrompt.sentence.substring(0, reviewPrompt.highlight.first))
+                        withStyle(SpanStyle(color = OrgDark, background = Soft, fontWeight = FontWeight.Bold)) {
+                            append(reviewPrompt.sentence.substring(reviewPrompt.highlight))
+                        }
+                        append(reviewPrompt.sentence.substring(reviewPrompt.highlight.last + 1))
+                    }
+                }
+                Text(
+                    sentence,
+                    Modifier.fillMaxWidth().semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    style = LearnText.copy(fontSize = readingSize.prompt, lineHeight = readingSize.promptLine),
+                    color = Ink, textAlign = TextAlign.Center
+                )
+            } else {
+                Text(
+                    prompt?.text.orEmpty(),
+                    Modifier.fillMaxWidth().semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                    style = LearnText.copy(
+                        fontSize = (readingSize.prompt.value + 8).sp,
+                        lineHeight = (readingSize.promptLine.value + 8).sp
+                    ),
+                    color = Ink, textAlign = TextAlign.Center
+                )
+            }
             Text(
                 when {
                     paused -> "Nón lá đang đợi con."

@@ -319,7 +319,12 @@ private enum class Page(val label: String, val icon: Mark) {
                     }
                     else if (screen == "games" && pathScope != null) {
                         gamesScreenState.SaveableStateProvider(pathScope) {
-                            NonLaGameScreen(scope = pathScope, active = page == Page.GAMES, readingSize = vm.textSize)
+                            NonLaGameScreen(
+                                scope = pathScope,
+                                active = page == Page.GAMES,
+                                onDone = { page = Page.HOME },
+                                readingSize = vm.textSize
+                            )
                         }
                     }
                     else if (screen == "home" && pathScope != null) {

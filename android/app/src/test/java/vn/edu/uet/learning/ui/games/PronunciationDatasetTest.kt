@@ -10,9 +10,46 @@ import org.junit.Test
 
 class PronunciationDatasetTest {
     private val samples by lazy {
-        val asset = "src/main/assets/${PronunciationDataset.ASSET_PATH}"
-        val file = listOf(File(asset), File("app/$asset"), File("android/app/$asset")).first(File::isFile)
-        file.bufferedReader().use(PronunciationDataset::parse)
+        assetFile(PronunciationDataset.ASSET_PATH).bufferedReader().use(PronunciationDataset::parse)
+    }
+
+    private fun assetFile(path: String): File {
+        val asset = "src/main/assets/$path"
+        return listOf(File(asset), File("app/$asset"), File("android/app/$asset")).first(File::isFile)
+    }
+
+    @Test
+    fun everyGameWordHasAContextWithExactlyOneHighlightedOccurrence() {
+        val contexts = assetFile(PronunciationDataset.REVIEW_ASSET_PATH).bufferedReader()
+            .use(PronunciationDataset::parseReviewContexts)
+        assertEquals(samples.map { it.id }.toSet(), contexts.keys)
+        for (sample in samples) {
+            val sentence = contexts.getValue(sample.id)
+            val prompt = requireNotNull(PronunciationDataset.reviewPrompt(sample, sentence)) { sample.id }
+            assertTrue(sentence.endsWith("."))
+            assertTrue(sentence != sample.text)
+            assertTrue(prompt.sentence.substring(prompt.highlight).equals(sample.text, ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun reviewAcceptsTheHighlightedTermOrFullSentenceButNotAnUnrelatedFragment() {
+        val sample = samples.first { it.text == "lúa" }
+        val prompt = requireNotNull(PronunciationDataset.reviewPrompt(sample, "Bà gặt lúa."))
+        assertTrue(prompt.matches(listOf("Lúa")))
+        assertTrue(prompt.matches(listOf("Bà gặt lúa!")))
+        assertFalse(prompt.matches(listOf("Bà gặt")))
+        assertEquals(null, PronunciationDataset.reviewPrompt(sample, "Lúa ruộng này là lúa thơm."))
+        assertEquals(null, PronunciationDataset.reviewPrompt(sample, "Bà lùa vịt về chuồng."))
+    }
+
+    @Test
+    fun reviewSelectionNeverExceedsTwoAndCanBeChanged() {
+        val first = toggleReviewWord(emptyList(), "VI001")
+        val two = toggleReviewWord(first, "VI002")
+        assertEquals(listOf("VI001", "VI002"), two)
+        assertEquals(two, toggleReviewWord(two, "VI003"))
+        assertEquals(listOf("VI002"), toggleReviewWord(two, "VI001"))
     }
 
     @Test

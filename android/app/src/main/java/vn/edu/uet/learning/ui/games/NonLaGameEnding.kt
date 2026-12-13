@@ -7,8 +7,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,18 +51,27 @@ import vn.edu.uet.learning.ui.GrnBg
 import vn.edu.uet.learning.ui.Ink
 import vn.edu.uet.learning.ui.LearnText
 import vn.edu.uet.learning.ui.Line
+import vn.edu.uet.learning.ui.LineIcon
+import vn.edu.uet.learning.ui.Mark
 import vn.edu.uet.learning.ui.Meadow
 import vn.edu.uet.learning.ui.Muted
 import vn.edu.uet.learning.ui.Org
+import vn.edu.uet.learning.ui.OrgDark
 import vn.edu.uet.learning.ui.Soft
 import vn.edu.uet.learning.ui.Yel
 import vn.edu.uet.learning.ui.components.PrimaryButton
+import vn.edu.uet.learning.ui.components.SecondaryButton
 import vn.edu.uet.learning.ui.components.rememberMotionEnabled
 
 @Composable
 internal fun NonLaGameEnding(
     roundSize: Int,
+    reviewOptions: List<PronunciationSample>,
+    selectedReviewIds: List<String>,
+    onToggleReview: (String) -> Unit,
+    onReview: () -> Unit,
     onReplay: () -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val motionEnabled = rememberMotionEnabled()
@@ -83,10 +99,92 @@ internal fun NonLaGameEnding(
         ) {
             Text("Về đích rồi!", Modifier.semantics { heading() }, color = Ink,
                 style = LearnText, textAlign = TextAlign.Center)
-            Text("Chúc mừng con đã hoàn thành", color = Muted,
+            Text("Con đã hoàn thành $roundSize mục đọc!", color = Muted,
                 style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
         }
-        PrimaryButton("Chơi lại", Modifier.fillMaxWidth(), onClick = onReplay)
+        if (reviewOptions.isNotEmpty()) {
+            ReviewWordPicker(reviewOptions, selectedReviewIds, onToggleReview)
+            PrimaryButton(
+                "Luyện lại", Modifier.fillMaxWidth(), enabled = selectedReviewIds.isNotEmpty(), onClick = onReview
+            )
+        }
+        FinishActions(onReplay, onDone)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReviewWordPicker(
+    options: List<PronunciationSample>,
+    selectedIds: List<String>,
+    onToggle: (String) -> Unit
+) {
+    val atLimit = selectedIds.size >= MAX_REVIEW_WORDS
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Chọn tối đa 2 từ muốn luyện lại", Modifier.semantics { heading() },
+            color = Ink, style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (atLimit) "Đã chọn 2/2 từ. Bỏ chọn một từ để đổi." else "Đã chọn ${selectedIds.size}/2 từ.",
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = Muted, style = MaterialTheme.typography.bodySmall
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (option in options) {
+                val selected = option.id in selectedIds
+                val enabled = selected || !atLimit
+                FilterChip(
+                    selected = selected,
+                    onClick = { onToggle(option.id) },
+                    label = { Text(option.text) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    enabled = enabled,
+                    shape = ControlShape,
+                    leadingIcon = if (selected) {
+                        { LineIcon(Mark.CHECK, Modifier.size(16.dp), OrgDark) }
+                    } else null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = Card,
+                        labelColor = Ink,
+                        selectedContainerColor = Soft,
+                        selectedLabelColor = OrgDark,
+                        disabledLabelColor = Muted
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = enabled, selected = selected, borderColor = Line,
+                        selectedBorderColor = OrgDark, selectedBorderWidth = 1.5.dp
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NonLaReviewComplete(count: Int, onReplay: () -> Unit, onDone: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("Con đã luyện lại xong!", Modifier.semantics { heading() },
+                color = Ink, style = LearnText, textAlign = TextAlign.Center)
+            Text("Con đã đọc lại $count từ trong câu mới.", color = Muted,
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
+        FinishActions(onReplay, onDone)
+    }
+}
+
+@Composable
+private fun FinishActions(onReplay: () -> Unit, onDone: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SecondaryButton("Chơi lại", Modifier.weight(1f), onClick = onReplay)
+        SecondaryButton("Xong", Modifier.weight(1f), onClick = onDone)
     }
 }
 
