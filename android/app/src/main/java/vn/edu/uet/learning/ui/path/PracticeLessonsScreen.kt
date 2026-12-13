@@ -24,13 +24,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import vn.edu.uet.learning.data.Lesson
-import vn.edu.uet.learning.data.LessonResult
 import vn.edu.uet.learning.data.PracticeLessonUpdate
 import vn.edu.uet.learning.data.PracticeLessonInput
 import vn.edu.uet.learning.data.PracticeQuestionInput
@@ -41,34 +45,62 @@ import vn.edu.uet.learning.ui.components.*
 
 @Composable
 internal fun PracticeLessonsScreen(
-    lessons: List<Lesson>,
-    results: List<LessonResult>,
+    vm: LearningViewModel,
+    scope: String,
     onOpen: (Lesson) -> Unit,
-    onBack: () -> Unit,
-    scope: String
+    onBack: () -> Unit
 ) {
+    var refresh by remember(scope) { mutableIntStateOf(0) }
+    var loading by remember(scope) { mutableStateOf(true) }
+    var loadFailed by remember(scope) { mutableStateOf(false) }
+    LaunchedEffect(vm, scope, refresh) {
+        loadFailed = !vm.refreshAssignedPractice(scope)
+        loading = false
+    }
+
     BackHandler(onBack = onBack)
-    val orderedLessons = lessons.sortedWith(
-        compareByDescending<Lesson> { it.status == PracticeStatus.ASSIGNED }.thenByDescending { it.assignedAt }
-    )
-    val resultsByLesson = remember(results) { results.associateBy { it.lessonId } }
+    val lessons = vm.assignedPracticeLessons.sortedByDescending { it.assignedAt }
     val scroll = rememberScrollState()
     Scaffold(containerColor = Paper, topBar = {
-        TopBar(TopBarSpec("Bài luyện thêm", onBack, adult = false)) {}
+        TopBar(TopBarSpec("Bài luyện thêm", onBack, adult = false)) {
+            IconButton(
+                onClick = { loading = true; refresh++ },
+                enabled = !loading && !vm.busy,
+                modifier = Modifier.semantics { contentDescription = "Cập nhật bài được giao" }
+            ) { LineIcon(Mark.REFRESH, color = Ink) }
+        }
     }) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).adultScrollFade(scroll).verticalScroll(scroll).padding(20.dp),
+            Modifier.fillMaxSize().padding(padding).adultScrollFade(scroll).verticalScroll(scroll)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(Modifier.widthIn(max = 680.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (orderedLessons.isEmpty()) InfoCard { Text("Con chưa có bài luyện thêm.", color = Muted) }
-                orderedLessons.forEach { lesson ->
-                    val detail = resultsByLesson[lesson.id]?.let { "Lần gần nhất: ${it.correct}/${it.total} câu đúng" }
-                        ?: "Chưa làm"
-                    InkCard(onClick = { onOpen(lesson) }) {
-                        Text(lesson.title.replace('\u00b7', ','), style = LearnText)
-                        Text(lesson.status?.let { "${it.label}, ${detail.replaceFirstChar(Char::lowercaseChar)}" } ?: detail,
-                        style = MaterialTheme.typography.bodySmall, color = Muted)
+                if (loading) Text("Đang tìm bài được giao…", color = Muted)
+                if (loadFailed && !loading) {
+                    InfoCard(color = Soft, outline = Line) {
+                        Text("Chưa cập nhật được bài. Con có thể bấm nút cập nhật để thử lại.", color = Ink)
+                    }
+                }
+                if (lessons.isEmpty() && !loading && !loadFailed) {
+                    InfoCard {
+                        Text(
+                            if (vm.practiceLessons.any { it.status == PracticeStatus.DONE }) "Con đã làm xong các bài được giao."
+                            else "Con chưa có bài luyện được giao.",
+                            color = Ink
+                        )
+                    }
+                }
+                lessons.forEach { lesson ->
+                    InkCard {
+                        Text(
+                            lesson.title.replace('\u00b7', ','),
+                            Modifier.semantics { heading() },
+                            style = LearnText.copy(fontSize = vm.textSize.prompt, lineHeight = vm.textSize.promptLine),
+                            color = Ink
+                        )
+                        Text("Đọc đoạn văn · ${lesson.questions.size} câu hỏi", color = Muted)
+                        PrimaryButton("Làm bài", Modifier.fillMaxWidth(), enabled = !vm.busy) { onOpen(lesson) }
                     }
                 }
             }
@@ -89,6 +121,7 @@ internal fun AssignPracticeScreen(
     onCompose: (Lesson?, String?) -> Unit,
     onAssigned: () -> Unit
 ) {
+    val profile = vm.profile ?: return
     val context = LocalContext.current
     val prefs = remember(context) { practicePreferences(context) }
     val suggestedTopic = topic ?: PracticeTopic.WORD
@@ -101,8 +134,32 @@ internal fun AssignPracticeScreen(
     }
     LaunchedEffect(vm, scope) { vm.loadPracticeAuthoring() }
     val authored = vm.practiceAuthoring.ifEmpty { vm.practiceLessons }
+    val meowPack by produceState<List<MeowPracticeItem>?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                MeowPracticePack.load(context)
+            } catch (_: IOException) {
+                emptyList()
+            } catch (_: JsonParseException) {
+                emptyList()
+            }
+        }
+    }
+    val meowById = remember(meowPack, profile.id) {
+        meowPack.orEmpty().associateBy { it.lessonId(profile.id) }
+    }
+    val savedMeowLessons = remember(vm.practiceLessons, vm.practiceAuthoring) {
+        (vm.practiceLessons + vm.practiceAuthoring).associateBy { it.id }
+    }
+    var showMeowPack by rememberSaveable(scope, topic) { mutableStateOf(false) }
+    val choosingMeow = topic == null && showMeowPack
+    var selectedMeowId by rememberSaveable(scope) { mutableStateOf<String?>(null) }
+    val selectedMeow = meowById[selectedMeowId]
+    val savedMeow = savedMeowLessons[selectedMeowId]
+    val canAssignMeow = selectedMeow != null && (savedMeow == null || savedMeow.status == PracticeStatus.DRAFT)
+
     var selectedId by rememberSaveable(scope, topic) { mutableStateOf<String?>(null) }
-    val existing = authored.firstOrNull { it.id == selectedId }
+    val existing = authored.firstOrNull { it.id == selectedId && it.id !in meowById }
     val gson = remember { Gson() }
     val draftPrefix = "$scope/draft"
     fun readLocalDrafts(): List<Pair<String, String>> = prefs.all.mapNotNull { (key, raw) ->
@@ -118,55 +175,155 @@ internal fun AssignPracticeScreen(
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val name = vm.profile?.name ?: "con"
-    val close = { if (!vm.busy) onBack() }
+    val name = profile.name
+    val close = {
+        if (!vm.busy) {
+            if (choosingMeow) {
+                selectedMeowId = null
+                showMeowPack = false
+            } else {
+                onBack()
+            }
+        }
+    }
     BackHandler(onBack = close)
+    val practiceScroll = rememberScrollState()
+    val meowScroll = key(choosingMeow) { rememberScrollState() }
     Column(Modifier.fillMaxSize()) {
-        AdultPathBar("Giao bài luyện", "Về khu vực người lớn", close)
-        AdultPageBody(Modifier.weight(1f)) {
-            MayBubble(
-                if (topic == null) "Mây gợi ý cho $name một bài đọc ngắn."
-                else "$name còn vướng ở ${topic.label.lowercase()}. Mây gợi ý bài này.",
-                spoken = if (topic == null) "Mây gợi ý cho con một bài đọc ngắn."
-                else "Mây gợi ý bài này để con luyện thêm."
-            )
-            ErrorBanner(vm)
-            Text("Chọn bài", style = MaterialTheme.typography.titleMedium, color = Ink)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PracticeOption("${suggestion.title} (gợi ý)", suggestion.questions.first().options, suggestion.questions.size, existing == null, !vm.busy) {
-                    selectedId = null
+        AdultPathBar(
+            if (choosingMeow) "Bộ Meow 12+" else "Giao bài luyện",
+            if (choosingMeow) "Về danh sách bài luyện" else "Về khu vực người lớn",
+            close
+        )
+        AdultPageBody(
+            Modifier.weight(1f),
+            scrollState = if (choosingMeow) meowScroll else practiceScroll
+        ) {
+            if (choosingMeow) {
+                ErrorBanner(vm)
+                MeowPracticeChoices(
+                    meowPack == null, meowById, savedMeowLessons, selectedMeowId, !vm.busy
+                ) { selectedMeowId = it }
+            } else {
+                MayBubble(
+                    if (topic == null) "Mây gợi ý cho $name một bài đọc ngắn."
+                    else "$name còn vướng ở ${topic.label.lowercase()}. Mây gợi ý bài này.",
+                    spoken = if (topic == null) "Mây gợi ý cho con một bài đọc ngắn."
+                    else "Mây gợi ý bài này để con luyện thêm."
+                )
+                ErrorBanner(vm)
+                if (topic == null) {
+                    AdultFlatButton("Mở bộ Meow 12+", enabled = !vm.busy) { showMeowPack = true }
                 }
-                authored.forEach { lesson ->
-                    val status = if (lesson.status == PracticeStatus.DRAFT) "nháp" else "bài đã soạn"
-                    PracticeOption("${lesson.title.replace('\u00b7', ',')} ($status)", emptyList(), lesson.questions.size,
-                        existing?.id == lesson.id, !vm.busy) {
-                        selectedId = lesson.id
+                Text("Chọn bài", style = MaterialTheme.typography.titleMedium, color = Ink)
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PracticeOption("${suggestion.title} (gợi ý)", suggestion.questions.first().options, suggestion.questions.size, existing == null, !vm.busy) {
+                        selectedId = null
+                    }
+                    authored.filterNot { it.id in meowById }.forEach { lesson ->
+                        val status = if (lesson.status == PracticeStatus.DRAFT) "nháp" else "bài đã soạn"
+                        PracticeOption("${lesson.title.replace('\u00b7', ',')} ($status)", emptyList(), lesson.questions.size,
+                            existing?.id == lesson.id, !vm.busy) {
+                            selectedId = lesson.id
+                        }
                     }
                 }
-            }
-            if (existing?.status == PracticeStatus.DRAFT && existing.questions.all { it.correctIndex != null }) {
-                SecondaryButton("Sửa bản nháp", enabled = !vm.busy) { onCompose(existing, null) }
-            }
-            if (localDrafts.isNotEmpty()) {
-                Text("Nháp trên thiết bị", style = MaterialTheme.typography.titleMedium)
-                localDrafts.forEach { (key, title) ->
-                    SettingRow(title.replace('\u00b7', ','), enabled = !vm.busy,
-                        onClick = { onCompose(null, key) }) { Text("Sửa ›") }
+                if (existing?.status == PracticeStatus.DRAFT && existing.questions.all { it.correctIndex != null }) {
+                    SecondaryButton("Sửa bản nháp", enabled = !vm.busy) { onCompose(existing, null) }
+                }
+                if (localDrafts.isNotEmpty()) {
+                    Text("Nháp trên thiết bị", style = MaterialTheme.typography.titleMedium)
+                    localDrafts.forEach { (key, title) ->
+                        SettingRow(title.replace('\u00b7', ','), enabled = !vm.busy,
+                            onClick = { onCompose(null, key) }) { Text("Sửa ›") }
+                    }
                 }
             }
         }
         AdultPageFooter {
-            PrimaryButton(if (vm.busy) "Đang giao…" else "Giao cho con", enabled = !vm.busy) {
+            val assignLabel = when {
+                vm.busy -> "Đang giao…"
+                choosingMeow -> "Giao cho $name"
+                else -> "Giao cho con"
+            }
+            PrimaryButton(assignLabel, enabled = !vm.busy && (!choosingMeow || canAssignMeow)) {
                 requireAdult {
-                    if (existing != null) {
-                        vm.assignPracticeLesson(existing.id, onAssigned)
-                    } else {
-                        prefs.edit().putString(suggestionKey, suggestionId).apply()
-                        vm.createPracticeLesson(suggestion, assign = true, onSaved = onAssigned)
+                    if (vm.profile?.id != profile.id || vm.readingPathKey != scope) return@requireAdult
+                    when {
+                        choosingMeow && canAssignMeow -> {
+                            if (savedMeow?.status == PracticeStatus.DRAFT) {
+                                vm.assignPracticeLesson(savedMeow.id, onAssigned)
+                            } else {
+                                vm.createPracticeLesson(
+                                    selectedMeow.practiceLesson,
+                                    assign = true,
+                                    reopenCompleted = false,
+                                    onSaved = onAssigned
+                                )
+                            }
+                        }
+                        !choosingMeow && existing != null -> vm.assignPracticeLesson(existing.id, onAssigned)
+                        !choosingMeow -> {
+                            prefs.edit().putString(suggestionKey, suggestionId).apply()
+                            vm.createPracticeLesson(suggestion, assign = true, onSaved = onAssigned)
+                        }
                     }
                 }
             }
-            AdultFlatButton("Soạn bài mới", enabled = !vm.busy) { onCompose(null, null) }
+            if (!choosingMeow) {
+                AdultFlatButton("Soạn bài mới", enabled = !vm.busy) { onCompose(null, null) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MeowPracticeChoices(
+    loading: Boolean,
+    items: Map<String, MeowPracticeItem>,
+    savedLessons: Map<String, Lesson>,
+    selectedId: String?,
+    enabled: Boolean,
+    onSelect: (String) -> Unit
+) {
+    when {
+        loading -> Text("Đang tải bài đọc…", color = Muted)
+        items.isEmpty() -> Text("Chưa mở được bộ Meow 12+.", color = Muted)
+        else -> {
+            Text("Chọn một bài để xem đoạn đọc trước khi giao.", color = Muted)
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEach { (id, item) ->
+                    val input = item.practiceLesson
+                    val saved = savedLessons[id]
+                    val status = saved?.status
+                    val selected = id == selectedId
+                    val questionCount = saved?.questions?.size ?: input.questions.size
+                    val focus = saved?.focusTag ?: input.focusTag
+                    val statusLabel = if (status == null || status == PracticeStatus.DRAFT) "Chưa giao" else status.label
+                    val detail = "${item.difficultyLabel} · $questionCount câu · $statusLabel"
+                    PracticeOption(
+                        title = saved?.title ?: input.title,
+                        samples = emptyList(),
+                        questions = questionCount,
+                        selected = selected,
+                        enabled = enabled,
+                        detail = detail
+                    ) { onSelect(id) }
+                    if (selected) {
+                        AdultPanel(color = Soft, outline = Line) {
+                            Text("Xem trước đoạn đọc", style = MaterialTheme.typography.titleSmall, color = Ink)
+                            focus?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = Muted)
+                            }
+                            Text(
+                                saved?.content ?: input.passage,
+                                style = LearnText.copy(fontSize = 17.sp, lineHeight = 26.sp),
+                                color = Ink
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -179,6 +336,7 @@ private fun PracticeOption(
     questions: Int,
     selected: Boolean,
     enabled: Boolean,
+    detail: String? = null,
     onSelect: () -> Unit
 ) {
     val shape = ControlShape
@@ -193,6 +351,7 @@ private fun PracticeOption(
             colors = RadioButtonDefaults.colors(selectedColor = Org))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = Ink)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
             if (samples.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     samples.forEach { sample ->
@@ -342,7 +501,7 @@ internal fun PracticeLessonEditor(
                     if (assign) onSaved() else onClose()
                 }
                 if (lesson == null) {
-                    vm.createPracticeLesson(PracticeLessonInput(draft.requestId, title, passage, questions), assign, finish)
+                    vm.createPracticeLesson(PracticeLessonInput(draft.requestId, title, passage, questions), assign, onSaved = finish)
                 } else {
                     vm.updatePracticeLesson(
                         lesson.id,

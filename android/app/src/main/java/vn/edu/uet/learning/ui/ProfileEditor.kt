@@ -351,8 +351,10 @@ internal fun AdultSettingsScreen(
             }
             if (saved) Text("Đã lưu cài đặt.", color = Grn)
             statusNote?.let { Text(it, color = Grn) }
-            AdultPanel(outline = Danger.copy(alpha = .55f)) {
-                SettingsRow("Xoá tiến độ", enabled = !vm.busy, onClick = onReset, tint = Danger) { Text("›", color = Danger) }
+            if (vm.canResetProgress) {
+                AdultPanel(outline = Danger.copy(alpha = .55f)) {
+                    SettingsRow("Xoá tiến độ", enabled = !vm.busy, onClick = onReset, tint = Danger) { Text("›", color = Danger) }
+                }
             }
         }
         AdultPageFooter {
@@ -569,11 +571,11 @@ internal fun DeleteProgressScreen(name: String, onBack: () -> Unit, onDelete: ()
         AdultPageBody(Modifier.weight(1f)) {
             AdultPanel(outline = Danger) {
                 Text("Tiến độ sẽ xoá", style = MaterialTheme.typography.titleMedium, color = Danger)
-                Text("Tiến độ lộ trình, kết quả đã ghi và các bài ôn đang chờ trên thiết bị này.", color = Ink)
+                Text("Tiến độ lộ trình, kết quả đã ghi và các bài ôn đang chờ sẽ được xoá. Các bài đã giao sẽ trở về trạng thái chưa giao.", color = Ink)
             }
             AdultPanel {
                 SettingsHeading("Dữ liệu được giữ")
-                Text("Hồ sơ $shownName, bài kiểm tra đầu vào và các bài luyện thêm đã tạo.", color = Ink)
+                Text("Hồ sơ $shownName, bài kiểm tra đầu vào và nội dung bài luyện thêm vẫn được giữ để giao lại.", color = Ink)
             }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 val label = "Gõ tên con “$shownName” để xác nhận"

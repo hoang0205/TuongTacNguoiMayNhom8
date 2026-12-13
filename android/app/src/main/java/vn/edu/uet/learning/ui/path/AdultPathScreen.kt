@@ -55,6 +55,7 @@ internal fun AdultPathScreen(
     onSettings: () -> Unit,
     onLock: () -> Unit,
     onAssign: (PracticeTopic?) -> Unit,
+    onOpenPracticeHistory: () -> Unit,
     onReplay: (GeneratedSession) -> Unit,
     assignedCount: Int,
     onCheckAgain: () -> Unit,
@@ -117,8 +118,11 @@ internal fun AdultPathScreen(
             } else {
                 AdultPageBody(Modifier.weight(1f), spacing = 9.dp) {
                     AdultTool(AdultGlyph.ASSIGN, Color(0xFFEDDEF2), Color(0xFF493346), "Giao bài luyện",
-                        if (assignedCount == 0) "Chưa giao bài nào" else "Đã giao $assignedCount bài") {
+                        if (assignedCount == 0) "Chưa có bài chờ làm" else "$assignedCount bài đang chờ làm") {
                         requireAdult { onAssign(null) }
+                    }
+                    AdultTool(AdultGlyph.HISTORY, Soft, OrgDark, "Lịch sử bài đã giao", "Xem trạng thái và kết quả") {
+                        requireAdult(onOpenPracticeHistory)
                     }
                     AdultTool(AdultGlyph.FOCUS, Color(0xFFFFD9B5), Color(0xFF733A1F), "Đổi trọng tâm", "Đang luyện ${state.focus.title.lowercase()}") {
                         requireAdult { focusSheet = true }
@@ -374,6 +378,7 @@ private fun AdultToolLabel(
 private enum class AdultGlyph(val outline: String? = null) {
     GEAR("M10 3h4l.7 2.4 2 .9 2.2-.9 2 3.6-1.8 1.7v2.6l1.8 1.7-2 3.6-2.2-.9-2 .9L14 21h-4l-.7-2.4-2-.9-2.2.9-2-3.6 1.8-1.7v-2.6L3.1 9l2-3.6 2.2.9 2-.9z"),
     ASSIGN("M6 3h9l4 4v14H6zM12 9v7m-3-3h6"),
+    HISTORY("M6 3h9l4 4v14H6zM9 10h7m-7 4h7m-7 4h4"),
     FOCUS,
     TEST("M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 6V3h6v3zM9 14l2 2 5-5")
 }

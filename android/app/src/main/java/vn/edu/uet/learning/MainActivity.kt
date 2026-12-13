@@ -34,6 +34,7 @@ import vn.edu.uet.learning.ui.overview.FamilyReadingDialog
 import vn.edu.uet.learning.ui.overview.OverviewScreen
 import vn.edu.uet.learning.ui.path.PathEntry
 import vn.edu.uet.learning.ui.path.PathHostScreen
+import vn.edu.uet.learning.ui.path.PracticeLessonsScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +53,8 @@ class MainActivity : ComponentActivity() {
 private enum class Page(val label: String, val icon: Mark) {
     HOME("Tổng quan", Mark.HOME),
     PATH("Lộ trình", Mark.PATH),
-    ADULT("Người lớn", Mark.ADULT)
+    ADULT("Người lớn", Mark.ADULT),
+    PRACTICE("Bài luyện thêm", Mark.BOOK)
 }
 
 @Composable private fun LearningApp(vm: LearningViewModel) {
@@ -156,7 +158,7 @@ private enum class Page(val label: String, val icon: Mark) {
     val openingWelcomeAssessment = showWelcomeAssessment && pathScope != null &&
         vm.loggedIn && !vm.isTeacher && !vm.editorOpen && vm.lesson == null
     val hideNavigation = (page == Page.PATH && pathFocused) ||
-        (page == Page.ADULT && adultFocused) || openingWelcomeAssessment
+        (page == Page.ADULT && adultFocused) || page == Page.PRACTICE || openingWelcomeAssessment
     var confirmClose by remember { mutableStateOf(false) }
     var gatedAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -185,7 +187,7 @@ private enum class Page(val label: String, val icon: Mark) {
         vm.editorOpen -> TopBarSpec(if (vm.editing == null) "Thêm hồ sơ" else "Hồ sơ và cài đặt", vm::closeEditor, adult = true)
         createdProfile != null -> TopBarSpec("Hồ sơ đã tạo", null, adult = true)
         vm.profile == null -> TopBarSpec(if (vm.profiles.isEmpty()) "Hồ sơ của con" else "Hôm nay ai học?", null, adult = true)
-        page == Page.PATH -> null
+        page == Page.PATH || page == Page.PRACTICE -> null
         !adultUnlocked -> TopBarSpec("Cổng người lớn", {
             speech.stopMay()
             page = Page.HOME
@@ -193,10 +195,14 @@ private enum class Page(val label: String, val icon: Mark) {
         else -> null
     }
     val barBack = bar?.onBack
-    BackHandler(enabled = !hideNavigation && (inLesson || barBack != null)) {
-        if (inLesson) {
-            if (!vm.busy) confirmClose = true
-        } else barBack?.invoke()
+    fun leaveLesson() {
+        if (vm.busy) return
+        if (vm.result != null && vm.lesson?.status != null) vm.closeLesson()
+        else confirmClose = true
+    }
+    BackHandler(enabled = inLesson || (!hideNavigation && barBack != null)) {
+        if (inLesson) leaveLesson()
+        else barBack?.invoke()
     }
     fun read(segments:List<String>) {
         if(speech.speak(segments,readingRate, readingVoice)) vm.selectPresentationMode("AUDIO")
@@ -232,7 +238,7 @@ private enum class Page(val label: String, val icon: Mark) {
                     Column {
                         HorizontalDivider(color = Ink)
                         NavigationBar(containerColor = Paper, tonalElevation = 0.dp, modifier = Modifier.heightIn(min = 64.dp)) {
-                            Page.entries.forEach { item ->
+                            Page.entries.filterNot { it == Page.PRACTICE }.forEach { item ->
                                 val selected = page == item
                                 NavigationBarItem(
                                     selected = selected,
@@ -269,6 +275,7 @@ private enum class Page(val label: String, val icon: Mark) {
                     openingWelcomeAssessment -> "welcome-assessment"
                     vm.profile == null -> if (createdProfile == null) "profiles" else "profile-created"
                     page == Page.PATH -> "path"
+                    page == Page.PRACTICE -> "practice"
                     page == Page.ADULT -> if (adultUnlocked) "adult" else "adult-gate"
                     pathScope != null -> "home"
                     else -> "unavailable"
@@ -291,14 +298,18 @@ private enum class Page(val label: String, val icon: Mark) {
                         vm,
                         onRead = ::read,
                         onPause = { speech.stop(); vm.togglePause() },
-                        onExit = { if (!vm.busy) confirmClose = true },
+                        onExit = ::leaveLesson,
                         requireAdult = ::requireAdult,
-                        returnLabel = when (page) {
-                            Page.HOME -> "Về tổng quan"
+                        returnLabel = when {
+                            vm.lesson?.status != null -> "Về bài luyện thêm"
+                            page == Page.HOME -> "Về tổng quan"
                             else -> "Quay lại"
                         },
                         onEffect = playEffect
                     )
+                    else if (screen == "practice" && pathScope != null) {
+                        PracticeLessonsScreen(vm, pathScope, vm::openLesson, onBack = { page = Page.HOME })
+                    }
                     else if (screen == "home" && pathScope != null) {
                         overviewScreenState.SaveableStateProvider(pathScope) {
                             var familyReadingOpen by rememberSaveable { mutableStateOf(false) }
@@ -308,6 +319,8 @@ private enum class Page(val label: String, val icon: Mark) {
                                 onPath = { openPath(PathEntry.MAP) },
                                 onStartSession = { openPath(PathEntry.SESSION) },
                                 onReadTogether = { familyReadingOpen = true },
+                                assignedPracticeCount = vm.assignedPracticeLessons.size,
+                                onPractice = { page = Page.PRACTICE },
                                 showStatus = vm.error != null
                             ) {
                                 ErrorBanner(vm)

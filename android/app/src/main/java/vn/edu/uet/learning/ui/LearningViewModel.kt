@@ -70,6 +70,7 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     internal var practiceLessons by mutableStateOf<List<Lesson>>(emptyList()); private set
     internal var practiceAuthoring by mutableStateOf<List<Lesson>>(emptyList()); private set
     internal val assignedPracticeLessons get() = practiceLessons.filter { it.status == PracticeStatus.ASSIGNED }
+    internal val canResetProgress get() = account?.username?.let { it == profile?.owner } == true
     internal var pathSummaryRevision by mutableIntStateOf(0); private set
     var profile by mutableStateOf<LearnerProfile?>(null); private set
     var progress by mutableStateOf<Progress?>(null); private set
@@ -155,9 +156,13 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
                         PathStore.readForSync(context, storageKey).second.resetId != null
                     }
                     if (resetStillPending) continue
-                    if (resetApplied && profile?.id == id) {
-                        progress = optionalRequest { client.progress(id) }
-                        pathSummaryRevision++
+                    if (resetApplied && readingPathKey == storageKey && api === client) {
+                        clearPracticeAfterProgressReset(storageKey)
+                        val freshProgress = optionalRequest { client.progress(id) }
+                        if (readingPathKey == storageKey && api === client && !isProgressResetPending(storageKey)) {
+                            progress = freshProgress
+                            pathSummaryRevision++
+                        }
                     }
                     val downloadNeeded = id == current && (downloaded != id || pathDownloadAttempt.value != storageKey)
                     if (downloadNeeded && pathDownloadAttempt.value == storageKey) pathDownloadAttempt.value = null
@@ -289,15 +294,16 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         saved["profileAccount"] = restoreKey
         api = candidate; account = me; profiles = loadedProfiles; lessons = loadedLessons; classes = loadedClasses
         profile = restoredProfile
-        practiceLessons = loadedPractice
-        lesson = (loadedLessons + loadedPractice).find { it.id == saved.get<String>("draftLesson") }
+        val resetPending = isProgressResetPending()
+        practiceLessons = if (resetPending) emptyList() else loadedPractice
+        lesson = (loadedLessons + practiceLessons).find { it.id == saved.get<String>("draftLesson") }
         if (lesson == null && hasSavedDraft) clearDraft()
         choices = saved.get<String>("choices")?.let { json ->
             val obj = JSONObject(json)
             obj.keys().asSequence().associateWith { obj.getInt(it) }
         } ?: emptyMap()
         saved.get<String>("result")?.let { result = gson.fromJson(it, SubmitResult::class.java) }
-        progress = loadedProgress
+        progress = loadedProgress.takeUnless { resetPending }
         loadedSettings?.let(::applySettings)
         loggedIn = true
         onSuccess()
@@ -319,27 +325,77 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         onSelected()
         // Progress and settings can refresh independently of the locally saved learning path.
         optionalRequest { client.settings(p.id) }?.let(::applySettings)
-        progress = optionalRequest { client.progress(p.id) }
-        practiceLessons = optionalRequest { client.practiceLessons(p.id) }.orEmpty()
+        if (!isProgressResetPending()) progress = optionalRequest { client.progress(p.id) }
+        readingPathKey?.let { refreshAssignedPractice(it) }
     }
 
     private var practiceRevision = 0
 
+    private fun isProgressResetPending(scope: String? = readingPathKey): Boolean {
+        val context = appContext ?: return false
+        return scope != null && PathStore.readForSync(context, scope).second.resetId != null
+    }
+
+    internal fun clearPracticeAfterProgressReset(scope: String) {
+        if (scope != readingPathKey) return
+        practiceRevision++
+        practiceLessons = emptyList()
+        practiceAuthoring = practiceAuthoring.map {
+            it.copy(status = PracticeStatus.DRAFT, assignedAt = null)
+        }
+        if (lesson?.status != null) clearDraft()
+        progress = null
+    }
+
     private fun canAuthorPractice(): Boolean {
-        if (adultUnlocked() && account?.role == "PARENT") return true
-        error = "Hãy mở lại mục Người lớn để tiếp tục."
-        return false
+        if (!adultUnlocked() || account?.role != "PARENT") {
+            error = "Hãy mở lại mục Người lớn để tiếp tục."
+            return false
+        }
+        if (isProgressResetPending()) {
+            error = "Đang đồng bộ việc xoá tiến độ. Hãy thử lại sau khi kết nối máy chủ."
+            return false
+        }
+        return true
     }
 
     internal suspend fun loadPracticeAuthoring() {
         val selected = profile ?: return
         val client = api ?: return
-        if (!adultUnlocked() || account?.role != "PARENT") return
+        if (!adultUnlocked() || account?.role != "PARENT" || isProgressResetPending()) return
         val revision = practiceRevision
         val loaded = optionalRequest { client.practiceLessons(selected.id, authoring = true) } ?: return
         if (profile?.id == selected.id && api === client && adultUnlocked() && revision == practiceRevision) {
             practiceAuthoring = loaded
         }
+    }
+
+    internal suspend fun refreshAssignedPractice(scope: String): Boolean {
+        val profileId = profile?.id ?: return false
+        val client = api ?: return false
+        if (readingPathKey != scope) return false
+        if (isProgressResetPending(scope)) return true
+        val revision = practiceRevision
+        val loaded = optionalRequest { client.practiceLessons(profileId) } ?: return false
+        if (readingPathKey != scope || api !== client) return false
+        if (revision == practiceRevision && !isProgressResetPending(scope)) practiceLessons = loaded
+        return true
+    }
+
+    internal suspend fun loadPracticeHistory(scope: String): List<PracticeHistoryEntry>? {
+        val profileId = profile?.id ?: return null
+        val client = api ?: return null
+        if (readingPathKey != scope || !adultUnlocked() || account?.role != "PARENT") return null
+
+        if (isProgressResetPending(scope)) return emptyList()
+        val revision = practiceRevision
+        val results = client.progress(profileId).lessons.orEmpty().associateBy { it.lessonId }
+        val history = client.practiceLessons(profileId)
+        if (readingPathKey != scope || api !== client || !adultUnlocked()) return null
+        if (revision != practiceRevision || isProgressResetPending(scope)) return emptyList()
+        return history.filter { it.status == PracticeStatus.ASSIGNED || it.status == PracticeStatus.DONE }
+            .sortedByDescending { it.assignedAt }
+            .map { PracticeHistoryEntry(it, results[it.id]) }
     }
 
     private fun applyPracticeLesson(item: Lesson, submitted: List<PracticeQuestionInput>? = null) {
@@ -356,13 +412,19 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         }
     }
 
-    internal fun createPracticeLesson(input: PracticeLessonInput, assign: Boolean = false, onSaved: () -> Unit) = run {
+    internal fun createPracticeLesson(
+        input: PracticeLessonInput,
+        assign: Boolean = false,
+        reopenCompleted: Boolean = true,
+        onSaved: () -> Unit
+    ) = run {
         val selected = profile ?: return@run
         if (!canAuthorPractice()) return@run
         val request = if (assign) input.copy(status = PracticeStatus.ASSIGNED) else input
         val created = api!!.createPracticeLesson(selected.id, request)
         applyPracticeLesson(created, input.questions)
         if (assign && created.status != PracticeStatus.ASSIGNED) {
+            if (!reopenCompleted && created.status == PracticeStatus.DONE) return@run
             applyPracticeLesson(api!!.assignPracticeLesson(selected.id, created.id))
         }
         onSaved()
@@ -385,8 +447,10 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     fun refresh() = run {
         profile?.let {
             optionalRequest { api!!.settings(it.id) }?.let(::applySettings)
-            progress = api!!.progress(it.id)
-            practiceLessons = api!!.practiceLessons(it.id)
+            if (!isProgressResetPending()) {
+                progress = api!!.progress(it.id)
+                readingPathKey?.let { scope -> refreshAssignedPractice(scope) }
+            }
         }
     }
     fun refreshClasses() = run { classes = api!!.classes() }

@@ -1,0 +1,206 @@
+{
+  "id": "meow-vietnamese-reading-12-plus",
+  "language": "vi-VN",
+  "profileLabel": "Meow",
+  "minimumAge": 12,
+  "lessons": [
+    {
+      "type": "Truyện tình huống",
+      "difficulty": 1,
+      "practiceLesson": {
+        "requestId": "5ab69127-e61a-4d21-87fc-87c7f096c6a1",
+        "title": "Bản đồ hành lang",
+        "passage": "Trước ngày hội sách, Mai vẽ sơ đồ từ cổng phụ đến phòng đọc. Trên giấy, đường tắt qua cầu thang phía tây ngắn hơn. Nhưng khi đi thử vào giờ ra chơi, Mai thấy học sinh xếp hàng ở đó để lấy nước. Đường qua sân tuy dài hơn lại rộng và ít người đứng.\n\nMai đánh dấu đường qua sân làm lối chính. Bạn vẫn giữ đường tắt trên sơ đồ và ghi: “Dùng khi hành lang vắng”. Nhờ vậy, nhóm trực cổng có thể chỉ đường theo tình hình trong ngày.",
+        "status": "DRAFT",
+        "focusTag": "Suy luận từ tình huống",
+        "questions": [
+          {
+            "prompt": "Vì sao Mai chọn đường qua sân làm lối chính?",
+            "options": ["Đường qua sân rộng và ít bị cản vào giờ đông.", "Đường qua sân ngắn hơn khi đo trên sơ đồ.", "Đường qua sân luôn dẫn đến cổng phụ trước."],
+            "correctIndex": 0
+          },
+          {
+            "prompt": "Khi nào người trực cổng nên chỉ khách đi đường tắt?",
+            "options": ["Khi khách đi thành một nhóm lớn.", "Khi hành lang phía tây vắng người.", "Khi hàng lấy nước đã kéo dài."],
+            "correctIndex": 1
+          },
+          {
+            "prompt": "Bài đọc cho thấy sơ đồ của Mai có ích nhất vì điều gì?",
+            "options": ["Chỉ dẫn một lối duy nhất để dễ nhớ.", "Ghi tất cả những gì Mai nhìn thấy khi đi thử.", "Cho người dùng hai lựa chọn và điều kiện để chọn."],
+            "correctIndex": 2
+          }
+        ]
+      },
+      "answerNotes": [
+        "Đoạn 1 đối chiếu chiều dài với độ rộng và lượng người trên đường.",
+        "Chú thích ở đoạn 2 đặt điều kiện dùng đường tắt.",
+        "Đoạn 2 cho thấy sơ đồ hướng dẫn cách chọn lối đi theo tình hình."
+      ]
+    },
+    {
+      "type": "Bài thông tin",
+      "difficulty": 1,
+      "practiceLesson": {
+        "requestId": "620f0906-154e-47d6-841c-b6b17fff4211",
+        "title": "Một số đo chưa đủ",
+        "passage": "Nhóm Duy muốn biết lớp lá khô có giúp đất lâu khô hơn không. Hai chậu giống nhau được đặt cạnh nhau và tưới cùng lượng nước. Nhóm phủ lá lên chậu A, còn chậu B không phủ lá.\n\nChiều hôm đầu, đất chậu A ẩm hơn. Duy định ghi kết luận ngay, nhưng bạn cùng nhóm nhận ra chậu B đã bị dời ra nắng lúc dọn sân. Cả nhóm đưa hai chậu về cạnh nhau, thống nhất giờ kiểm tra và lặp lại việc quan sát trong ba ngày trước khi kết luận.",
+        "status": "DRAFT",
+        "focusTag": "Kiểm tra nguyên nhân",
+        "questions": [
+          {
+            "prompt": "Chi tiết nào khiến kết quả ngày đầu chưa đủ để kết luận?",
+            "options": ["Hai chậu được tưới cùng một lượng nước.", "Nhóm chỉ phủ lá khô lên một chậu.", "Chậu B nhận thêm nắng sau khi bị dời chỗ."],
+            "correctIndex": 2
+          },
+          {
+            "prompt": "Trong lần thử lại, nhóm cần giữ điều gì khác nhau giữa hai chậu?",
+            "options": ["Có hoặc không có lớp lá khô.", "Giờ kiểm tra độ ẩm.", "Lượng nước được tưới."],
+            "correctIndex": 0
+          },
+          {
+            "prompt": "Việc quan sát thêm ba ngày giúp nhóm làm gì?",
+            "options": ["Biết chính xác độ ẩm bên trong từng chiếc lá.", "Xem kết quả có lặp lại trong cùng điều kiện hay không.", "Loại bỏ nhu cầu đặt hai chậu ở cùng vị trí."],
+            "correctIndex": 1
+          }
+        ]
+      },
+      "answerNotes": [
+        "Đoạn 2 cho biết vị trí chậu B đã thay đổi, làm lượng nắng khác nhau.",
+        "Lớp lá là yếu tố nhóm đang thử; các điều kiện khác cần tương đương.",
+        "Nhiều lần quan sát giúp xem sự khác biệt có nhất quán hay chỉ xảy ra một lần."
+      ]
+    },
+    {
+      "type": "Tin nhắn và thông báo",
+      "difficulty": 1,
+      "practiceLesson": {
+        "requestId": "21e397a3-ba20-4d37-8af8-b7cd975a0040",
+        "title": "Tin nhắn chưa xác nhận",
+        "passage": "Tối thứ sáu, nhóm lớp nhận ảnh chụp một tin nhắn nói buổi tập ngày mai đã chuyển sang phòng nhạc. Ảnh chỉ còn phần nội dung, không có tên người gửi hay giờ đăng. Một bạn định báo lại cho cả đội ngay.\n\nVy mở kênh thông báo của trường. Bản cập nhật lúc 19 giờ ghi buổi tập vẫn ở nhà đa năng, chỉ đổi từ 8 giờ sang 9 giờ. Vy gửi đường dẫn cùng lời nhắn ngắn để các bạn tự kiểm tra. Vài phút sau, người gửi ảnh xác nhận đó là tin của tuần trước.",
+        "status": "DRAFT",
+        "focusTag": "Đối chiếu thông tin",
+        "questions": [
+          {
+            "prompt": "Điều gì Vy cần xác minh trước khi chuyển tiếp thông tin về buổi tập?",
+            "options": ["Trong ảnh có nhắc đến phòng nhạc không.", "Tin nhắn có còn áp dụng cho buổi tập ngày mai không.", "Tin nhắn đã được chụp thành ảnh hay chưa."],
+            "correctIndex": 1
+          },
+          {
+            "prompt": "Thông tin nào nên gửi lại cho đội?",
+            "options": ["9 giờ tại phòng nhạc.", "8 giờ tại nhà đa năng.", "9 giờ tại nhà đa năng."],
+            "correctIndex": 2
+          },
+          {
+            "prompt": "Vì sao gửi đường dẫn hữu ích hơn chỉ nhắn “Mình xem rồi”?",
+            "options": ["Các bạn có thể kiểm tra nguồn và giờ cập nhật.", "Đường dẫn tự động ngăn tin cũ xuất hiện lại.", "Các bạn có thể dùng nó để đổi lịch của trường."],
+            "correctIndex": 0
+          }
+        ]
+      },
+      "answerNotes": [
+        "Đoạn 1 cho biết ảnh thiếu thông tin về người gửi và thời điểm.",
+        "Dựa vào thông báo lúc 19 giờ trong đoạn 2.",
+        "Đường dẫn cho phép người nhận kiểm tra thông tin từ nơi đăng ban đầu."
+      ]
+    },
+    {
+      "type": "Bài nêu ý kiến",
+      "difficulty": 2,
+      "practiceLesson": {
+        "requestId": "8c118550-7376-4c0d-baa4-0f9897d121de",
+        "title": "Hai cách dùng quỹ lớp",
+        "passage": "Lớp còn 300 nghìn đồng cho góc đọc. Lan muốn mua ba cuốn mới vì nhiều bạn đang chờ truyện cùng chủ đề. Phúc đề nghị dùng 120 nghìn để sửa kệ bị nghiêng, rồi dùng phần còn lại mua sách cũ. Phúc nhắc rằng tuần trước một chồng sách đã bị rơi khi có bạn lấy quyển ở dưới.\n\nCả lớp vẫn chọn mua sách, nhưng thống nhất sửa kệ trước. Sau một tháng, nhóm trực sẽ xem các bạn mượn những cuốn nào nhiều nhất để đề xuất lần mua sau.",
+        "status": "DRAFT",
+        "focusTag": "So sánh lý lẽ",
+        "questions": [
+          {
+            "prompt": "Lý lẽ mạnh nhất giúp giải thích thứ tự quyết định của lớp là gì?",
+            "options": ["Kệ từng làm sách rơi, nên sửa kệ giúp góc đọc an toàn hơn.", "Mua sách cũ luôn giúp đọc được nhiều hơn mua sách mới.", "Lớp có thể hoãn mua sách để giữ nguyên toàn bộ số tiền."],
+            "correctIndex": 0
+          },
+          {
+            "prompt": "Quyết định cuối cùng giữ được đề xuất nào của Lan?",
+            "options": ["Dành toàn bộ số tiền để mua ba cuốn mới.", "Dùng một phần ngân sách để bổ sung sách.", "Mua ngay những cuốn cùng một chủ đề."],
+            "correctIndex": 1
+          },
+          {
+            "prompt": "Theo đoạn cuối, dữ liệu lượt mượn giúp lớp quyết định điều gì?",
+            "options": ["Ai được quyền dùng góc đọc.", "Khi nào phải sửa kệ lần thứ hai.", "Nên ưu tiên sách nào ở đợt mua tiếp theo."],
+            "correctIndex": 2
+          }
+        ]
+      },
+      "answerNotes": [
+        "Đoạn 1 đưa ra sự cố thật với kệ; đoạn 2 cho biết lớp sửa kệ trước.",
+        "Cụm “vẫn chọn mua sách” cho thấy mục tiêu bổ sung sách được giữ lại.",
+        "Nhóm trực xem các cuốn được mượn nhiều để đề xuất lần mua sau."
+      ]
+    },
+    {
+      "type": "Truyện ngắn",
+      "difficulty": 2,
+      "practiceLesson": {
+        "requestId": "8000bbcf-8618-4afc-99f2-5d909ded06c4",
+        "title": "Chỗ ngồi cạnh cửa",
+        "passage": "Trong buổi diễn thử, Hà xin đổi chỗ ra cạnh cửa. Tâm nghĩ Hà chán vì từ đó khó nhìn sân khấu. Nhưng mỗi khi nhóm tập nói nhỏ, Hà lại bước ra hành lang, đứng yên một lúc rồi quay vào ghi gì đó.\n\nCuối buổi, Hà đưa Tâm tờ giấy: “Đoạn mở đầu nghe rõ. Đến phần giữa, tiếng quạt lấn mất hai câu”. Hà muốn thử xem khán giả ngồi xa có nghe được không. Tâm cùng nhóm dời quạt sang bên và nhờ Hà kiểm tra lại.",
+        "status": "DRAFT",
+        "focusTag": "Suy luận về nhân vật",
+        "questions": [
+          {
+            "prompt": "Chi tiết nào đầu tiên gợi ý rằng Hà đang làm một việc có mục đích?",
+            "options": ["Tâm thấy chỗ cạnh cửa khó nhìn sân khấu.", "Nhóm có một buổi diễn thử.", "Hà nhiều lần ra hành lang nghe rồi quay vào ghi chép."],
+            "correctIndex": 2
+          },
+          {
+            "prompt": "Vì sao nhận định ban đầu của Tâm thay đổi?",
+            "options": ["Hà quay lại chỗ cũ để nhìn sân khấu rõ hơn.", "Tờ giấy của Hà cho thấy bạn đang kiểm tra âm thanh.", "Tâm nghe tiếng quạt ngừng ngay giữa buổi."],
+            "correctIndex": 1
+          },
+          {
+            "prompt": "Nhóm dời quạt rồi kiểm tra lại để biết điều gì?",
+            "options": ["Hai câu bị lấn tiếng có nghe rõ hơn từ chỗ xa không.", "Khán giả đã có đủ chỗ ngồi cạnh cửa chưa.", "Hà có nhớ nguyên văn phần mở đầu hay không."],
+            "correctIndex": 0
+          }
+        ]
+      },
+      "answerNotes": [
+        "Việc Hà lặp lại cùng một cách quan sát rồi ghi chép cho thấy đây là một phép thử.",
+        "Đoạn 2 cho biết Hà lưu ý chất lượng âm thanh ở chỗ ngồi xa.",
+        "Nhờ Hà kiểm tra lại giúp biết thay đổi vị trí quạt có cải thiện âm thanh không."
+      ]
+    },
+    {
+      "type": "Kế hoạch và dữ kiện",
+      "difficulty": 2,
+      "practiceLesson": {
+        "requestId": "05d731ec-4783-4c93-9cef-12aa57cf9388",
+        "title": "Mười phút trước giờ mở cửa",
+        "passage": "Cửa triển lãm mở lúc 9 giờ. Lúc 8 giờ 50, nhóm của Nhi còn ba việc: dán nhãn ảnh trong 6 phút, chuẩn bị bàn ghi tên trong 4 phút và thử loa trong 5 phút. Nhãn ảnh và bàn ghi tên cần sẵn sàng trước giờ mở cửa. Việc thử loa chỉ cần xong trước phần giới thiệu lúc 9 giờ 10.\n\nNhi giao một bạn dán nhãn và một bạn chuẩn bị bàn ghi tên ngay. Bạn còn lại mang loa đến phòng bên để thử sau khi khách đã vào xem ảnh.",
+        "status": "DRAFT",
+        "focusTag": "Đọc điều kiện và lập kế hoạch",
+        "questions": [
+          {
+            "prompt": "Vì sao Nhi chia hai việc đầu cho hai bạn?",
+            "options": ["Hai việc cộng lại mất hơn 15 phút.", "Hai việc chỉ có thể bắt đầu sau khi thử loa.", "Làm song song để cả hai việc xong trước giờ mở cửa."],
+            "correctIndex": 2
+          },
+          {
+            "prompt": "Nếu thử loa bắt đầu lúc 9 giờ 03, loa sẽ thử xong lúc nào?",
+            "options": ["9 giờ 08.", "9 giờ 10.", "9 giờ 13."],
+            "correctIndex": 0
+          },
+          {
+            "prompt": "Chi tiết nào cho phép nhóm dời việc thử loa sang sau 9 giờ?",
+            "options": ["Bàn ghi tên chỉ mất 4 phút để chuẩn bị.", "Phần giới thiệu dùng loa bắt đầu lúc 9 giờ 10.", "Dán nhãn ảnh là việc mất nhiều thời gian nhất."],
+            "correctIndex": 1
+          }
+        ]
+      },
+      "answerNotes": [
+        "6 cộng 4 phút vừa chạm giờ mở cửa; làm song song giúp xong cả hai sớm hơn.",
+        "Giờ thử bắt đầu lúc 9 giờ 03 và mất 5 phút.",
+        "Mốc cần xong thử loa là thời điểm giới thiệu, muộn hơn mốc mở cửa."
+      ]
+    }
+  ]
+}

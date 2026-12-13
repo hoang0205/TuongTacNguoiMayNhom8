@@ -52,6 +52,8 @@ internal fun OverviewScreen(
     onPath: () -> Unit,
     onStartSession: () -> Unit,
     onReadTogether: () -> Unit,
+    assignedPracticeCount: Int,
+    onPractice: () -> Unit,
     showStatus: Boolean,
     status: @Composable ColumnScope.() -> Unit
 ) {
@@ -87,6 +89,25 @@ internal fun OverviewScreen(
                                 onAction = if (ready && current != null) onStartSession else onPath
                             )
                         }
+                    }
+                }
+            }
+            item(key = "assigned-practice") {
+                InkCard(OverviewContent, onClick = onPractice) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LineIcon(Mark.BOOK, Modifier.size(24.dp), OrgDark)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SummaryTitle("Bài luyện thêm")
+                            Text(
+                                if (assignedPracticeCount > 0) "$assignedPracticeCount bài đang chờ con"
+                                else "Xem bài người lớn giao",
+                                color = Muted, style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        LineIcon(Mark.ARROW, Modifier.size(20.dp), Ink)
                     }
                 }
             }

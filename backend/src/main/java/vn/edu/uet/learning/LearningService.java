@@ -144,6 +144,7 @@ class LearningService {
         submissions.retireRequests(profileId);
         answers.deleteByProfileId(profileId);
         submissions.deleteByProfileId(profileId);
+        practiceLessons.resetAssignments(profileId);
         pathResults.deleteByProfileId(profileId);
         pathStates.deleteById(profileId);
     }

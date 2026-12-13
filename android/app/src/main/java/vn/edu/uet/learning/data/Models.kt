@@ -4,7 +4,7 @@ data class Account(val username: String, val role: String, val displayName: Stri
 data class RegisterRequest(val username: String, val password: String, val displayName: String?, val role: String)
 data class ClassSummary(val id: Long, val name: String, val profileCount: Long)
 data class LearnerProfile(val id: String, val name: String, val description: String, val simulated: Boolean,
-    val avatar: String?, val ageGroup: String?)
+    val avatar: String?, val ageGroup: String?, val owner: String? = null)
 data class ProfileInput(val name: String, val avatar: String?, val ageGroup: String?)
 // textSize is SMALL, MEDIUM or LARGE (null from a server without it); largeText mirrors LARGE for older servers and apps.
 data class ProfileSettings(
@@ -78,6 +78,7 @@ data class Progress(val completedActivities: Long, val allAnswers: Int, val assi
 data class ProgressCharts(val correctAnswers: Int, val incorrectAnswers: Int, val completions: List<DailyCompletion>)
 data class DailyCompletion(val date: String, val completedActivities: Long)
 data class LessonResult(val lessonId: String, val correct: Int, val total: Int, val attempts: Int)
+internal data class PracticeHistoryEntry(val lesson: Lesson, val latestResult: LessonResult?)
 data class RecentSubmission(val submissionId: Long, val lessonId: String, val lessonTitle: String, val skill: String,
     val level: String, val mode: String, val assistance: String, val correct: Int, val total: Int, val createdAt: String)
 data class ClassSkillStat(val skill: String, val skillLabel: String, val validAnswers: Int, val correctAnswers: Int, val accuracy: Double)

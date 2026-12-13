@@ -454,6 +454,46 @@ class ApiIntegrationTest {
         assertEquals(0, submissions.countRetiredRequest(id, old.requestId().toString()));
     }
 
+    @Test void resetProgressReturnsPracticeLessonsToDraftForOnlyTheSelectedProfile() throws Exception {
+        String owner = newParent();
+        String profile = mapper.readTree(send("POST", "/api/profiles", owner, Map.of("name", "Meow"), 201)).path("id").asText();
+        String sibling = mapper.readTree(send("POST", "/api/profiles", owner, Map.of("name", "Bạn khác"), 201)).path("id").asText();
+        String base = "/api/profiles/" + profile;
+        String lessonsUrl = base + "/practice-lessons";
+        String siblingLessons = "/api/profiles/" + sibling + "/practice-lessons";
+        var input = new PracticeLessonService.Input(UUID.randomUUID(), "Mèo Mướp",
+            "Na cho mèo Mướp uống nước.", "Ai cho Mướp uống nước?", List.of("Tí", "Na", "Bà"), 1);
+        var second = new PracticeLessonService.Input(UUID.randomUUID(), input.title(), input.passage(),
+            input.question(), input.options(), 1);
+        var finished = mapper.readTree(send("POST", lessonsUrl, owner, input, 201));
+        var waiting = mapper.readTree(send("POST", lessonsUrl, owner, second, 201));
+        send("POST", siblingLessons, owner, input, 201);
+        String lessonId = finished.path("id").asText();
+        var submission = new LearningService.SubmitRequest(UUID.randomUUID(), lessonId, LearningService.Mode.TEXT,
+            LearningService.Assistance.NONE, List.of(new LearningService.Choice(
+                finished.path("questions").get(0).path("id").asText(), 1, 1)));
+        post(profile, owner, submission, 200);
+        send("DELETE", base + "/progress", owner, null, 204);
+        send("DELETE", base + "/progress", owner, null, 204);
+
+        assertTrue(mapper.readTree(send("GET", lessonsUrl, owner, null, 200)).isEmpty());
+        assertTrue(mapper.readTree(send("GET", base + "/progress", owner, null, 200)).path("lessons").isEmpty());
+        assertEquals("ASSIGNED", mapper.readTree(send("GET", siblingLessons, owner, null, 200)).get(0).path("status").asText());
+        var drafts = mapper.readTree(send("GET", lessonsUrl + "?authoring=true", owner, null, 200));
+        assertEquals(2, drafts.size());
+        for (var draft : drafts) {
+            assertEquals("DRAFT", draft.path("status").asText());
+            assertFalse(draft.hasNonNull("assignedAt"));
+            assertEquals(input.passage(), draft.path("content").asText());
+        }
+        post(profile, owner, submission, 409);
+        assertEquals(lessonId, mapper.readTree(send("POST", lessonsUrl, owner, input, 201)).path("id").asText());
+        var reassigned = mapper.readTree(send("POST", lessonsUrl + "/" + lessonId + "/assign", owner, null, 200));
+        assertEquals("ASSIGNED", reassigned.path("status").asText());
+        assertTrue(reassigned.hasNonNull("assignedAt"));
+        assertNotEquals(waiting.path("id").asText(), reassigned.path("id").asText());
+    }
+
     @Test void parentCanCreateAndAssignAPracticeLessonToOneProfile() throws Exception {
         String user = newParent();
         String profileId = mapper.readTree(send("POST", "/api/profiles", user, Map.of("name", "Bé Na"), 201)).get("id").asText();

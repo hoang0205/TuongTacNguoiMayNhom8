@@ -354,11 +354,10 @@ internal fun PathHostScreen(
                 PathLevelUp(advancedStrand ?: Strand.M1, ::returnToMap)
             }
             PathRoute.PRACTICE_LESSONS -> PracticeLessonsScreen(
-                lessons = vm.assignedPracticeLessons,
-                results = vm.progress?.lessons.orEmpty(),
+                vm = vm,
+                scope = scope,
                 onOpen = onOpenLesson,
-                onBack = { route = PathRoute.MAP },
-                scope = scope
+                onBack = { route = PathRoute.MAP }
             )
             PathRoute.PLACEMENT, PathRoute.ASSESSMENT_REPORT -> {
                 val showReport = destination == PathRoute.ASSESSMENT_REPORT

@@ -144,6 +144,13 @@ class PracticeLessonService {
         }
     }
 
+    void resetAssignments(String profileId) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        for (var lesson : lessons.findByProfileIdOrderByCreatedAtDescId(profileId)) {
+            if (lesson.status != Status.DRAFT) setStatus(lesson, Status.DRAFT, now);
+        }
+    }
+
     private void checkWriteAndLock(String profileId, String username) {
         access.checkWrite(profileId, username);
         profiles.lockById(profileId).orElseThrow(() -> error(HttpStatus.NOT_FOUND, "Không tìm thấy hồ sơ."));

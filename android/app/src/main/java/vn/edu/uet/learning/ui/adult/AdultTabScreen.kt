@@ -17,7 +17,7 @@ import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.path.*
 import vn.edu.uet.learning.ui.components.BookScreenTransition
 
-private enum class AdultDestination { OVERVIEW, ASSIGN, COMPOSE, SETTINGS, DELETE, REPORT, CHECK }
+private enum class AdultDestination { OVERVIEW, ASSIGN, COMPOSE, HISTORY, SETTINGS, DELETE, REPORT, CHECK }
 
 @Composable
 internal fun AdultTabScreen(
@@ -111,6 +111,7 @@ internal fun AdultTabScreen(
                                 topic = it
                                 page = AdultDestination.ASSIGN
                             },
+                            onOpenPracticeHistory = { page = AdultDestination.HISTORY },
                             onReplay = onReplaySession,
                             assignedCount = vm.assignedPracticeLessons.size,
                             onDetailVisibilityChanged = { viewingDetail = it }
@@ -144,6 +145,10 @@ internal fun AdultTabScreen(
                                 assigned()
                             }
                         )
+                        AdultDestination.HISTORY -> PracticeHistoryScreen(vm, scope, name, onBack = {
+                            pageState.removeState(AdultDestination.HISTORY.name)
+                            showOverview()
+                        })
                         AdultDestination.SETTINGS -> AdultSettingsScreen(vm, scope, speech, effects, mayVoice, state,
                             onSave = { input, onSaved -> requireAdult { onSaveReadingSettings(input, onSaved) } },
                             onLogout = { requireAdult(onRequestLogout) },
@@ -157,11 +162,14 @@ internal fun AdultTabScreen(
                             }
                             DeleteProgressScreen(name, onBack = backToSettings) {
                                 requireAdult {
-                                    state = PathStore.clear(context, scope)
-                                    vm.startPathSync(scope)
-                                    onPathSessionReset()
-                                    pageState.removeState(AdultDestination.OVERVIEW.name)
-                                    backToSettings()
+                                    if (vm.canResetProgress && vm.readingPathKey == scope && !vm.busy) {
+                                        state = PathStore.clear(context, scope)
+                                        vm.clearPracticeAfterProgressReset(scope)
+                                        vm.startPathSync(scope)
+                                        onPathSessionReset()
+                                        pageState.removeState(AdultDestination.OVERVIEW.name)
+                                        backToSettings()
+                                    }
                                 }
                             }
                         }

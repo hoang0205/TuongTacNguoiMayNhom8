@@ -45,6 +45,7 @@ import vn.edu.uet.learning.ui.components.MayBubble
 // Steps: 0 = read the story, 1..n = one question each, n+1 = review before sending. Nothing else from the app shows.
 @Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(List<String>)->Unit,onPause:()->Unit,onExit:()->Unit,requireAdult:(()->Unit)->Unit,returnLabel:String,onEffect:(Effect)->Unit) {
     val lesson=vm.lesson ?: return
+    val assignedPractice = lesson.status != null
     val playEffect = LocalPlayEffect.current
     val count=lesson.questions.size
     var savedStep by rememberSaveable(lesson.id) { mutableIntStateOf(0) }
@@ -62,7 +63,8 @@ import vn.edu.uet.learning.ui.components.MayBubble
     // The device back key walks back through the steps; on the first step it asks before leaving, like ✕.
     BackHandler(enabled=reading && !vm.locked && step>0 && !vm.busy) { savedStep=step-1 }
 
-    Column(Modifier.fillMaxSize()) {
+    val viewport = if (assignedPractice) Modifier.statusBarsPadding().navigationBarsPadding() else Modifier
+    Column(Modifier.fillMaxSize().then(viewport)) {
         FocusBar(vm,stepLabel(vm,step,count),step,count,onPause,onExit)
         if (vm.busy) Text("Đang xử lý…", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = Muted)
         Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
@@ -77,7 +79,8 @@ import vn.edu.uet.learning.ui.components.MayBubble
                         }
                         vm.result!=null -> ResultBody(vm.result!!, lesson.id, size, line, onEffect)
                         step==0 -> {
-                            Pill("${skillName(lesson.skill) ?: lesson.skillLabel}, ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
+                            if (assignedPractice) Pill("Bài người lớn giao", Soft, OrgDark)
+                            else Pill("${skillName(lesson.skill) ?: lesson.skillLabel}, ${levelLabel(lesson.level)}",skillColor(lesson.skill),skillInk(lesson.skill))
                             Text(lesson.title,Modifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                             SoftCard {
                                 Text(lesson.content, style = LearnText.copy(fontSize = size, lineHeight = line))
@@ -121,7 +124,10 @@ import vn.edu.uet.learning.ui.components.MayBubble
                                 ReviewRow(i,q.prompt,chosen?.let{"${'A'+it}. ${q.options[it]}"} ?: "Chưa chọn",!vm.locked && !vm.busy) { savedStep=i+1 }
                             }
                             SoftCard {
-                                Text("Người lớn xác nhận",style=MaterialTheme.typography.titleMedium)
+                                Text(
+                                    if (assignedPractice) "Ghi nhận trợ giúp (không bắt buộc)" else "Người lớn xác nhận",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                                 Text("Con có được trợ giúp nội dung khi trả lời không?",color=Muted)
                                 OutlinedButton(onClick={if(showAssistance) showAssistance=false else requireAdult{showAssistance=true}},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
                                     Text(assistanceLabel(vm.assistance))
