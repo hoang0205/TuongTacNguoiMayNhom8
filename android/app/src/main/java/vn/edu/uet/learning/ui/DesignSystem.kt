@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.data.ProfileSettings
 
-internal enum class Mark { HOME, BOOK, CHART, PERSON, ADULT, LOCK, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, CLOSE, PATH, REFRESH, CLOUD }
+internal enum class Mark { HOME, BOOK, CHART, PERSON, ADULT, LOCK, AUDIO, PAUSE, HELP, CHECK, ARROW, BACK, SETTINGS, EXIT, CLOSE, PATH, GAME, REFRESH, CLOUD }
 
 @Composable
 internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = Purple) {
@@ -67,6 +67,18 @@ internal fun LineIcon(mark: Mark, modifier: Modifier = Modifier, color: Color = 
                 Mark.SETTINGS -> { drawCircle(color,7f,Offset(12f,12f),style=Stroke(1.8f)); drawCircle(color,2.5f,Offset(12f,12f),style=Stroke(1.8f)); line(12f,2f,12f,5f);line(12f,19f,12f,22f);line(2f,12f,5f,12f);line(19f,12f,22f,12f) }
                 Mark.EXIT -> { outline(listOf(Offset(10f,4f),Offset(4f,4f),Offset(4f,20f),Offset(10f,20f)));line(9f,12f,21f,12f);outline(listOf(Offset(16f,7f),Offset(21f,12f),Offset(16f,17f))) }
                 Mark.CLOSE -> { line(6f,6f,18f,18f); line(18f,6f,6f,18f) }
+                Mark.GAME -> {
+                    outline(
+                        listOf(Offset(7f, 6f), Offset(17f, 6f), Offset(20f, 8f), Offset(22f, 16f),
+                            Offset(20f, 19f), Offset(17f, 18f), Offset(15f, 15f), Offset(9f, 15f),
+                            Offset(7f, 18f), Offset(4f, 19f), Offset(2f, 16f), Offset(4f, 8f)),
+                        closed = true
+                    )
+                    line(6.5f, 10.5f, 10.5f, 10.5f)
+                    line(8.5f, 8.5f, 8.5f, 12.5f)
+                    drawCircle(color, 1f, Offset(16f, 10f))
+                    drawCircle(color, 1f, Offset(18f, 12f))
+                }
                 Mark.REFRESH -> {
                     drawArc(
                         color, -35f, 305f, false, Offset(4f, 4f), Size(16f, 16f),

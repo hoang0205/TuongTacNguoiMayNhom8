@@ -30,6 +30,7 @@ import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.adult.AdultTabScreen
 import vn.edu.uet.learning.ui.components.ActiveBookScreen
 import vn.edu.uet.learning.ui.components.MotionSettings
+import vn.edu.uet.learning.ui.games.NonLaGameScreen
 import vn.edu.uet.learning.ui.overview.FamilyReadingDialog
 import vn.edu.uet.learning.ui.overview.OverviewScreen
 import vn.edu.uet.learning.ui.path.PathEntry
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
 private enum class Page(val label: String, val icon: Mark) {
     HOME("Tổng quan", Mark.HOME),
     PATH("Lộ trình", Mark.PATH),
+    GAMES("Trò chơi", Mark.GAME),
     ADULT("Người lớn", Mark.ADULT),
     PRACTICE("Bài luyện thêm", Mark.BOOK)
 }
@@ -82,6 +84,7 @@ private enum class Page(val label: String, val icon: Mark) {
     var pathFocused by remember { mutableStateOf(false) }
     val pathScreenState = rememberSaveableStateHolder()
     val overviewScreenState = rememberSaveableStateHolder()
+    val gamesScreenState = rememberSaveableStateHolder()
     var showWelcomeAssessment by rememberSaveable { mutableStateOf(false) }
     var pathEntry by rememberSaveable(vm.profile?.id) { mutableStateOf<PathEntry?>(null) }
     var replaySessionIndex by rememberSaveable(vm.profile?.id) { mutableStateOf<Int?>(null) }
@@ -187,7 +190,7 @@ private enum class Page(val label: String, val icon: Mark) {
         vm.editorOpen -> TopBarSpec(if (vm.editing == null) "Thêm hồ sơ" else "Hồ sơ và cài đặt", vm::closeEditor, adult = true)
         createdProfile != null -> TopBarSpec("Hồ sơ đã tạo", null, adult = true)
         vm.profile == null -> TopBarSpec(if (vm.profiles.isEmpty()) "Hồ sơ của con" else "Hôm nay ai học?", null, adult = true)
-        page == Page.PATH || page == Page.PRACTICE -> null
+        page == Page.PATH || page == Page.PRACTICE || page == Page.GAMES -> null
         !adultUnlocked -> TopBarSpec("Cổng người lớn", {
             speech.stopMay()
             page = Page.HOME
@@ -200,9 +203,12 @@ private enum class Page(val label: String, val icon: Mark) {
         if (vm.result != null && vm.lesson?.status != null) vm.closeLesson()
         else confirmClose = true
     }
-    BackHandler(enabled = inLesson || (!hideNavigation && barBack != null)) {
-        if (inLesson) leaveLesson()
-        else barBack?.invoke()
+    BackHandler(enabled = inLesson || (!hideNavigation && (barBack != null || page == Page.GAMES))) {
+        when {
+            inLesson -> leaveLesson()
+            page == Page.GAMES && barBack == null -> page = Page.HOME
+            else -> barBack?.invoke()
+        }
     }
     fun read(segments:List<String>) {
         if(speech.speak(segments,readingRate, readingVoice)) vm.selectPresentationMode("AUDIO")
@@ -275,13 +281,14 @@ private enum class Page(val label: String, val icon: Mark) {
                     openingWelcomeAssessment -> "welcome-assessment"
                     vm.profile == null -> if (createdProfile == null) "profiles" else "profile-created"
                     page == Page.PATH -> "path"
+                    page == Page.GAMES -> "games"
                     page == Page.PRACTICE -> "practice"
                     page == Page.ADULT -> if (adultUnlocked) "adult" else "adult-gate"
                     pathScope != null -> "home"
                     else -> "unavailable"
                 }
                 val activeTab = when (screen) {
-                    "home", "path", "adult", "adult-gate" -> page
+                    "home", "path", "games", "adult", "adult-gate" -> page
                     else -> null
                 }
                 ActiveBookScreen(vm.profile?.id to screen, activeTab, Modifier.fillMaxSize()) {
@@ -309,6 +316,11 @@ private enum class Page(val label: String, val icon: Mark) {
                     )
                     else if (screen == "practice" && pathScope != null) {
                         PracticeLessonsScreen(vm, pathScope, vm::openLesson, onBack = { page = Page.HOME })
+                    }
+                    else if (screen == "games" && pathScope != null) {
+                        gamesScreenState.SaveableStateProvider(pathScope) {
+                            NonLaGameScreen(scope = pathScope, active = page == Page.GAMES, readingSize = vm.textSize)
+                        }
                     }
                     else if (screen == "home" && pathScope != null) {
                         overviewScreenState.SaveableStateProvider(pathScope) {
@@ -461,6 +473,7 @@ private enum class Page(val label: String, val icon: Mark) {
                     adultScreenState.removeState(it)
                     pathScreenState.removeState(it)
                     overviewScreenState.removeState(it)
+                    gamesScreenState.removeState(it)
                 }
                 vm.logout()
                 confirmLogout = false
