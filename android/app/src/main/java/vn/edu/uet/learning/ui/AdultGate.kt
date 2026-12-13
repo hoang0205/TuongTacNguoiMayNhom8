@@ -51,16 +51,14 @@ internal fun AdultGateViewport(
         if (showStatus) {
             AdultLockedBadgeRow()
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val viewportHeight = maxHeight
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .heightIn(min = viewportHeight).padding(horizontal = 4.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                AdultGateContent(unlockMinutes, onPass)
-            }
+        Column(
+            Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            AdultGateContent(unlockMinutes, onPass)
         }
     }
 }
