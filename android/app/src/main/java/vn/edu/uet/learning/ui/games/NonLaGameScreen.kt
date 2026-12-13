@@ -147,7 +147,7 @@ internal fun NonLaGameScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = Ink
             )
-            Text("Đọc theo nhịp của con để đưa nón lá qua từng bờ ruộng.",
+            Text("Đọc theo nhịp của con để đưa nón lá qua từng chướng ngại vật.",
                 style = MaterialTheme.typography.bodyMedium, color = Muted)
             val loaded = content
             when {
@@ -182,6 +182,8 @@ private fun NonLaBoard(
     var selectedReviewIds by rememberSaveable(scope) { mutableStateOf(arrayListOf<String>()) }
     var reviewIndex by rememberSaveable(scope) { mutableIntStateOf(-1) }
     var paused by rememberSaveable(scope) { mutableStateOf(false) }
+    // Entry requires a tap even when a previous round was saved after leaving the tab.
+    var started by remember(scope) { mutableStateOf(false) }
     var feedback by remember(scope) { mutableStateOf<String?>(null) }
     var jumpingPrompt by remember(scope) { mutableStateOf<PronunciationSample?>(null) }
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -212,7 +214,7 @@ private fun NonLaBoard(
     val done = progress >= total && !jumping
     val reviewPrompt = if (reviewing) reviewQueue.getOrNull(displayCompleted) else null
     val prompt = jumpingPrompt ?: if (reviewing) reviewPrompt?.sample else round.getOrNull(completed)
-    val canPlay = active && foreground && !paused && !jumping && !done
+    val canPlay = started && active && foreground && !paused && !jumping && !done
     val manualMode = !mic.available || micUnavailable ||
         (permissionRequested && !permissionGranted && !permissionInFlight)
 
@@ -231,12 +233,13 @@ private fun NonLaBoard(
     }
 
     fun leaveGame() {
+        started = false
         reset(mode)
         onDone()
     }
 
     fun advance() {
-        if (!tabActive || !foreground || paused || jumpingPrompt != null) return
+        if (!started || !tabActive || !foreground || paused || jumpingPrompt != null) return
         val previous = prompt ?: return
         mic.stop()
         feedback = null
@@ -257,7 +260,7 @@ private fun NonLaBoard(
         }
     }
 
-    LaunchedEffect(seed, reviewing, done) { scroll.scrollTo(0) }
+    LaunchedEffect(seed, started, reviewing, done) { scroll.scrollTo(0) }
 
     val requestMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionGranted = granted
@@ -279,7 +282,7 @@ private fun NonLaBoard(
         val sample = prompt ?: return@LaunchedEffect
         // Give the recognizer time to release the previous session and keep the jump sound out of its input.
         delay(if (retry == 0) 230L else 650L)
-        if (!tabActive || !foreground || paused || jumpingPrompt != null) return@LaunchedEffect
+        if (!started || !tabActive || !foreground || paused || jumpingPrompt != null) return@LaunchedEffect
         mic.start(
             onResult = { alternatives ->
                 busyRetries = 0
@@ -326,10 +329,43 @@ private fun NonLaBoard(
 
     InkCard {
         SegmentedControl(ModeOptions, mode, enabled = active && !jumping) {
-            if (it != mode) reset(it)
+            if (it != mode) {
+                started = false
+                reset(it)
+            }
         }
         if (round.isEmpty()) {
             Text("Chưa có mục đọc ở chế độ này.", color = Muted)
+            return@InkCard
+        }
+        if (!started) {
+            val resuming = completed > 0
+            RiceFieldScene(0f)
+            Text(
+                when {
+                    done -> "Lượt trước đã hoàn thành"
+                    resuming -> "Lượt chơi đang dở"
+                    else -> "Sẵn sàng chưa?"
+                },
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge, color = Ink
+            )
+            val taskLabel = if (mode == PronunciationMode.WORD) "từ" else "cụm từ"
+            Text(
+                "Mỗi lượt có ${round.size} $taskLabel. Con đọc theo nhịp của mình.",
+                style = MaterialTheme.typography.bodyMedium, color = Muted
+            )
+            PrimaryButton(
+                when {
+                    done -> "Xem kết quả"
+                    resuming -> "Tiếp tục"
+                    else -> "Bắt đầu"
+                },
+                Modifier.fillMaxWidth(), enabled = active && foreground
+            ) {
+                paused = false
+                started = true
+            }
             return@InkCard
         }
         if (done) {

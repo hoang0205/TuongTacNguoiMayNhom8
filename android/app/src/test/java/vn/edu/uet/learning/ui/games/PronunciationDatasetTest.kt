@@ -64,12 +64,14 @@ class PronunciationDatasetTest {
     }
 
     @Test
-    fun seededRoundsRestoreTheSameMixOfFivePrompts() {
+    fun seededRoundsRestoreTenDistinctPrompts() {
         for (mode in PronunciationMode.entries) {
             val items = PronunciationDataset.round(samples, mode, Random(156))
             assertEquals(items, PronunciationDataset.round(samples, mode, Random(156)))
-            assertEquals(5, items.size)
-            assertEquals(5, items.map { it.targetGroup }.toSet().size)
+            assertEquals(10, items.size)
+            assertEquals(items.size, items.map { it.id }.toSet().size)
+            val availableGroups = samples.filter { it.sampleType == mode.sampleType }.map { it.targetGroup }.toSet()
+            assertEquals(availableGroups, items.map { it.targetGroup }.toSet())
             assertTrue(items.all { it.sampleType == mode.sampleType })
             assertEquals(items.sortedBy { it.difficulty }, items)
         }
