@@ -53,13 +53,16 @@ class PronunciationDatasetTest {
     }
 
     @Test
-    fun packagedDatasetPreservesTheSuppliedRowsAndLabels() {
-        assertEquals(200, samples.size)
-        assertEquals(200, samples.map { it.id }.toSet().size)
-        assertEquals(200, samples.map { it.text }.toSet().size)
+    fun packagedDatasetContainsOneThousandDistinctTargets() {
+        assertEquals(1000, samples.size)
+        assertEquals((1..1000).map { "VI" + it.toString().padStart(3, '0') }, samples.map { it.id })
+        assertEquals(
+            1000,
+            samples.map { Normalizer.normalize(it.text.trim(), Normalizer.Form.NFC).lowercase() }.toSet().size
+        )
         assertEquals(setOf("unvalidated"), samples.map { it.labelStatus }.toSet())
-        assertEquals(89, samples.count { it.sampleType == PronunciationMode.WORD.sampleType })
-        assertEquals(111, samples.count { it.sampleType == PronunciationMode.PHRASE.sampleType })
+        assertEquals(305, samples.count { it.sampleType == PronunciationMode.WORD.sampleType })
+        assertEquals(695, samples.count { it.sampleType == PronunciationMode.PHRASE.sampleType })
         assertTrue(samples.all { it.text.split(Regex("\\s+")).size == it.syllableCount })
     }
 

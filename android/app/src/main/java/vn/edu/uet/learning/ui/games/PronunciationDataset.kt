@@ -41,7 +41,7 @@ internal fun toggleReviewWord(selected: List<String>, id: String): List<String> 
 }
 
 internal object PronunciationDataset {
-    const val ASSET_PATH = "games/vietnamese_pronunciation_200.json"
+    const val ASSET_PATH = "games/vietnamese_pronunciation_1000.json"
     const val REVIEW_ASSET_PATH = "games/non_la_review_contexts.json"
     private const val ROUND_SIZE = 10
 
