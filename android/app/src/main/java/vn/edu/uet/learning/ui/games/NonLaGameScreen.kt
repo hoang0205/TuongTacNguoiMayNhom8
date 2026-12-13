@@ -271,7 +271,7 @@ private fun NonLaBoard(
         }
     }
     val shouldListen = canPlay && mic.available && permissionGranted && !permissionInFlight && !micUnavailable
-    LaunchedEffect(shouldListen, reviewing, prompt?.id, retry) {
+    LaunchedEffect(shouldListen, seed, reviewing, prompt?.id, retry) {
         if (!shouldListen) {
             mic.stop()
             return@LaunchedEffect
@@ -437,17 +437,23 @@ private fun NonLaBoard(
                 }
             )
         }
-        when {
-            paused -> PrimaryButton("Tiếp tục chơi", Modifier.fillMaxWidth(), enabled = active) { paused = false }
-            else -> {
-                if (manualMode) {
-                    PrimaryButton("Con đã đọc xong", Modifier.fillMaxWidth(), enabled = canPlay) { advance() }
-                }
+        if (paused) {
+            PrimaryButton("Tiếp tục chơi", Modifier.fillMaxWidth(), enabled = active) { paused = false }
+        } else if (manualMode) {
+            PrimaryButton("Con đã đọc xong", Modifier.fillMaxWidth(), enabled = canPlay) { advance() }
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            if (!paused) {
                 TextButton(
                     onClick = { mic.stop(); feedback = null; paused = true },
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
                     enabled = canPlay
                 ) { Text("Tạm dừng", color = if (canPlay) OrgDark else Muted) }
+            }
+            TextButton(onClick = { reset(mode) }, enabled = active && !jumping) {
+                Text("Chơi lại", color = if (active && !jumping) OrgDark else Muted)
             }
         }
     }
