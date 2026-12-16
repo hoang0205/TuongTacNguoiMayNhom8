@@ -42,6 +42,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import vn.edu.uet.learning.R
 import vn.edu.uet.learning.ui.*
+import androidx.compose.ui.tooling.preview.Preview
 import vn.edu.uet.learning.ui.components.*
 import vn.edu.uet.learning.ui.path.*
 
@@ -541,6 +542,24 @@ private fun OverviewNumber(total: Int, label: String, modifier: Modifier, @Drawa
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold
             )
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Overview Screen")
+@Composable
+private fun OverviewScreenPreview() {
+    PreviewScreen {
+        OverviewScreen(
+            scope = PreviewScope,
+            learnerName = PreviewLearner.name,
+            onPath = {},
+            onStartSession = {},
+            onReadTogether = {},
+            assignedPracticeCount = 2,
+            onPractice = {},
+            showStatus = false,
+            status = {}
         )
     }
 }

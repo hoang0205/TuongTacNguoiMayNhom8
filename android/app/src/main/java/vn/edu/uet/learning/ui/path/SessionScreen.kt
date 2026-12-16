@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.R
@@ -907,5 +908,52 @@ private fun CompletionStat(
         icon()
         Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, style = MaterialTheme.typography.labelMedium, color = Muted, textAlign = TextAlign.Center)
+    }
+}
+
+@Preview(showBackground = true, name = "Session Screen")
+@Composable
+private fun SessionScreenPreview() {
+    PreviewScreen {
+        val pkg = remember { previewPathPackage() }
+        val state = remember { previewPathState() }
+        val session = remember(pkg, state) { PathEngine.buildSessions(pkg, state).first() }
+        SessionScreen(
+            pkg = pkg,
+            state = state,
+            session = session,
+            size = TextSize.MEDIUM,
+            voiceEnabled = true,
+            mayEnabled = true,
+            speak = {},
+            playRequestedSpeech = { _, _ -> false },
+            stopSpeech = {},
+            effect = {},
+            onUpdateState = {},
+            onComplete = {},
+            onExitToMap = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Session Completion")
+@Composable
+private fun SessionCompletionScreenPreview() {
+    PreviewScreen {
+        val pkg = remember { previewPathPackage() }
+        val state = remember { previewPathState() }
+        val session = remember(pkg, state) { PathEngine.buildSessions(pkg, state).first() }
+        SessionCompletionScreen(
+            pkg = pkg,
+            state = state,
+            session = session,
+            size = TextSize.MEDIUM,
+            effect = {},
+            newStars = 3,
+            newSticker = true,
+            streakMilestone = 3,
+            onMap = {},
+            onAdultResults = {}
+        )
     }
 }

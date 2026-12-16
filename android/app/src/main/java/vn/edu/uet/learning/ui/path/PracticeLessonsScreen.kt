@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,10 +52,12 @@ internal fun PracticeLessonsScreen(
     onOpen: (Lesson) -> Unit,
     onBack: () -> Unit
 ) {
+    val isPreview = LocalInspectionMode.current
     var refresh by remember(scope) { mutableIntStateOf(0) }
-    var loading by remember(scope) { mutableStateOf(true) }
+    var loading by remember(scope) { mutableStateOf(!isPreview) }
     var loadFailed by remember(scope) { mutableStateOf(false) }
-    LaunchedEffect(vm, scope, refresh) {
+    LaunchedEffect(vm, scope, refresh, isPreview) {
+        if (isPreview) return@LaunchedEffect
         loadFailed = !vm.refreshAssignedPractice(scope)
         loading = false
     }
@@ -706,4 +710,50 @@ private fun LessonField(
         minLines = minLines,
         maxLines = minLines + 3
     )
+}
+
+@Preview(showBackground = true, name = "Practice Lessons")
+@Composable
+private fun PracticeLessonsScreenPreview() {
+    PreviewScreen {
+        PracticeLessonsScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            onOpen = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Assign Practice")
+@Composable
+private fun AssignPracticeScreenPreview() {
+    PreviewScreen {
+        AssignPracticeScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            topic = PracticeTopic.WORD,
+            requireAdult = { it() },
+            startWithAi = false,
+            onBack = {},
+            onCompose = { _, _ -> },
+            onAssigned = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Practice Lesson Editor")
+@Composable
+private fun PracticeLessonEditorPreview() {
+    PreviewScreen {
+        PracticeLessonEditor(
+            vm = remember { previewParentViewModel() },
+            lesson = PreviewDraftLesson,
+            editingDraftId = PreviewDraftLesson.id,
+            localDraftKey = null,
+            requireAdult = { it() },
+            onClose = {},
+            onSaved = {}
+        )
+    }
 }

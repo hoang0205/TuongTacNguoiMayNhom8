@@ -234,7 +234,7 @@ private enum class Page(val label: String, val icon: Mark) {
                             ) { LineIcon(Mark.REFRESH, color = Ink) }
                             vm.loggedIn && !vm.editorOpen && createdProfile == null &&
                                 !vm.isTeacher && vm.profile == null ->
-                                TextButton(onClick = { confirmLogout = true }, enabled = !vm.busy) { Text("Đăng xuất") }
+                                LogoutTopBarButton(enabled = !vm.busy, onClick = { confirmLogout = true })
                         }
                     }
                 }
@@ -242,8 +242,8 @@ private enum class Page(val label: String, val icon: Mark) {
             bottomBar = {
                 if (vm.loggedIn && !vm.isTeacher && vm.profile != null && !inLesson && !vm.editorOpen && !hideNavigation) {
                     Column {
-                        HorizontalDivider(color = Ink)
-                        NavigationBar(containerColor = Paper, tonalElevation = 0.dp, modifier = Modifier.heightIn(min = 64.dp)) {
+                        HorizontalDivider(color = Line)
+                        NavigationBar(containerColor = Card, tonalElevation = 0.dp, modifier = Modifier.heightIn(min = 64.dp)) {
                             Page.entries.filterNot { it == Page.PRACTICE }.forEach { item ->
                                 val selected = page == item
                                 NavigationBarItem(
@@ -258,7 +258,9 @@ private enum class Page(val label: String, val icon: Mark) {
                                     icon = { LineIcon(item.icon, color = if (selected) Org else Muted) },
                                     label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                                     colors = NavigationBarItemDefaults.colors(
-                                        indicatorColor = Soft, selectedTextColor = OrgDark, unselectedTextColor = Muted
+                                        indicatorColor = Yel.copy(alpha = 0.55f),
+                                        selectedTextColor = OrgDark,
+                                        unselectedTextColor = Muted
                                     )
                                 )
                             }

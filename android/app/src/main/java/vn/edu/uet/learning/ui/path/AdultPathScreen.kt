@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import vn.edu.uet.learning.data.PathSummaryScope
@@ -53,6 +54,7 @@ internal fun AdultPathScreen(
     onOpenAssessmentReport: () -> Unit,
     onBack: () -> Unit,
     onSettings: () -> Unit,
+    onSwitchProfile: () -> Unit,
     onLock: () -> Unit,
     onAssign: (PracticeTopic?, Boolean) -> Unit,
     onOpenPracticeHistory: () -> Unit,
@@ -92,6 +94,63 @@ internal fun AdultPathScreen(
                 contentAlignment = Alignment.Center
             ) { AdultSymbol(AdultGlyph.GEAR, Ink) }
             AdultLockChip(onLock)
+        }
+        vm.profile?.let { activeProfile ->
+            Box(Modifier.fillMaxWidth().background(Paper), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.widthIn(max = 680.dp).fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(ControlShape)
+                        .background(Card)
+                        .border(1.dp, Line, ControlShape)
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val tint = profileColor(vm, activeProfile) ?: ProfileColors.first()
+                    Surface(shape = CircleShape, color = tint.fill, border = BorderStroke(1.5.dp, Ink)) {
+                        Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                activeProfile.name.take(1).uppercase(),
+                                color = Ink,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            activeProfile.name.replace('\u00b7', ','),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        profileAge(vm, activeProfile)?.let { age ->
+                            Text(age, style = MaterialTheme.typography.bodySmall, color = Muted)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { requireAdult(onSwitchProfile) },
+                        enabled = !vm.busy,
+                        shape = CircleShape,
+                        border = BorderStroke(1.5.dp, Ink),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Soft,
+                            contentColor = Ink
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 38.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            LineIcon(Mark.PERSON, Modifier.size(16.dp), color = Ink)
+                            Text("Đổi bé", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
         }
         Box(Modifier.fillMaxWidth().background(Paper), contentAlignment = Alignment.Center) {
             AdultSegments(
@@ -458,5 +517,38 @@ private fun FocusSheet(
 @Composable
 private fun AdultHeading(text: String) {
     Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = Ink)
+}
+
+@Preview(showBackground = true, name = "Adult Path Overview")
+@Composable
+private fun AdultPathScreenPreview() {
+    PreviewScreen {
+        val pkg = remember { previewPathPackage() }
+        val state = remember { previewPathState() }
+        val sessions = remember(pkg, state) { PathEngine.buildSessions(pkg, state) }
+        AdultPathScreen(
+            vm = remember { previewParentViewModel() },
+            pkg = pkg,
+            state = state,
+            sessions = sessions,
+            learnerName = PreviewLearner.name,
+            requireAdult = { it() },
+            onUpdateState = {},
+            onOpenAssessmentReport = {},
+            onBack = {},
+            onSettings = {},
+            onSwitchProfile = {},
+            onLock = {},
+            onAssign = { _, _ -> },
+            onOpenPracticeHistory = {},
+            onReplay = {},
+            assignedCount = 2,
+            onCheckAgain = {},
+            hasAssessment = true,
+            lastAssessmentLabel = "15/12/2026",
+            suggestedFocus = FocusStrand.M1,
+            onDetailVisibilityChanged = {}
+        )
+    }
 }
 

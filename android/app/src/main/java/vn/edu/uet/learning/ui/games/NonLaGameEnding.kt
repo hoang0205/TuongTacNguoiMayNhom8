@@ -41,7 +41,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import vn.edu.uet.learning.ui.PreviewScreen
+import vn.edu.uet.learning.ui.previewPronunciationSamples
 import kotlin.math.PI
 import kotlin.math.sin
 import vn.edu.uet.learning.ui.Card
@@ -256,5 +260,23 @@ private fun DrawScope.drawSparkles(progress: Float, unit: Float) {
         val sparkle = color.copy(alpha = reveal)
         drawLine(sparkle, center - Offset(radius, 0f), center + Offset(radius, 0f), unit, StrokeCap.Round)
         drawLine(sparkle, center - Offset(0f, radius), center + Offset(0f, radius), unit, StrokeCap.Round)
+    }
+}
+
+@Preview(showBackground = true, name = "Non La Game Ending")
+@Composable
+private fun NonLaGameEndingPreview() {
+    PreviewScreen {
+        val samples = remember { previewPronunciationSamples() }
+        NonLaGameEnding(
+            roundSize = 5,
+            reviewOptions = samples,
+            selectedReviewIds = listOf(samples.first().id),
+            onToggleReview = {},
+            onReview = {},
+            onReplay = {},
+            onDone = {},
+            modifier = Modifier.padding(16.dp)
+        )
     }
 }

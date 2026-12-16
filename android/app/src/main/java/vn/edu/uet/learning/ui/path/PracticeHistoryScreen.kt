@@ -7,21 +7,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import kotlinx.coroutines.CancellationException
+import vn.edu.uet.learning.data.LessonResult
 import vn.edu.uet.learning.data.PracticeHistoryEntry
 import vn.edu.uet.learning.data.PracticeStatus
-import vn.edu.uet.learning.ui.Ink
-import vn.edu.uet.learning.ui.LearningViewModel
-import vn.edu.uet.learning.ui.Line
-import vn.edu.uet.learning.ui.Muted
-import vn.edu.uet.learning.ui.OrgDark
-import vn.edu.uet.learning.ui.Soft
+import vn.edu.uet.learning.ui.*
 import vn.edu.uet.learning.ui.components.InkCard
 import vn.edu.uet.learning.ui.components.SecondaryButton
 
@@ -35,12 +33,21 @@ internal fun PracticeHistoryScreen(
     name: String,
     onBack: () -> Unit
 ) {
-    var entries by remember(scope) { mutableStateOf<List<PracticeHistoryEntry>?>(null) }
-    var loading by remember(scope) { mutableStateOf(true) }
+    val isPreview = LocalInspectionMode.current
+    var entries by remember(scope) {
+        mutableStateOf<List<PracticeHistoryEntry>?>(
+            if (isPreview) listOf(
+                PracticeHistoryEntry(PreviewLesson, null),
+                PracticeHistoryEntry(PreviewDoneLesson, LessonResult(PreviewDoneLesson.id, 2, 2, 1))
+            ) else null
+        )
+    }
+    var loading by remember(scope) { mutableStateOf(!isPreview) }
     var failed by remember(scope) { mutableStateOf(false) }
     var refresh by remember(scope) { mutableIntStateOf(0) }
 
-    LaunchedEffect(vm, scope, refresh) {
+    LaunchedEffect(vm, scope, refresh, isPreview) {
+        if (isPreview) return@LaunchedEffect
         try {
             val updated = vm.loadPracticeHistory(scope)
             if (updated != null) entries = updated
@@ -126,5 +133,18 @@ private fun PracticeHistorySection(title: String, entries: List<PracticeHistoryE
                 Text("Chưa có điểm đã lưu", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Practice History")
+@Composable
+private fun PracticeHistoryScreenPreview() {
+    PreviewScreen {
+        PracticeHistoryScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            name = PreviewLearner.name,
+            onBack = {}
+        )
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -1212,5 +1213,65 @@ private fun LevelStep(
             icon()
             Text(title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Path Map (Garden)")
+@Composable
+private fun PathMapGardenPreview() {
+    PreviewScreen {
+        val pkg = remember { previewPathPackage() }
+        val state = remember { previewPathState() }
+        val sessions = remember(pkg, state) { PathEngine.buildSessions(pkg, state) }
+        PathMapScreen(
+            pkg = pkg,
+            state = state,
+            sessions = sessions,
+            ready = true,
+            learnerName = PreviewLearner.name,
+            page = MapPage.GARDEN,
+            onPage = {},
+            celebratedIndex = null,
+            onCelebrationStarted = {},
+            onStartCurrent = {},
+            practiceLessonCount = 2,
+            onOpenPractice = {},
+            onOpenPlacement = {},
+            onReviewCompletedSession = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Path Map (Sessions)")
+@Composable
+private fun PathMapSessionsPreview() {
+    PreviewScreen {
+        val pkg = remember { previewPathPackage() }
+        val state = remember { previewPathState() }
+        val sessions = remember(pkg, state) { PathEngine.buildSessions(pkg, state) }
+        PathMapScreen(
+            pkg = pkg,
+            state = state,
+            sessions = sessions,
+            ready = true,
+            learnerName = PreviewLearner.name,
+            page = MapPage.SESSIONS,
+            onPage = {},
+            celebratedIndex = null,
+            onCelebrationStarted = {},
+            onStartCurrent = {},
+            practiceLessonCount = 2,
+            onOpenPractice = {},
+            onOpenPlacement = {},
+            onReviewCompletedSession = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "First Path Intro")
+@Composable
+private fun FirstPathScreenPreview() {
+    PreviewScreen {
+        FirstPathScreen(Modifier.fillMaxSize())
     }
 }

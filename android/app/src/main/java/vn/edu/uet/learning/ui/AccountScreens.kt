@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +66,11 @@ internal fun ProfilesScreen(vm: LearningViewModel) {
             }
         }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Hôm nay bé nào học cùng Mây?",
+                style = MaterialTheme.typography.titleMedium,
+                color = Muted
+            )
             vm.profiles.forEachIndexed { index, profile ->
                 AccountRow(enabled = !vm.busy, onClick = { vm.selectProfile(profile) }) {
                     ProfileAvatar(vm, profile, index)
@@ -83,7 +89,20 @@ internal fun ProfilesScreen(vm: LearningViewModel) {
                     }
                 }
             }
-            AccountAction("Thêm hồ sơ cho con", enabled = !vm.busy, onClick = vm::openNewProfile)
+            Spacer(Modifier.height(2.dp))
+            OutlinedButton(
+                onClick = vm::openNewProfile,
+                enabled = !vm.busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                shape = ControlShape,
+                border = BorderStroke(1.5.dp, Ink),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Soft,
+                    contentColor = Ink
+                )
+            ) {
+                Text("+ Thêm hồ sơ cho con", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+            }
         }
     }
 }
@@ -171,6 +190,82 @@ private fun WelcomeHeading(title: String) {
         title, Modifier.semantics { heading() }, textAlign = TextAlign.Center, color = Ink,
         style = MaterialTheme.typography.headlineSmall.copy(fontSize = 23.sp, lineHeight = 28.sp)
     )
+}
+
+@Composable
+internal fun LogoutButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val play = LocalPlayEffect.current
+    val tint = if (enabled) Danger else Danger.copy(alpha = .5f)
+    OutlinedButton(
+        onClick = {
+            play(Effect.TAP)
+            onClick()
+        },
+        enabled = enabled,
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = ControlShape,
+        border = BorderStroke(1.5.dp, tint),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = PinkBg,
+            contentColor = Danger,
+            disabledContainerColor = PinkBg.copy(alpha = .55f),
+            disabledContentColor = Danger.copy(alpha = .5f)
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LineIcon(Mark.EXIT, Modifier.size(20.dp), color = tint)
+            Text(
+                "Đăng xuất",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LogoutTopBarButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val play = LocalPlayEffect.current
+    val tint = if (enabled) Danger else Danger.copy(alpha = .5f)
+    OutlinedButton(
+        onClick = {
+            play(Effect.TAP)
+            onClick()
+        },
+        enabled = enabled,
+        modifier = modifier.heightIn(min = 40.dp),
+        shape = CircleShape,
+        border = BorderStroke(1.5.dp, tint),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = PinkBg,
+            contentColor = Danger,
+            disabledContainerColor = PinkBg.copy(alpha = .55f),
+            disabledContentColor = Danger.copy(alpha = .5f)
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            LineIcon(Mark.EXIT, Modifier.size(18.dp), color = tint)
+            Text(
+                "Đăng xuất",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+            )
+        }
+    }
 }
 
 @Composable
@@ -287,6 +382,40 @@ internal fun AccountAction(
                     fontWeight = if (primary) FontWeight.ExtraBold else FontWeight.Bold
                 )
             )
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Profiles Screen")
+@Composable
+private fun ProfilesScreenPreview() {
+    PreviewScreen {
+        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ProfilesScreen(vm = remember { previewParentViewModel(selectedProfile = null) })
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Profiles Empty")
+@Composable
+private fun ProfilesEmptyPreview() {
+    PreviewScreen {
+        Column(Modifier.fillMaxWidth().padding(22.dp)) {
+            ProfilesScreen(vm = remember {
+                previewParentViewModel(selectedProfile = null).apply {
+                    applyPreviewState(loggedIn = true, account = PreviewParentAccount, profiles = emptyList())
+                }
+            })
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Profile Created")
+@Composable
+private fun ProfileCreatedScreenPreview() {
+    PreviewScreen {
+        Column(Modifier.fillMaxWidth().padding(22.dp)) {
+            ProfileCreatedScreen(profile = PreviewLearner, busy = false, onAssessment = {}, onLater = {})
         }
     }
 }

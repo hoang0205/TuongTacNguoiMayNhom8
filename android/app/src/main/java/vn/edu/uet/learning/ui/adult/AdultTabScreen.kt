@@ -10,6 +10,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
 import vn.edu.uet.learning.data.SettingsInput
@@ -106,6 +107,7 @@ internal fun AdultTabScreen(
                             onCheckAgain = { page = AdultDestination.CHECK },
                             onBack = onBack,
                             onSettings = { page = AdultDestination.SETTINGS },
+                            onSwitchProfile = vm::switchProfile,
                             onLock = vm::lockAdult,
                             onAssign = { target, useAi ->
                                 vm.dismissError()
@@ -205,5 +207,29 @@ internal fun AdultTabScreen(
             }
         }
         SnackbarHost(notice, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Preview(showBackground = true, name = "Adult Tab Screen")
+@Composable
+private fun AdultTabScreenPreview() {
+    PreviewScreen {
+        val context = LocalContext.current
+        val speech = remember(context) { ReadAloud(context, preview = true) }
+        val effects = remember(context) { SoundEffects(context, preview = true) }
+        val mayVoice = remember(context, speech) { MayVoice(context, speech) }
+        AdultTabScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            speech = speech,
+            effects = effects,
+            mayVoice = mayVoice,
+            requireAdult = { it() },
+            onSaveReadingSettings = { _, _ -> },
+            onReplaySession = {},
+            onRequestLogout = {},
+            onBack = {},
+            onPlacementSaved = {}
+        )
     }
 }

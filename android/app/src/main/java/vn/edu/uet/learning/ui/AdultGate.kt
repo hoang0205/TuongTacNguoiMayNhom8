@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -93,23 +94,27 @@ private fun AdultGateContent(unlockMinutes: Int, onPass: () -> Unit) {
     }
     Column(
         Modifier.widthIn(max = 360.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         MayCloud(diameter = 86.dp, line = "Nhờ bố mẹ mở nhé.")
         Text("Nhờ bố mẹ mở nhé", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 66.dp).background(Soft, ControlShape),
+            Modifier.fillMaxWidth().heightIn(min = 68.dp)
+                .background(Soft, ControlShape)
+                .border(1.5.dp, Ink, ControlShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             Text("$first × $second = ?", Modifier.clearAndSetSemantics {
                 contentDescription = "$first nhân $second bằng bao nhiêu?"
-            }, style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp)
+            }, style = MaterialTheme.typography.headlineMedium, fontSize = 28.sp, color = Ink)
         }
         Box(
             Modifier.fillMaxWidth()
-                .heightIn(min = 37.dp).background(Card, ControlShape)
-                .border(1.dp, if (wrong) Danger.copy(alpha = .45f) else Line, ControlShape)
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .heightIn(min = 48.dp)
+                .background(if (wrong) PinkBg else Card, ControlShape)
+                .border(1.5.dp, if (wrong) Danger else Line, ControlShape)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
                 .clearAndSetSemantics {
                     contentDescription = when {
                         wrong -> "Thử phép tính mới nhé."
@@ -122,7 +127,8 @@ private fun AdultGateContent(unlockMinutes: Int, onPass: () -> Unit) {
         ) {
             Text(
                 answer.ifEmpty { "…" },
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge,
+                color = if (answer.isEmpty()) Muted else Ink
             )
         }
         if (wrong) {
@@ -130,14 +136,14 @@ private fun AdultGateContent(unlockMinutes: Int, onPass: () -> Unit) {
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
         repeat(3) { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (1..3).forEach { column ->
                     val number = row * 3 + column
                     GateKey(number.toString(), Modifier.weight(1f)) { digit(number) }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.weight(1f))
             GateKey("0", Modifier.weight(1f)) { digit(0) }
             GateKey(null, Modifier.weight(1f), enabled = answer.isNotEmpty()) {
@@ -164,5 +170,13 @@ private fun GateKey(digit: String?, modifier: Modifier, enabled: Boolean = true,
                 Text(digit, style = MaterialTheme.typography.titleLarge, fontSize = 21.sp, color = Ink)
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Adult Gate")
+@Composable
+private fun AdultGateViewportPreview() {
+    PreviewScreen {
+        AdultGateViewport(unlockMinutes = 10, onPass = {}, modifier = Modifier.fillMaxSize().padding(16.dp))
     }
 }

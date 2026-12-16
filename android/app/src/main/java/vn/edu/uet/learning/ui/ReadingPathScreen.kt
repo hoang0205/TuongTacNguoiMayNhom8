@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -474,5 +475,22 @@ private fun Report(
     }
     if (followUp.isNotEmpty()) {
         AdultFlatButton(if (showLatest) "Xem bài đầu vào" else "Xem lần kiểm tra lại") { showLatest = !showLatest }
+    }
+}
+
+@Preview(showBackground = true, name = "Reading Path Assessment")
+@Composable
+private fun ReadingPathScreenPreview() {
+    PreviewScreen {
+        ReadingPathScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            adult = { it() },
+            play = {},
+            stop = {},
+            effect = {},
+            onBack = {},
+            onFocusSelected = {}
+        )
     }
 }

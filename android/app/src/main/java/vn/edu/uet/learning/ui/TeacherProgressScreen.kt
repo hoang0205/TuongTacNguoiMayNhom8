@@ -1,6 +1,8 @@
 package vn.edu.uet.learning.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -8,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import vn.edu.uet.learning.data.*
 import vn.edu.uet.learning.ui.adult.PathProgressCard
@@ -151,5 +154,20 @@ import kotlin.math.roundToInt
             "Nhận xét dựa trên bài trong kho và dùng để chọn bài luyện tiếp theo.",
             style = MaterialTheme.typography.bodySmall, color = Muted
         )
+    }
+}
+
+@Preview(showBackground = true, name = "Teacher Student Progress")
+@Composable
+private fun TeacherProgressScreenPreview() {
+    PreviewScreen {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            TeacherProgressScreen(
+                vm = remember { previewTeacherViewModel(openedClass = PreviewClasses.first(), student = PreviewLearner) }
+            )
+        }
     }
 }

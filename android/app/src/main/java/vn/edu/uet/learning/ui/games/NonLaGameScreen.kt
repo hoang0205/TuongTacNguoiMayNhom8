@@ -33,6 +33,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.tooling.preview.Preview
+import vn.edu.uet.learning.ui.PreviewScope
+import vn.edu.uet.learning.ui.PreviewScreen
+import vn.edu.uet.learning.ui.previewPronunciationSamples
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -123,9 +128,15 @@ internal fun NonLaGameScreen(
     modifier: Modifier = Modifier,
     readingSize: TextSize = TextSize.MEDIUM
 ) {
+    val isPreview = LocalInspectionMode.current
     val context = LocalContext.current.applicationContext
     val scroll = rememberScrollState()
-    val content by produceState<NonLaContent?>(null, context) {
+    val content by produceState<NonLaContent?>(
+        initialValue = if (isPreview) NonLaContent(previewPronunciationSamples(), emptyMap()) else null,
+        context,
+        isPreview
+    ) {
+        if (isPreview) return@produceState
         value = withContext(Dispatchers.IO) {
             val samples = readGameAsset(context, PronunciationDataset.ASSET_PATH, PronunciationDataset::parse)
             val reviewContexts = readGameAsset(
@@ -652,4 +663,12 @@ private fun DrawScope.drawHat(unit: Float) {
     }, TrackMark, style = Stroke(1 * unit))
     drawCircle(Ink, 1.3f * unit, Offset(-5 * unit, -1 * unit))
     drawCircle(Ink, 1.3f * unit, Offset(6 * unit, -1 * unit))
+}
+
+@Preview(showBackground = true, name = "Non La Game Screen")
+@Composable
+private fun NonLaGameScreenPreview() {
+    PreviewScreen {
+        NonLaGameScreen(scope = PreviewScope, active = true, onDone = {})
+    }
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -397,4 +398,21 @@ private fun assistanceLabel(value:String)=when(value) {
     "HINT" -> "Có gợi ý nội dung"
     "ADULT" -> "Người lớn giúp trả lời"
     else -> "Chưa rõ / chưa xác nhận"
+}
+
+@Preview(showBackground = true, name = "Lesson Screen")
+@Composable
+private fun LessonScreenPreview() {
+    PreviewScreen {
+        LessonScreen(
+            vm = remember { previewParentViewModel(lesson = PreviewLesson) },
+            onRead = {},
+            onStopReading = {},
+            onPause = {},
+            onExit = {},
+            requireAdult = { it() },
+            returnLabel = "Về bài luyện thêm",
+            onEffect = {}
+        )
+    }
 }

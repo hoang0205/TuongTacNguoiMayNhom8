@@ -35,10 +35,10 @@ internal enum class Effect(val res: Int, val volume: Float = .66f) {
 
 internal val LocalPlayEffect = compositionLocalOf<(Effect) -> Unit> { {} }
 
-internal class SoundEffects(context: Context) {
+internal class SoundEffects(context: Context, preview: Boolean = false) {
     private val prefs = context.getSharedPreferences("effects", Context.MODE_PRIVATE)
-    private val thread = HandlerThread("sound-effects").apply { start() }
-    private val worker = Handler(thread.looper)
+    private val thread = if (preview) null else HandlerThread("sound-effects").apply { start() }
+    private val worker = thread?.let { Handler(it.looper) }
     private lateinit var pool: SoundPool
     private val ids = mutableMapOf<Effect, Int>()
     private val loaded = mutableSetOf<Int>()
@@ -50,13 +50,15 @@ internal class SoundEffects(context: Context) {
     private val tap = Runnable { playLoaded(Effect.TAP) }
 
     init {
-        val app = context.applicationContext
-        worker.post {
-            pool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-            pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded.add(id) }
-            Effect.entries.forEach { ids[it] = pool.load(app, it.res, 1) }
+        if (!preview) {
+            val app = context.applicationContext
+            worker?.post {
+                pool = SoundPool.Builder().setMaxStreams(2).setAudioAttributes(AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
+                pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded.add(id) }
+                Effect.entries.forEach { ids[it] = pool.load(app, it.res, 1) }
+            }
         }
     }
 
@@ -64,28 +66,29 @@ internal class SoundEffects(context: Context) {
 
     fun setEnabled(profileId: String, value: Boolean) {
         prefs.edit { putBoolean(profileId, value) }
-        if (!value) worker.post { stopStreams() }
+        if (!value) worker?.post { stopStreams() }
     }
 
     fun play(effect: Effect) {
-        worker.post {
+        val w = worker ?: return
+        w.post {
             if (!active) return@post
-            worker.removeCallbacks(tap)
+            w.removeCallbacks(tap)
             val sinceLast = SystemClock.elapsedRealtime() - lastSound
             when {
-                effect == Effect.TAP -> worker.postDelayed(tap, 40)
+                effect == Effect.TAP -> w.postDelayed(tap, 40)
                 lastEffect == Effect.SELECT && sinceLast < 110 &&
                     (effect == Effect.CORRECT || effect == Effect.RETRY) -> {
-                    feedback?.let(worker::removeCallbacks)
+                    feedback?.let(w::removeCallbacks)
                     val pending = Runnable {
                         feedback = null
                         playLoaded(effect)
                     }
                     feedback = pending
-                    worker.postDelayed(pending, 110 - sinceLast)
+                    w.postDelayed(pending, 110 - sinceLast)
                 }
                 else -> {
-                    feedback?.let(worker::removeCallbacks)
+                    feedback?.let(w::removeCallbacks)
                     feedback = null
                     playLoaded(effect)
                 }
@@ -108,31 +111,33 @@ internal class SoundEffects(context: Context) {
     }
 
     private fun stopStreams() {
-        worker.removeCallbacks(tap)
-        feedback?.let(worker::removeCallbacks)
+        worker?.removeCallbacks(tap)
+        feedback?.let { worker?.removeCallbacks(it) }
         feedback = null
-        streams.forEach(pool::stop)
+        if (::pool.isInitialized) streams.forEach(pool::stop)
         streams.clear()
     }
 
     fun resume() {
-        worker.post { active = true }
+        worker?.post { active = true }
     }
 
     fun pause() {
-        worker.post {
+        worker?.post {
             active = false
             stopStreams()
         }
     }
 
     fun release() {
-        worker.post {
+        worker?.post {
             active = false
             stopStreams()
-            pool.setOnLoadCompleteListener(null)
-            pool.release()
-            thread.quitSafely()
+            if (::pool.isInitialized) {
+                pool.setOnLoadCompleteListener(null)
+                pool.release()
+            }
+            thread?.quitSafely()
         }
     }
 }

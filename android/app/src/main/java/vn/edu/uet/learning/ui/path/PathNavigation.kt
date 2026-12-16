@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +53,9 @@ internal data class PathSnapshot(val pkg: PathPackage, val state: PathState, val
 
 @Composable
 internal fun rememberPathSnapshot(scope: String): PathSnapshot? {
+    if (LocalInspectionMode.current) {
+        return remember(scope) { vn.edu.uet.learning.ui.previewPathSnapshot() }
+    }
     val context = LocalContext.current
     var snapshot by remember(context, scope) { mutableStateOf<PathSnapshot?>(null) }
     LaunchedEffect(context, scope) {

@@ -716,6 +716,44 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         pathServer = null; settings = null; editorOpen = false; editing = null
     }
     fun dismissError() { error = null }
+
+    internal fun applyPreviewState(
+        loggedIn: Boolean = true,
+        account: Account? = null,
+        profiles: List<LearnerProfile> = emptyList(),
+        profile: LearnerProfile? = null,
+        settings: ProfileSettings? = null,
+        lesson: Lesson? = null,
+        progress: Progress? = null,
+        practiceLessons: List<Lesson> = emptyList(),
+        practiceAuthoring: List<Lesson> = emptyList(),
+        classes: List<ClassSummary> = emptyList(),
+        openedClass: ClassSummary? = null,
+        classProfiles: List<LearnerProfile> = emptyList(),
+        classOverview: ClassOverview? = null,
+        student: LearnerProfile? = null,
+        studentProgress: Progress? = null,
+        editing: LearnerProfile? = null,
+        pathServer: String? = "http://preview.local/api/"
+    ) {
+        this.loggedIn = loggedIn
+        this.account = account
+        this.profiles = profiles
+        this.profile = profile
+        this.settings = settings
+        this.lesson = lesson
+        this.progress = progress
+        this.practiceLessons = practiceLessons
+        this.practiceAuthoring = practiceAuthoring
+        this.classes = classes
+        this.openedClass = openedClass
+        this.classProfiles = classProfiles
+        this.classOverview = classOverview
+        this.student = student
+        this.studentProgress = studentProgress
+        this.editing = editing
+        this.pathServer = pathServer
+    }
     private fun run(block: suspend () -> Unit) {
         if (busy) return
         busy = true; error = null

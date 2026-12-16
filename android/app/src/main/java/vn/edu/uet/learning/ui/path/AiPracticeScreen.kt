@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.util.UUID
 import vn.edu.uet.learning.data.*
@@ -213,5 +214,41 @@ private fun ReviewLessonContent(lesson: Lesson) {
                 Text("${level + 1}. $hint", color = Ink, style = MaterialTheme.typography.bodyMedium)
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "AI Practice Compose")
+@Composable
+private fun AiPracticeComposePreview() {
+    PreviewScreen {
+        AiPracticeScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            initialTopic = PracticeTopic.WORD,
+            reviewId = null,
+            requireAdult = { it() },
+            onReview = {},
+            onEdit = {},
+            onAssigned = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "AI Practice Review")
+@Composable
+private fun AiPracticeReviewPreview() {
+    PreviewScreen {
+        AiPracticeScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            initialTopic = null,
+            reviewId = PreviewDraftLesson.id,
+            requireAdult = { it() },
+            onReview = {},
+            onEdit = {},
+            onAssigned = {},
+            onBack = {}
+        )
     }
 }

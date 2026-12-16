@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,8 +87,10 @@ internal fun LoginScreen(vm: LearningViewModel) {
                 MayLetterCloud(
                     rhyme = "a",
                     greeting = "Chào con!",
-                    diameter = 62.dp,
-                    modifier = Modifier.size(62.dp).background(Yel, RoundedCornerShape(13.dp))
+                    diameter = 64.dp,
+                    modifier = Modifier.size(64.dp)
+                        .background(Yel, RoundedCornerShape(15.dp))
+                        .border(2.dp, Ink, RoundedCornerShape(15.dp))
                 )
                 Text(
                     "Mây Học", Modifier.semantics { heading() }, color = Ink,
@@ -440,5 +443,13 @@ private fun AccountField(
                 }
             }
         )
+    }
+}
+
+@Preview(showBackground = true, name = "Login Screen")
+@Composable
+private fun LoginScreenPreview() {
+    PreviewScreen {
+        LoginScreen(vm = remember { previewLoggedOutViewModel() })
     }
 }

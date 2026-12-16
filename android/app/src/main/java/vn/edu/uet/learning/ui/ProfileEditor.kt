@@ -17,9 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -245,9 +247,48 @@ internal fun AdultSettingsScreen(
                     }
                 }
                 Surface(color = Color(0xFFFFF6D6), border = BorderStroke(1.dp, Line), shape = ControlShape) {
-                    Text("Cây bàng có tán lá to.", Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
-                        style = LearnText.copy(fontSize = size.prompt, lineHeight = size.promptLine), color = Ink)
+                    Column(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Xem trước cỡ chữ & giọng đọc", style = MaterialTheme.typography.labelSmall, color = Muted)
+                            OutlinedButton(
+                                onClick = {
+                                    sampleUnavailable = !speech.speak(listOf("Cây bàng có tán lá to."), rate, voice)
+                                },
+                                enabled = tts && !vm.busy,
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, if (tts && !vm.busy) Ink else Line),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Card,
+                                    contentColor = Ink
+                                ),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 34.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    LineIcon(Mark.AUDIO, Modifier.size(16.dp), color = if (tts && !vm.busy) Org else Muted)
+                                    Text("Nghe thử", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        Text(
+                            "Cây bàng có tán lá to.",
+                            Modifier.fillMaxWidth(),
+                            style = LearnText.copy(fontSize = size.prompt, lineHeight = size.promptLine),
+                            color = Ink
+                        )
+                    }
                 }
+                HorizontalDivider(color = Line.copy(alpha = 0.55f))
                 SettingsRow("Giọng đọc", enabled = !vm.busy && tts, onClick = { voiceMenu = true }) {
                     Box(Modifier.weight(1.5f)) {
                         Row(
@@ -277,13 +318,9 @@ internal fun AdultSettingsScreen(
                         saved = false
                     }
                 }
-                Box(Modifier.widthIn(max = 124.dp)) {
-                    AdultFlatButton("Nghe thử", enabled = tts && !vm.busy) {
-                        sampleUnavailable = !speech.speak(listOf("Cây bàng có tán lá to."), rate, voice)
-                    }
-                }
                 if (sampleUnavailable && tts) Text("Chưa phát được giọng đọc tiếng Việt.", color = Danger,
                     style = MaterialTheme.typography.bodySmall)
+                HorizontalDivider(color = Line.copy(alpha = 0.55f))
                 SettingsRow("Nghe đọc") {
                     Switch(checked = tts, enabled = !vm.busy, onCheckedChange = {
                         tts = it
@@ -347,8 +384,8 @@ internal fun AdultSettingsScreen(
                         statusNote = "Đã đặt lại cài đặt về mặc định."
                     }
                 }) { Text("›") }
-                SettingsRow("Đăng xuất", enabled = !vm.busy, onClick = onLogout) { Text("›") }
             }
+            LogoutButton(enabled = !vm.busy, onClick = onLogout)
             if (saved) Text("Đã lưu cài đặt.", color = Grn)
             statusNote?.let { Text(it, color = Grn) }
             if (vm.canResetProgress) {
@@ -610,5 +647,52 @@ internal fun DeleteProgressScreen(name: String, onBack: () -> Unit, onDelete: ()
                 }
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Profile Editor (New)")
+@Composable
+private fun ProfileEditorNewPreview() {
+    PreviewScreen {
+        ProfileEditorScreen(vm = remember { previewParentViewModel(editing = null) }, onCreated = {})
+    }
+}
+
+@Preview(showBackground = true, name = "Profile Editor (Edit)")
+@Composable
+private fun ProfileEditorEditPreview() {
+    PreviewScreen {
+        ProfileEditorScreen(vm = remember { previewParentViewModel(editing = PreviewLearner) }, onCreated = {})
+    }
+}
+
+@Preview(showBackground = true, name = "Adult Settings")
+@Composable
+private fun AdultSettingsScreenPreview() {
+    PreviewScreen {
+        val context = LocalContext.current
+        val speech = remember(context) { ReadAloud(context, preview = true) }
+        val effects = remember(context) { SoundEffects(context, preview = true) }
+        val mayVoice = remember(context, speech) { MayVoice(context, speech) }
+        AdultSettingsScreen(
+            vm = remember { previewParentViewModel() },
+            scope = PreviewScope,
+            speech = speech,
+            effects = effects,
+            mayVoice = mayVoice,
+            state = remember { previewPathState() },
+            onSave = { _, _ -> },
+            onLogout = {},
+            onReset = {},
+            onBack = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Delete Progress")
+@Composable
+private fun DeleteProgressScreenPreview() {
+    PreviewScreen {
+        DeleteProgressScreen(name = PreviewLearner.name, onBack = {}, onDelete = {})
     }
 }

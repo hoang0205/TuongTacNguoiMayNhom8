@@ -35,11 +35,11 @@ internal fun segmentKey(text: String): String {
 // Uses the offline recordings when every segment is available, or the device voice for the whole reading.
 internal data class SpeechClip(val text: String, val asset: String? = null)
 
-internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
+internal class ReadAloud(context: Context, preview: Boolean = false) : TextToSpeech.OnInitListener {
     private val prefs = context.getSharedPreferences("read_aloud", Context.MODE_PRIVATE)
     private val assets = context.assets
     private val vietnamese = Locale.forLanguageTag("vi-VN")
-    private val engine = TextToSpeech(context.applicationContext, this)
+    private val engine: TextToSpeech? = if (preview) null else TextToSpeech(context.applicationContext, this)
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val pathFiles by lazy { assets.list(PATH_AUDIO).orEmpty().toSet() }
     private var player: MediaPlayer? = null
@@ -54,7 +54,7 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     private var phoneReady by mutableStateOf(false)
     val voiceOptions: List<Pair<String?, String>>
         get() = listOf(null to "Tiếng Việt mặc định", RECORDED_VOICE to "Quỳnh Anh") +
-            if (phoneReady) engine.voices.orEmpty().filter {
+            if (phoneReady) engine?.voices.orEmpty().filter {
                 it.locale.language == vietnamese.language && it.name.length <= 80 && it.name != RECORDED_VOICE
             }.sortedBy { it.name }.map { it.name to it.name } else emptyList()
 
@@ -72,12 +72,13 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     // that do not report character boundaries. Whole-story narration stays continuous.
     fun follow(words: List<String>, start: Int, single: Boolean, rate: Float): Boolean {
         stop()
+        val tts = engine ?: return false
         if (!phoneReady || start !in words.indices) return false
         val run = session
         val last = if (single) start else words.lastIndex
-        engine.setSpeechRate(rate)
+        tts.setSpeechRate(rate)
         following = true
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             private fun update(id: String?, action: (Int) -> Unit) {
                 if (id?.startsWith("$run/") != true) return
                 val index = id.substringAfter('/').toIntOrNull() ?: return
@@ -91,7 +92,7 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
             override fun onError(id: String?) = update(id) { stop(); followFailed = true }
         })
         for (i in start..last) {
-            if (engine.speak(words[i], TextToSpeech.QUEUE_ADD, null, "$run/$i") == TextToSpeech.ERROR) {
+            if (tts.speak(words[i], TextToSpeech.QUEUE_ADD, null, "$run/$i") == TextToSpeech.ERROR) {
                 stop()
                 followFailed = true
                 return false
@@ -101,10 +102,11 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
+        val tts = engine ?: return
         if (status != TextToSpeech.SUCCESS) return
-        phoneReady = engine.setLanguage(vietnamese) >= TextToSpeech.LANG_AVAILABLE
-        engine.setAudioAttributes(attributes)
-        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        phoneReady = tts.setLanguage(vietnamese) >= TextToSpeech.LANG_AVAILABLE
+        tts.setAudioAttributes(attributes)
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) = complete(utteranceId, true)
             @Deprecated("Deprecated by Android")
@@ -145,7 +147,7 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
 
     private fun deviceVoice(voice: String?) =
         if (phoneReady && voice != null && voice != RECORDED_VOICE) {
-            engine.voices.orEmpty().firstOrNull { it.name == voice && it.locale.language == vietnamese.language }
+            engine?.voices.orEmpty().firstOrNull { it.name == voice && it.locale.language == vietnamese.language }
         } else null
 
     fun playClips(
@@ -217,12 +219,13 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
     }
 
     private fun speakOnDevice(text: String, rate: Float, voice: String?, done: (Boolean) -> Unit): Boolean {
+        val tts = engine ?: return false
         if (!phoneReady) return false
-        engine.setLanguage(vietnamese)
-        deviceVoice(voice)?.let { engine.voice = it }
-        engine.setSpeechRate(rate)
+        tts.setLanguage(vietnamese)
+        deviceVoice(voice)?.let { tts.voice = it }
+        tts.setSpeechRate(rate)
         val id = "speech-${++utterance}"
-        if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) return false
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) return false
         pendingUtterance = id
         onUtteranceDone = done
         return true
@@ -256,12 +259,12 @@ internal class ReadAloud(context: Context) : TextToSpeech.OnInitListener {
         player = null
         pendingUtterance = null
         onUtteranceDone = null
-        engine.stop()
+        engine?.stop()
         finish(completed = false)
     }
 
     fun shutdown() {
         stop()
-        engine.shutdown()
+        engine?.shutdown()
     }
 }
