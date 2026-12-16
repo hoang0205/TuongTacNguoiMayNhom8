@@ -1220,8 +1220,7 @@ private fun LevelStep(
 @Composable
 private fun PathMapGardenPreview() {
     PreviewScreen {
-        val pkg = remember { previewPathPackage() }
-        val state = remember { previewPathState() }
+        val (pkg, state) = previewPathSnapshot()
         val sessions = remember(pkg, state) { PathEngine.buildSessions(pkg, state) }
         PathMapScreen(
             pkg = pkg,
@@ -1246,8 +1245,7 @@ private fun PathMapGardenPreview() {
 @Composable
 private fun PathMapSessionsPreview() {
     PreviewScreen {
-        val pkg = remember { previewPathPackage() }
-        val state = remember { previewPathState() }
+        val (pkg, state) = previewPathSnapshot()
         val sessions = remember(pkg, state) { PathEngine.buildSessions(pkg, state) }
         PathMapScreen(
             pkg = pkg,

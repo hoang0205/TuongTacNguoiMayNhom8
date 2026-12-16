@@ -523,8 +523,7 @@ private fun AdultHeading(text: String) {
 @Composable
 private fun AdultPathScreenPreview() {
     PreviewScreen {
-        val pkg = remember { previewPathPackage() }
-        val state = remember { previewPathState() }
+        val (pkg, state) = previewPathSnapshot()
         val sessions = remember(pkg, state) { PathEngine.buildSessions(pkg, state) }
         AdultPathScreen(
             vm = remember { previewParentViewModel() },

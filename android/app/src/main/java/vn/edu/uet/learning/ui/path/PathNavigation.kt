@@ -54,7 +54,7 @@ internal data class PathSnapshot(val pkg: PathPackage, val state: PathState, val
 @Composable
 internal fun rememberPathSnapshot(scope: String): PathSnapshot? {
     if (LocalInspectionMode.current) {
-        return remember(scope) { vn.edu.uet.learning.ui.previewPathSnapshot() }
+        return vn.edu.uet.learning.ui.previewPathSnapshot()
     }
     val context = LocalContext.current
     var snapshot by remember(context, scope) { mutableStateOf<PathSnapshot?>(null) }

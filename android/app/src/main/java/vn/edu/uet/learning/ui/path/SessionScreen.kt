@@ -915,8 +915,7 @@ private fun CompletionStat(
 @Composable
 private fun SessionScreenPreview() {
     PreviewScreen {
-        val pkg = remember { previewPathPackage() }
-        val state = remember { previewPathState() }
+        val (pkg, state) = previewPathSnapshot()
         val session = remember(pkg, state) { PathEngine.buildSessions(pkg, state).first() }
         SessionScreen(
             pkg = pkg,
@@ -940,8 +939,7 @@ private fun SessionScreenPreview() {
 @Composable
 private fun SessionCompletionScreenPreview() {
     PreviewScreen {
-        val pkg = remember { previewPathPackage() }
-        val state = remember { previewPathState() }
+        val (pkg, state) = previewPathSnapshot()
         val session = remember(pkg, state) { PathEngine.buildSessions(pkg, state).first() }
         SessionCompletionScreen(
             pkg = pkg,

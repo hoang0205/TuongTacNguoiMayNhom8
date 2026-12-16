@@ -269,7 +269,7 @@ private fun NonLaGameEndingPreview() {
     PreviewScreen {
         val samples = remember { previewPronunciationSamples() }
         NonLaGameEnding(
-            roundSize = 5,
+            roundSize = samples.size,
             reviewOptions = samples,
             selectedReviewIds = listOf(samples.first().id),
             onToggleReview = {},

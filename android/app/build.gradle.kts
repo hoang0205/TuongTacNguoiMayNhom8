@@ -13,7 +13,10 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8081/api/\"")
+        val apiBaseUrl = providers.gradleProperty("mayHocApiBaseUrl")
+            .orElse("http://10.0.2.2:8081/api/")
+            .get().trim().trimEnd('/') + "/"
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
     buildTypes {
         create("benchmark") {

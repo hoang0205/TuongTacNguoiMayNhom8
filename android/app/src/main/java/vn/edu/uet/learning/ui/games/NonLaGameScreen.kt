@@ -101,6 +101,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.milliseconds
 
 private val ModeOptions = PronunciationMode.entries.map { it to it.label }
 private val FeedbackShape = RoundedCornerShape(12.dp)
@@ -128,22 +129,20 @@ internal fun NonLaGameScreen(
     modifier: Modifier = Modifier,
     readingSize: TextSize = TextSize.MEDIUM
 ) {
-    val isPreview = LocalInspectionMode.current
-    val context = LocalContext.current.applicationContext
     val scroll = rememberScrollState()
-    val content by produceState<NonLaContent?>(
-        initialValue = if (isPreview) NonLaContent(previewPronunciationSamples(), emptyMap()) else null,
-        context,
-        isPreview
-    ) {
-        if (isPreview) return@produceState
-        value = withContext(Dispatchers.IO) {
-            val samples = readGameAsset(context, PronunciationDataset.ASSET_PATH, PronunciationDataset::parse)
-            val reviewContexts = readGameAsset(
-                context, PronunciationDataset.REVIEW_ASSET_PATH, PronunciationDataset::parseReviewContexts
-            )
-            NonLaContent(samples.orEmpty(), reviewContexts.orEmpty())
-        }
+    val loaded = if (LocalInspectionMode.current) {
+        remember { NonLaContent(previewPronunciationSamples(), emptyMap()) }
+    } else {
+        val context = LocalContext.current.applicationContext
+        produceState<NonLaContent?>(initialValue = null, key1 = context) {
+            value = withContext(Dispatchers.IO) {
+                val samples = readGameAsset(context, PronunciationDataset.ASSET_PATH, PronunciationDataset::parse)
+                val reviewContexts = readGameAsset(
+                    context, PronunciationDataset.REVIEW_ASSET_PATH, PronunciationDataset::parseReviewContexts
+                )
+                NonLaContent(samples.orEmpty(), reviewContexts.orEmpty())
+            }
+        }.value
     }
 
     Column(
@@ -160,7 +159,6 @@ internal fun NonLaGameScreen(
             )
             Text("Đọc theo nhịp của con để đưa nón lá qua từng chướng ngại vật.",
                 style = MaterialTheme.typography.bodyMedium, color = Muted)
-            val loaded = content
             when {
                 loaded == null -> InkCard { Text("Đang mở trò chơi…", color = Muted) }
                 loaded.samples.isEmpty() -> InkCard { Text("Chưa mở được bộ từ luyện đọc.", color = Ink) }
@@ -181,7 +179,10 @@ private fun NonLaBoard(
 ) {
     val context = LocalContext.current.applicationContext
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val mic = remember(context, scope) { OnDeviceGameMic(context) }
+    val isPreview = LocalInspectionMode.current
+    val mic = remember(context, scope, isPreview) {
+        OnDeviceGameMic(context, enabled = !isPreview)
+    }
     val tabActive by rememberUpdatedState(active)
     val motionEnabled = rememberMotionEnabled()
     val playEffect = LocalPlayEffect.current
@@ -190,7 +191,7 @@ private fun NonLaBoard(
     var mode by rememberSaveable(scope) { mutableStateOf(PronunciationMode.WORD) }
     var seed by rememberSaveable(scope) { mutableLongStateOf(Random.nextLong()) }
     var completed by rememberSaveable(scope) { mutableIntStateOf(0) }
-    var selectedReviewIds by rememberSaveable(scope) { mutableStateOf(arrayListOf<String>()) }
+    var selectedReviewIds by rememberSaveable(scope) { mutableStateOf<List<String>>(emptyList()) }
     var reviewIndex by rememberSaveable(scope) { mutableIntStateOf(-1) }
     var paused by rememberSaveable(scope) { mutableStateOf(false) }
     // Entry requires a tap even when a previous round was saved after leaving the tab.
@@ -235,7 +236,7 @@ private fun NonLaBoard(
         seed = Random.nextLong()
         completed = 0
         reviewIndex = -1
-        selectedReviewIds = arrayListOf()
+        selectedReviewIds = emptyList()
         paused = false
         feedback = null
         micUnavailable = false
@@ -292,7 +293,7 @@ private fun NonLaBoard(
         }
         val sample = prompt ?: return@LaunchedEffect
         // Give the recognizer time to release the previous session and keep the jump sound out of its input.
-        delay(if (retry == 0) 230L else 650L)
+        delay(if (retry == 0) 230.milliseconds else 650.milliseconds)
         if (!started || !tabActive || !foreground || paused || jumpingPrompt != null) return@LaunchedEffect
         mic.start(
             onResult = { alternatives ->
@@ -388,7 +389,7 @@ private fun NonLaBoard(
                     reviewOptions = reviewOptions.map { it.sample },
                     selectedReviewIds = selectedReviewIds,
                     onToggleReview = { id ->
-                        selectedReviewIds = ArrayList(toggleReviewWord(selectedReviewIds, id))
+                        selectedReviewIds = toggleReviewWord(selectedReviewIds, id)
                     },
                     onReview = {
                         if (reviewQueue.isNotEmpty()) {
@@ -506,8 +507,8 @@ private fun NonLaBoard(
     }
 }
 
-private class OnDeviceGameMic(private val context: Context) {
-    val available = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+private class OnDeviceGameMic(private val context: Context, enabled: Boolean) {
+    val available = enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
     private var recognizer by mutableStateOf<SpeechRecognizer?>(null)
     val listening get() = recognizer != null
