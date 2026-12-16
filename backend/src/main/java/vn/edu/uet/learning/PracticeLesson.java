@@ -37,6 +37,18 @@ class PracticeLesson {
     @Column(nullable = false, length = Length.LONG32)
     String contentJson;
 
+    // Null for traditional lessons. The server sets these fields, never the request body.
+    @Column(length = 40)
+    String aiRequest;
+
+    @Lob
+    @Column(length = Length.LONG32)
+    String aiHints;
+
+    Integer reviewedVersion;
+    Instant reviewedAt;
+    String reviewedBy;
+
     protected PracticeLesson() {}
 
     PracticeLesson(String id, String profileId, String contentJson, Status status, String focusTag) {

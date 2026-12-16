@@ -109,8 +109,9 @@ class ApiController {
         return practiceLessons.update(id, user.getName(), lessonId, input);
     }
     @PostMapping("/profiles/{id}/practice-lessons/{lessonId}/assign")
-    PracticeLessonService.View assignPracticeLesson(@PathVariable String id, @PathVariable String lessonId, Principal user) {
-        return practiceLessons.assign(id, user.getName(), lessonId);
+    PracticeLessonService.View assignPracticeLesson(@PathVariable String id, @PathVariable String lessonId,
+            @RequestParam(required = false) Integer reviewedVersion, Principal user) {
+        return practiceLessons.assign(id, user.getName(), lessonId, reviewedVersion);
     }
     @GetMapping("/profiles/{id}/progress") LearningService.Progress progress(@PathVariable String id, Principal user) { return service.progress(id, user.getName()); }
     @DeleteMapping("/profiles/{id}/progress") @ResponseStatus(HttpStatus.NO_CONTENT)

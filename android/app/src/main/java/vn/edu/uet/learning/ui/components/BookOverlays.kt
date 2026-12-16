@@ -129,7 +129,7 @@ internal fun BookBottomSheet(
 private fun BookSheetHandle(modifier: Modifier, onDismiss: () -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
     Box(
-        modifier.size(80.dp, 44.dp)
+        modifier.size(80.dp, 48.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

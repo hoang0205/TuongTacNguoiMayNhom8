@@ -54,7 +54,7 @@ internal fun AdultPathScreen(
     onBack: () -> Unit,
     onSettings: () -> Unit,
     onLock: () -> Unit,
-    onAssign: (PracticeTopic?) -> Unit,
+    onAssign: (PracticeTopic?, Boolean) -> Unit,
     onOpenPracticeHistory: () -> Unit,
     onReplay: (GeneratedSession) -> Unit,
     assignedCount: Int,
@@ -111,15 +111,18 @@ internal fun AdultPathScreen(
                     onScope = { scope = it; selection = null },
                     onSelect = { selection = if (selection == it) null else it },
                     results = results,
-                    onAssign = { topic -> requireAdult { onAssign(topic) } },
+                    onAssign = { topic -> requireAdult { onAssign(topic, false) } },
                     onDetail = { index -> sessions.firstOrNull { it.index == index }?.let { detailIndex = index } },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    weeklyAdvice = {
+                        WeeklyAdvicePanel(vm, requireAdult) { onAssign(it, true) }
+                    }
                 )
             } else {
                 AdultPageBody(Modifier.weight(1f), spacing = 9.dp) {
                     AdultTool(AdultGlyph.ASSIGN, Color(0xFFEDDEF2), Color(0xFF493346), "Giao bài luyện",
                         if (assignedCount == 0) "Chưa có bài chờ làm" else "$assignedCount bài đang chờ làm") {
-                        requireAdult { onAssign(null) }
+                        requireAdult { onAssign(null, false) }
                     }
                     AdultTool(AdultGlyph.HISTORY, Soft, OrgDark, "Lịch sử bài đã giao", "Xem trạng thái và kết quả") {
                         requireAdult(onOpenPracticeHistory)

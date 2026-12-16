@@ -5,19 +5,23 @@ import static vn.edu.uet.learning.PracticeLesson.Status;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class PracticeLessonService {
@@ -32,9 +36,9 @@ class PracticeLessonService {
     }
     record Edit(String title, String passage, List<QuestionInput> questions, String status, JsonNode focusTag) {}
     record QuestionView(String id, int version, String prompt, List<String> options,
-                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer correctIndex) {}
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer correctIndex, List<String> hints) {}
     record View(String id, String title, String skill, String skillLabel, String level, String content,
-                List<QuestionView> questions, Status status, String focusTag, Instant assignedAt, Instant updatedAt) {}
+                List<QuestionView> questions, Status status, String focusTag, Instant assignedAt, Instant updatedAt, boolean aiGenerated) {}
 
     private final PracticeLessonRepository lessons;
     private final ProfileRepository profiles;
@@ -59,20 +63,55 @@ class PracticeLessonService {
             .map(row -> view(row, decode(row), authoring)).toList();
     }
 
+    View detail(String profileId, String username, String lessonId, boolean authoring) {
+        if (authoring) access.checkWrite(profileId, username);
+        else access.checkRead(profileId, username);
+        var row = requireLesson(profileId, lessonId);
+        if (!authoring && row.status == Status.DRAFT) throw error(HttpStatus.NOT_FOUND, "Không tìm thấy bài đọc.");
+        return view(row, decode(row), authoring);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public View generate(String profileId, String username, AiCoachController.Draft request, List<String> examples) {
+        checkWriteAndLock(profileId, username);
+        String id = practiceId(profileId, request.requestId());
+        String signature = request.topic().name() + "/" + request.questionCount();
+        var existing = lessons.findByIdAndProfileId(id, profileId);
+        if (existing.isPresent()) {
+            var row = existing.get();
+            if (!signature.equals(row.aiRequest)) throw requestConflict();
+            // A late retry must not overwrite a parent's edit, approval or newer observations.
+            return view(row, decode(row), true);
+        }
+        var input = PracticeComposer.compose(request.requestId(), request.topic(), request.questionCount(), examples);
+        return save(profileId, id, input, signature);
+    }
+
+    private static String practiceId(String profileId, UUID requestId) {
+        String key = profileId + "/" + requestId;
+        return PREFIX + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static ResponseStatusException requestConflict() {
+        return error(HttpStatus.CONFLICT, "Mã tạo bài đã được dùng cho nội dung khác.");
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public View create(String profileId, String username, Input input) {
         checkWriteAndLock(profileId, username);
         if (input.requestId() == null) throw error(HttpStatus.BAD_REQUEST, "Cần gửi mã tạo bài requestId.");
-        String key = profileId + "/" + input.requestId();
-        String id = PREFIX + UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        return save(profileId, practiceId(profileId, input.requestId()), input, null);
+    }
 
+    private View save(String profileId, String id, Input input, String aiRequest) {
         String title = requiredText(input.title(), 60, "Tên bài");
         String passage = requiredText(input.passage(), 600, "Đoạn đọc");
         var requested = input.questions() == null
             ? List.of(new QuestionInput(input.question(), input.options(), input.correctIndex()))
             : input.questions();
         var questions = questions(id, requested, 1);
-        Status status = input.status() == null ? Status.ASSIGNED : status(input.status());
+        Status status = aiRequest != null ? Status.DRAFT
+            : (input.status() == null ? Status.ASSIGNED : status(input.status()));
         String tag = focusTag(input.focusTag());
 
         var content = new Catalog.Lesson(id, title, "DETAIL", RecommendationEngine.label("DETAIL"), "BASIC", passage, questions, null);
@@ -80,25 +119,28 @@ class PracticeLessonService {
         if (previous.isPresent()) {
             var row = previous.get();
             var saved = decode(row);
-            if (!saved.equals(content) || !Objects.equals(row.focusTag, tag)) {
-                throw error(HttpStatus.CONFLICT, "Mã tạo bài đã được dùng cho nội dung khác.");
-            }
+            if (row.aiRequest != null || !saved.equals(content) || !Objects.equals(row.focusTag, tag)) throw requestConflict();
             return view(row, saved, false);
         }
-        var row = lessons.save(new PracticeLesson(id, profileId, encode(content), status, tag));
-        return view(row, content, false);
+        var row = new PracticeLesson(id, profileId, encode(content), status, tag);
+        row.aiRequest = aiRequest;
+        if (aiRequest != null) row.aiHints = makeHints(content);
+        return view(lessons.save(row), content, aiRequest != null);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public View update(String profileId, String username, String lessonId, Edit edit) {
         checkWriteAndLock(profileId, username);
         var row = requireLesson(profileId, lessonId);
+        boolean generated = row.aiRequest != null;
+        if (generated && edit.status() != null && status(edit.status()) != Status.DRAFT)
+            throw error(HttpStatus.CONFLICT, "Hãy lưu nháp và duyệt bài trước khi giao.");
         var previous = decode(row);
         var title = edit.title() == null ? previous.title() : requiredText(edit.title(), 60, "Tên bài");
         var passage = edit.passage() == null ? previous.content() : requiredText(edit.passage(), 600, "Đoạn đọc");
         int version = previous.questions().get(0).version();
         var questions = edit.questions() == null ? previous.questions() : questions(lessonId, edit.questions(), version);
-        if (!questions.equals(previous.questions()) || !passage.equals(previous.content())) {
+        if (generated || !questions.equals(previous.questions()) || !passage.equals(previous.content())) {
             questions = questions.stream().map(q -> new Catalog.Question(q.id(), version + 1,
                 q.prompt(), q.options(), q.correctIndex(), q.explanation())).toList();
         }
@@ -110,22 +152,33 @@ class PracticeLessonService {
             row.focusTag = focusTag(edit.focusTag().textValue());
         }
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        if (edit.status() != null) setStatus(row, status(edit.status()), now);
+        if (generated) {
+            setStatus(row, Status.DRAFT, now);
+            row.aiHints = makeHints(updated);
+        } else if (edit.status() != null) setStatus(row, status(edit.status()), now);
         row.contentJson = encode(updated);
         row.updatedAt = now;
-        return view(row, updated, false);
+        return view(row, updated, generated);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public View assign(String profileId, String username, String lessonId) {
+    public View assign(String profileId, String username, String lessonId, Integer reviewedVersion) {
         checkWriteAndLock(profileId, username);
         var row = requireLesson(profileId, lessonId);
+        var content = decode(row);
+        if (row.aiRequest != null && !Objects.equals(content.questions().get(0).version(), reviewedVersion))
+            throw error(HttpStatus.CONFLICT, "Hãy xem và duyệt phiên bản mới nhất của bài luyện.");
         if (row.status != Status.ASSIGNED) {
             Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            if (row.aiRequest != null) {
+                row.reviewedBy = username;
+                row.reviewedAt = now;
+                row.reviewedVersion = reviewedVersion;
+            }
             setStatus(row, Status.ASSIGNED, now);
             row.updatedAt = now;
         }
-        return view(row, decode(row), false);
+        return view(row, content, false);
     }
 
     Catalog.Lesson resolve(String profileId, String lessonId) {
@@ -163,7 +216,12 @@ class PracticeLessonService {
 
     private static void setStatus(PracticeLesson row, Status status, Instant now) {
         if (row.status == status) return;
-        if (status == Status.DRAFT) row.assignedAt = null;
+        if (status == Status.DRAFT) {
+            row.assignedAt = null;
+            row.reviewedAt = null;
+            row.reviewedBy = null;
+            row.reviewedVersion = null;
+        }
         if (status == Status.ASSIGNED || (status == Status.DONE && row.assignedAt == null)) row.assignedAt = now;
         row.status = status;
     }
@@ -208,10 +266,33 @@ class PracticeLessonService {
         return questions;
     }
 
-    private static View view(PracticeLesson row, Catalog.Lesson content, boolean includeAnswers) {
+    private String makeHints(Catalog.Lesson content) {
+        try {
+            var byId = new LinkedHashMap<String, List<String>>();
+            for (var q : content.questions()) {
+                var levels = PracticeComposer.hints(content.content(), q.prompt(), q.options(), q.correctIndex());
+                if (levels.size() != 3)
+                    throw error(HttpStatus.BAD_REQUEST, "Không thể tạo đủ gợi ý mà không lộ lựa chọn. Hãy chỉnh câu hỏi hoặc các đáp án.");
+                byId.put(q.id(), levels);
+            }
+            return mapper.writeValueAsString(byId);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot save practice hints", e);
+        }
+    }
+
+    private View view(PracticeLesson row, Catalog.Lesson content, boolean includeAnswers) {
+        // Persist the exact hints the adult saw. Model changes never alter an approved version.
+        Map<String, List<String>> hints;
+        try {
+            hints = row.aiHints == null ? Map.of() : mapper.readValue(row.aiHints, new TypeReference<>() {});
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot read practice hints", e);
+        }
         return new View(content.id(), content.title(), content.skill(), content.skillLabel(), content.level(), content.content(),
             content.questions().stream().map(q -> new QuestionView(q.id(), q.version(), q.prompt(), q.options(),
-                includeAnswers ? q.correctIndex() : null)).toList(), row.status, row.focusTag, row.assignedAt, row.updatedAt);
+                includeAnswers ? q.correctIndex() : null, hints.getOrDefault(q.id(), List.of()))).toList(),
+            row.status, row.focusTag, row.assignedAt, row.updatedAt, row.aiRequest != null);
     }
 
     private Catalog.Lesson decode(PracticeLesson lesson) {

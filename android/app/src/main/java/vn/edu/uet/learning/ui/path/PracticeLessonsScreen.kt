@@ -117,6 +117,7 @@ internal fun AssignPracticeScreen(
     scope: String,
     topic: PracticeTopic?,
     requireAdult: ((() -> Unit) -> Unit),
+    startWithAi: Boolean,
     onBack: () -> Unit,
     onCompose: (Lesson?, String?) -> Unit,
     onAssigned: () -> Unit
@@ -134,6 +135,22 @@ internal fun AssignPracticeScreen(
     }
     LaunchedEffect(vm, scope) { vm.loadPracticeAuthoring() }
     val authored = vm.practiceAuthoring.ifEmpty { vm.practiceLessons }
+    var aiOpen by rememberSaveable(scope, topic) { mutableStateOf(startWithAi) }
+    var aiReviewId by rememberSaveable(scope, topic) { mutableStateOf<String?>(null) }
+    if (aiOpen) {
+        AiPracticeScreen(
+            vm, scope, topic, aiReviewId, requireAdult,
+            onReview = { aiReviewId = it },
+            onEdit = { onCompose(it, null) },
+            onAssigned = onAssigned,
+            onBack = {
+                vm.dismissError()
+                aiReviewId = null
+                aiOpen = false
+            }
+        )
+        return
+    }
     val meowPack by produceState<List<MeowPracticeItem>?>(null, context) {
         value = withContext(Dispatchers.IO) {
             try {
@@ -212,6 +229,9 @@ internal fun AssignPracticeScreen(
                     else "Mây gợi ý bài này để con luyện thêm."
                 )
                 ErrorBanner(vm)
+                SecondaryButton("Soạn bài với Mây AI", enabled = !vm.busy) {
+                    requireAdult { vm.dismissError(); aiReviewId = null; aiOpen = true }
+                }
                 if (topic == null) {
                     AdultFlatButton("Mở bộ Meow 12+", enabled = !vm.busy) { showMeowPack = true }
                 }
@@ -221,14 +241,18 @@ internal fun AssignPracticeScreen(
                         selectedId = null
                     }
                     authored.filterNot { it.id in meowById }.forEach { lesson ->
-                        val status = if (lesson.status == PracticeStatus.DRAFT) "nháp" else "bài đã soạn"
+                        val status = when {
+                            lesson.aiGenerated -> "AI, " + lesson.status?.label.orEmpty().lowercase()
+                            lesson.status == PracticeStatus.DRAFT -> "nháp"
+                            else -> "bài đã soạn"
+                        }
                         PracticeOption("${lesson.title.replace('\u00b7', ',')} ($status)", emptyList(), lesson.questions.size,
                             existing?.id == lesson.id, !vm.busy) {
                             selectedId = lesson.id
                         }
                     }
                 }
-                if (existing?.status == PracticeStatus.DRAFT && existing.questions.all { it.correctIndex != null }) {
+                if (existing?.status == PracticeStatus.DRAFT && !existing.aiGenerated && existing.questions.all { it.correctIndex != null }) {
                     SecondaryButton("Sửa bản nháp", enabled = !vm.busy) { onCompose(existing, null) }
                 }
                 if (localDrafts.isNotEmpty()) {
@@ -244,6 +268,7 @@ internal fun AssignPracticeScreen(
             val assignLabel = when {
                 vm.busy -> "Đang giao…"
                 choosingMeow -> "Giao cho $name"
+                existing?.aiGenerated == true -> "Xem và duyệt bài"
                 else -> "Giao cho con"
             }
             PrimaryButton(assignLabel, enabled = !vm.busy && (!choosingMeow || canAssignMeow)) {
@@ -261,6 +286,11 @@ internal fun AssignPracticeScreen(
                                     onSaved = onAssigned
                                 )
                             }
+                        }
+                        !choosingMeow && existing?.aiGenerated == true -> {
+                            vm.dismissError()
+                            aiReviewId = existing.id
+                            aiOpen = true
                         }
                         !choosingMeow && existing != null -> vm.assignPracticeLesson(existing.id, onAssigned)
                         !choosingMeow -> {
@@ -446,6 +476,7 @@ private fun readPracticeDraft(gson: Gson, raw: String): PracticeDraft? = runCatc
 internal fun PracticeLessonEditor(
     vm: LearningViewModel,
     lesson: Lesson?,
+    editingDraftId: String?,
     localDraftKey: String?,
     requireAdult: ((() -> Unit) -> Unit),
     onClose: () -> Unit,
@@ -455,6 +486,15 @@ internal fun PracticeLessonEditor(
     val prefs = remember(context) { practicePreferences(context) }
     val gson = remember { Gson() }
     val scope = vm.readingPathKey ?: return
+    // A restored server draft must not be treated as a manual new lesson while authoring data reloads.
+    if (editingDraftId != null && lesson == null) {
+        LaunchedEffect(scope, editingDraftId) {
+            vm.loadPracticeAuthoring()
+            if (vm.practiceAuthoring.none { it.id == editingDraftId }) onClose()
+        }
+        PathLoading()
+        return
+    }
     val draftKey = rememberSaveable(scope, lesson?.id, localDraftKey) {
         localDraftKey ?: lesson?.let { "$scope/draft/${it.id}" } ?: "$scope/draft/new/${UUID.randomUUID()}"
     }
@@ -566,8 +606,12 @@ internal fun PracticeLessonEditor(
         }
         if (!keyboardVisible) {
             AdultPageFooter {
-                PrimaryButton(if (vm.busy) "Đang lưu…" else "Lưu và giao cho con", enabled = !vm.busy && canSave) { save(true) }
-                AdultFlatButton("Lưu nháp", enabled = !vm.busy) { save(false) }
+                if (lesson?.aiGenerated == true) {
+                    PrimaryButton(if (vm.busy) "Đang lưu…" else "Lưu để xem lại gợi ý", enabled = !vm.busy && canSave) { save(false) }
+                } else {
+                    PrimaryButton(if (vm.busy) "Đang lưu…" else "Lưu và giao cho con", enabled = !vm.busy && canSave) { save(true) }
+                    AdultFlatButton("Lưu nháp", enabled = !vm.busy) { save(false) }
+                }
             }
         }
     }

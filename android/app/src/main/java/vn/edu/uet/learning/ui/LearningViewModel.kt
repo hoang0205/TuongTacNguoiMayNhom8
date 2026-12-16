@@ -78,7 +78,9 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     var choices by mutableStateOf<Map<String, Int>>(emptyMap()); private set
     var result by mutableStateOf<SubmitResult?>(null); private set
     var paused by mutableStateOf(saved.get<Boolean>("paused") ?: false); private set
-    var helped by mutableStateOf(saved.get<Boolean>("helped") ?: false); private set
+    internal var lessonSupport by mutableStateOf(
+        saved.get<String>("lessonSupport")?.let { gson.fromJson(it, LessonSupport::class.java) } ?: LessonSupport()
+    ); private set
     var mode by mutableStateOf(saved.get<String>("mode") ?: "TEXT"); private set
     var assistance by mutableStateOf(saved.get<String>("assistance") ?: "UNKNOWN"); private set
     internal var textSize by mutableStateOf(TextSize.of(saved.get<String>("textSize"))); private set
@@ -298,6 +300,14 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         practiceLessons = if (resetPending) emptyList() else loadedPractice
         lesson = (loadedLessons + practiceLessons).find { it.id == saved.get<String>("draftLesson") }
         if (lesson == null && hasSavedDraft) clearDraft()
+        // Do not reuse answers or hints when the parent has edited and reassigned the draft.
+        if (!locked && saved.get<String>("result") == null && lesson?.aiGenerated == true &&
+            lessonSupport.items.any { (id, state) ->
+                lesson?.questions?.none { it.id == id && it.version == state.version } == true
+            }) {
+            clearDraft()
+            error = "Bài luyện đã thay đổi. Con mở lại bài mới nhé."
+        }
         choices = saved.get<String>("choices")?.let { json ->
             val obj = JSONObject(json)
             obj.keys().asSequence().associateWith { obj.getInt(it) }
@@ -430,18 +440,55 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
         onSaved()
     }
 
-    internal fun assignPracticeLesson(lessonId: String, onAssigned: () -> Unit) = run {
+    internal suspend fun loadWeeklyAdvice(scope: String): AiAdvice? {
+        val selected = profile ?: return null
+        val client = api ?: return null
+        if (scope != readingPathKey || !canAuthorPractice()) return null
+        val advice = try {
+            optionalRequest { client.weeklyAdvice(selected.id) }
+        } catch (_: com.google.gson.JsonParseException) {
+            null
+        }
+        return advice?.takeIf {
+            scope == readingPathKey && api === client && adultUnlocked() && !isProgressResetPending(scope)
+        }
+    }
+
+    internal fun generatePracticeDraft(scope: String, input: AiDraftRequest, onSaved: (String) -> Unit) = run {
         val selected = profile ?: return@run
+        val client = api ?: return@run
+        if (scope != readingPathKey || !canAuthorPractice()) return@run
+        val created = client.generatePracticeDraft(selected.id, input)
+        if (scope != readingPathKey || api !== client || !adultUnlocked() || isProgressResetPending(scope)) return@run
+        if (!created.aiGenerated || created.status != PracticeStatus.DRAFT) {
+            error = "Không thể mở nháp. Hãy cập nhật danh sách bài trước khi thử lại."
+            return@run
+        }
+        applyPracticeLesson(created)
+        onSaved(created.id)
+    }
+
+    internal fun assignPracticeLesson(lessonId: String, onAssigned: () -> Unit) =
+        assignWithReview(lessonId, null, onAssigned)
+
+    internal fun assignWithReview(lessonId: String, reviewedVersion: Int?, onAssigned: () -> Unit) = run {
+        val selected = profile ?: return@run
+        val client = api ?: return@run
         if (!canAuthorPractice()) return@run
-        applyPracticeLesson(api!!.assignPracticeLesson(selected.id, lessonId))
-        onAssigned()
+        val assigned = client.assignPracticeLesson(selected.id, lessonId, reviewedVersion)
+        if (profile?.id != selected.id || api !== client || isProgressResetPending()) return@run
+        applyPracticeLesson(assigned)
+        if (adultUnlocked()) onAssigned()
     }
 
     internal fun updatePracticeLesson(lessonId: String, input: PracticeLessonUpdate, onSaved: () -> Unit) = run {
         val selected = profile ?: return@run
         if (!canAuthorPractice()) return@run
-        applyPracticeLesson(api!!.updatePracticeLesson(selected.id, lessonId, input), input.questions)
-        onSaved()
+        val client = api ?: return@run
+        val updated = client.updatePracticeLesson(selected.id, lessonId, input)
+        if (profile?.id != selected.id || api !== client || isProgressResetPending()) return@run
+        applyPracticeLesson(updated, input.questions)
+        if (adultUnlocked()) onSaved()
     }
 
     fun refresh() = run {
@@ -494,6 +541,10 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
     fun choose(question: String, index: Int) {
         if (locked || busy || paused) return
+        val current = lesson ?: return
+        val item = current.questions.find { it.id == question } ?: return
+        if (index !in item.options.indices) return
+        if (current.aiGenerated) recordSupport(item, lessonSupport[item].choose(index))
         choices = choices + (question to index); saved["choices"] = gson.toJson(choices)
     }
     fun selectPresentationMode(value: String) { if (!locked) { mode = value; saved["mode"] = value } }
@@ -622,19 +673,26 @@ class LearningViewModel(private val saved: SavedStateHandle) : ViewModel() {
     }
     private fun applySettings(s: ProfileSettings) { settings = s; textSize = TextSize.of(s); saved["textSize"] = textSize.name }
     fun togglePause() { if (!busy) { paused = !paused; saved["paused"] = paused } }
-    fun help() {
-        if (!locked) { helped = true; saved["helped"] = true }
+    private fun recordSupport(question: Question, support: QuestionSupport) {
+        lessonSupport = lessonSupport.update(question, support)
+        saved["lessonSupport"] = gson.toJson(lessonSupport)
+    }
+    internal fun revealHint(question: Question) {
+        if (locked || busy || paused) return
+        val current = lesson ?: return
+        if (question !in current.questions) return
+        recordSupport(question, lessonSupport[question].revealNext(current.approvedHints(question)))
     }
     fun closeLesson() { if (!busy) clearDraft() }
     private fun clearDraft() {
-        lesson = null; choices = emptyMap(); result = null; pending = null; paused = false; helped = false; assistance = "UNKNOWN"; mode = "TEXT"
-        listOf("draftLesson", "choices", "result", "pending", "paused", "helped", "assistance", "mode").forEach { saved.remove<Any>(it) }
+        lesson = null; choices = emptyMap(); result = null; pending = null; paused = false; lessonSupport = LessonSupport(); assistance = "UNKNOWN"; mode = "TEXT"
+        listOf("draftLesson", "choices", "result", "pending", "paused", "lessonSupport", "assistance", "mode").forEach { saved.remove<Any>(it) }
     }
     fun submit() = run {
         val current = lesson ?: return@run
         val currentProfile = profile ?: return@run
         val request = pending ?: SubmitRequest(UUID.randomUUID().toString(), current.id, mode, assistance,
-            current.questions.map { Choice(it.id, it.version, choices.getValue(it.id)) }).also {
+            lessonSupport.answers(current, choices)).also {
                 pending = it; saved["pending"] = gson.toJson(it)
             }
         val response = api!!.submit(currentProfile.id, request)

@@ -6,12 +6,41 @@
 
 **Mây Học** là hệ thống gồm ứng dụng di động Android và máy chủ Spring Boot, được thiết kế với giao diện thân thiện, dễ tiếp cận cho trẻ em luyện đọc hàng ngày, đồng thời hỗ trợ phụ huynh và giáo viên theo dõi quá trình học tập.
 
-### Tính năng chính
+### Tính năng hiện có
 
+- **Lộ trình Chặng 1**. Phụ huynh cùng trẻ làm bài đầu vào, chọn trọng tâm và theo dõi từng buổi. Ứng dụng phân biệt mục trẻ tự làm, cần hỗ trợ và chưa làm được. Phụ huynh có thể xem ví dụ trong phần *Vì sao còn vướng* và mở màn hình soạn bài luyện.
 - **Lộ trình và bài luyện đọc**: Hệ thống bài tập phân chia theo 3 nhóm kỹ năng (*Tìm thông tin*, *Nhận biết trình tự*, *Xác định ý chính*) cùng các gói bài luyện được giao (bao gồm bộ bài Meow 12+). Hệ thống tự động chấm bài trên máy chủ, lưu lịch sử và gợi ý bài học tiếp theo dựa trên tiến độ.
 - **Đọc cùng con & trò chơi luyện phát âm**: Tính năng *Đọc cùng con* tăng tương tác giữa phụ huynh và trẻ, kết hợp trò chơi *Nón lá vượt từ* giúp luyện phát âm tiếng Việt với nhận diện giọng nói tự động.
 - **Thiết kế hỗ trợ tiếp cận (Accessibility)**: Giao diện tiếng Việt rõ ràng, vùng chạm lớn, chế độ chữ lớn, tùy chọn phông chữ **OpenDyslexic**, hỗ trợ nghe đọc tiếng Việt (Text-to-Speech) và chế độ tạm nghỉ trong lúc làm bài.
 - **Khu vực người lớn & giáo viên**: Được bảo vệ bằng cổng người lớn (chống trẻ bấm nhầm), cho phép phụ huynh quản lý hồ sơ của con, tùy chỉnh hiển thị, xem lịch sử làm bài và tiến độ học tập; giáo viên có thể xem danh sách lớp và theo dõi tiến độ học sinh.
+
+### Ba chức năng AI chạy trên máy chủ của nhóm
+
+Ứng dụng dùng mô hình Bayes để xếp mức ưu tiên ôn, mô hình xếp hạng học từ 24 câu hỏi tiếng Việt và 23 khung truyện có kiểm soát. Máy chủ tự xử lý dữ liệu, không gọi dịch vụ AI bên ngoài. Không cần khóa API, GPU hay tải thêm mô hình. Điện thoại vẫn cần kết nối với máy chủ để nhận tư vấn, tạo nháp và đồng bộ.
+
+| Chức năng | Cách sử dụng | Giới hạn |
+| --- | --- | --- |
+| Tư vấn phụ huynh | Trong **Người lớn → Tiến độ**, mở **Mây AI gợi ý gì cho tuần này?** để xem ví dụ và số lượt còn vướng trong 7 ngày đã đồng bộ. | Khi thiếu căn cứ, Mây mời quan sát thêm. Người lớn quyết định trọng tâm. |
+| Tạo bài cá nhân hóa | Trong **Giao bài luyện**, chọn **Soạn bài với Mây AI**, chọn một trong năm chủ đề và 1–3 câu hỏi. Xem, sửa, duyệt đúng phiên bản rồi giao. | Sinh có ràng buộc từ kho khung truyện. Bài kiểm tra tìm thông tin cơ bản. |
+| Trợ giảng theo câu | Mở bài đã giao, chạm **Em cần giúp** rồi **Gợi ý tiếp**. Có thể dừng ở bất kỳ mức nào và tự sửa lựa chọn. | Tối đa ba mức đã duyệt. Máy chủ ghi lựa chọn đầu, lựa chọn cuối và mức đã mở ở từng câu của bài AI. |
+
+[Tài liệu API cho ba chức năng AI](docs/API.md)
+
+### Demo với hồ sơ giả lập
+
+Từ thư mục gốc, dùng JDK 21, Python 3.9+ và Android SDK như hướng dẫn bên dưới. Trên Windows thay hai lệnh đóng gói bằng `backend\mvnw.cmd -f backend\pom.xml -Dmay.evaluate=true package` và `android\gradlew.bat -p android :app:assembleDebug` nếu có tệp tương ứng. Có thể chạy từ Android Studio.
+
+```bash
+(cd backend && ./mvnw -Dmay.evaluate=true package)
+(cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug)
+python3 scripts/demo_ai.py
+```
+
+1. Giữ cửa sổ máy chủ mở. Cài `android/app/build/outputs/apk/debug/app-debug.apk` trên máy ảo. Đặt API thành `http://10.0.2.2:18081/api/`. Với thiết bị USB, chạy `adb reverse tcp:18081 tcp:18081` và dùng `http://127.0.0.1:18081/api/`.
+2. Đăng nhập `parent` / `demo12345`, chọn **Bạn Mây**. Kiểm tra nhận xét về vần với hai lượt cần hỗ trợ và một lượt chưa làm được. Tạo bài hai câu, xem đáp án và gợi ý, duyệt rồi giao.
+3. Mở **Bài luyện thêm**, dùng gợi ý ở câu đầu, làm câu sau rồi nộp. So sánh điểm cuối với mức trợ giúp trong lịch sử. Dừng máy chủ bằng Ctrl+C để xóa dữ liệu thử trong bộ nhớ.
+
+Chế độ demo riêng dùng cổng 18081, không sửa dữ liệu học tập thường ngày. Khi chạy theo hướng dẫn thông thường bên dưới, cổng mặc định là 8081 và nhận xét dựa trên dữ liệu hồ sơ đã đồng bộ.
 
 ### Công nghệ sử dụng
 

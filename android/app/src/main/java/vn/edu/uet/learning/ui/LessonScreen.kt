@@ -43,7 +43,7 @@ import vn.edu.uet.learning.ui.components.MayBubble
 
 // Focus layout: the lesson fills the screen with its own bar (exit, progress, pause) and a pinned action bar.
 // Steps: 0 = read the story, 1..n = one question each, n+1 = review before sending. Nothing else from the app shows.
-@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(List<String>)->Unit,onPause:()->Unit,onExit:()->Unit,requireAdult:(()->Unit)->Unit,returnLabel:String,onEffect:(Effect)->Unit) {
+@Composable internal fun LessonScreen(vm:LearningViewModel,onRead:(List<String>)->Unit,onStopReading:()->Unit,onPause:()->Unit,onExit:()->Unit,requireAdult:(()->Unit)->Unit,returnLabel:String,onEffect:(Effect)->Unit) {
     val lesson=vm.lesson ?: return
     val assignedPractice = lesson.status != null
     val playEffect = LocalPlayEffect.current
@@ -89,6 +89,9 @@ import vn.edu.uet.learning.ui.components.MayBubble
                         }
                         step<=count -> {
                             val question=lesson.questions[step-1]
+                            val hints = lesson.approvedHints(question)
+                            val level = vm.lessonSupport[question].hintLevel
+                            var showHelp by rememberSaveable(question.id, question.version) { mutableStateOf(false) }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     question.prompt, Modifier.weight(1f).semantics { heading() },
@@ -105,11 +108,22 @@ import vn.edu.uet.learning.ui.components.MayBubble
                                 OutlinedButton(onClick={showStory=true},modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
                                     LineIcon(Mark.BOOK,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Đọc lại bài")
                                 }
-                                OutlinedButton(onClick=vm::help,enabled=!vm.locked && !vm.busy,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
-                                    LineIcon(Mark.HELP,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Em cần giúp")
+                                OutlinedButton(onClick={
+                                    if (hints.isNotEmpty() && level == 0) vm.revealHint(question)
+                                    showHelp = true
+                                },enabled=!vm.locked && !vm.busy,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(15.dp),contentPadding=PaddingValues(horizontal=10.dp)) {
+                                    LineIcon(Mark.HELP,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text(if (level > 0) "Xem gợi ý" else "Em cần giúp")
                                 }
                             }
-                            if(vm.helped) {
+                            if (showHelp && level in 1..hints.size) {
+                                HintSheet(
+                                    hints, level, vm.textSize,
+                                    onListen = if (vm.ttsEnabled) { text -> onRead(listOf(text)) } else null,
+                                    onStopReading = onStopReading,
+                                    onNext = { vm.revealHint(question) },
+                                    onClose = { showHelp = false }
+                                )
+                            } else if (showHelp) {
                                 MayBubble(
                                     "Con thử đọc lại nhé.",
                                     spoken = "Con đọc lại đoạn văn rồi chọn đáp án. Có thể nhờ người lớn đọc cùng.",
@@ -128,7 +142,13 @@ import vn.edu.uet.learning.ui.components.MayBubble
                                     if (assignedPractice) "Ghi nhận trợ giúp (không bắt buộc)" else "Người lớn xác nhận",
                                     style = MaterialTheme.typography.titleMedium
                                 )
-                                Text("Con có được trợ giúp nội dung khi trả lời không?",color=Muted)
+                                val supported = lesson.questions.mapIndexedNotNull { index, q ->
+                                    if (vm.lessonSupport[q].hintLevel > 0) index + 1 else null
+                                }
+                                if (supported.isNotEmpty()) {
+                                    Text("Mây đã gợi ý ở câu ${supported.joinToString(", ")}. Các câu này sẽ được ghi nhận có trợ giúp.", color = Ink)
+                                }
+                                Text(if (supported.isEmpty()) "Con có được trợ giúp nội dung khi trả lời không?" else "Ngoài Mây, con có được giúp thêm không?",color=Muted)
                                 OutlinedButton(onClick={if(showAssistance) showAssistance=false else requireAdult{showAssistance=true}},enabled=!vm.locked && !vm.busy,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp)) {
                                     Text(assistanceLabel(vm.assistance))
                                 }
@@ -335,6 +355,39 @@ private fun stepLabel(vm:LearningViewModel,step:Int,count:Int)=when {
             }
             Text(content, style = LearnText.copy(fontSize = size, lineHeight = line))
             if(onListen!=null) ListenButton("Nghe bài đọc",Modifier.fillMaxWidth(),onListen)
+        }
+    }
+}
+
+@Composable
+private fun HintSheet(
+    hints: List<String>,
+    level: Int,
+    textSize: TextSize,
+    onListen: ((String) -> Unit)?,
+    onStopReading: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit
+) {
+    val text = hints[level - 1]
+    DisposableEffect(level) { onDispose { onStopReading() } }
+    BookBottomSheet(onDismissRequest = onClose) { closeThen ->
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Gợi ý của Mây", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = LearnText.copy(fontSize = textSize.body, lineHeight = textSize.bodyLine), color = Ink
+            )
+            if (onListen != null) ListenButton("Nghe gợi ý", Modifier.fillMaxWidth()) { onListen(text) }
+            if (level < hints.size) {
+                OutlinedButton(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Gợi ý tiếp")
+                }
+            }
+            PrimaryAction("Con thử trả lời") { closeThen(onClose) }
         }
     }
 }

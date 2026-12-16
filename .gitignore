@@ -28,3 +28,7 @@ docs
 !.agents/skills/may-hoc-ui/SKILL.md
 !.agents/skills/may-hoc-efficient/
 !.agents/skills/may-hoc-efficient/SKILL.md
+
+# Local Python caches
+__pycache__/
+*.pyc

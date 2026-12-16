@@ -18,7 +18,19 @@ import org.springframework.web.server.ResponseStatusException;
 class LearningService {
     private static final ZoneId REPORT_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final int CHART_DAYS = 7;
-    record Choice(@NotBlank String questionId, @Min(1) int version, @Min(0) int selectedIndex) {}
+    // Omit absent fields so retries from earlier Android versions keep identical JSON.
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    record Choice(@NotBlank String questionId, @Min(1) int version, @Min(0) int selectedIndex,
+                  @Min(0) @Max(3) Integer hintLevel, @Min(0) Integer firstSelectedIndex) {
+        Choice(String questionId, int version, int selectedIndex) {
+            this(questionId, version, selectedIndex, null, null);
+        }
+
+        Assistance effective(Assistance declared) {
+            if (declared == Assistance.ADULT || declared == Assistance.HINT) return declared;
+            return hintLevel != null && hintLevel > 0 ? Assistance.HINT : declared;
+        }
+    }
     record SubmitRequest(@NotNull UUID requestId, @NotBlank String lessonId,
         @NotNull Mode mode, @NotNull Assistance assistance, @NotEmpty List<@Valid Choice> answers) {}
     enum Mode { TEXT, AUDIO }
@@ -85,18 +97,25 @@ class LearningService {
         List<Feedback> feedback = new ArrayList<>();
         for (var q : lesson.questions()) {
             var choice = choices.get(q.id());
-            if (choice == null || choice.version != q.version() || choice.selectedIndex >= q.options().size())
+            if (choice == null || choice.version != q.version() || choice.selectedIndex < 0
+                    || choice.selectedIndex >= q.options().size()
+                    || (choice.hintLevel != null && (choice.hintLevel < 0 || choice.hintLevel > 3))
+                    || (choice.firstSelectedIndex != null && (choice.firstSelectedIndex < 0
+                        || choice.firstSelectedIndex >= q.options().size())))
                 throw error(HttpStatus.BAD_REQUEST, "Câu hỏi, phiên bản hoặc đáp án không hợp lệ.");
             feedback.add(new Feedback(q.id(), choice.selectedIndex == q.correctIndex(), q.correctIndex(), q.explanation()));
         }
         var submission = new Submission();
         submission.profileId = profileId; submission.requestId = req.requestId.toString(); submission.lessonId = lesson.id();
-        submission.mode = req.mode.name(); submission.assistance = req.assistance.name(); submission.createdAt = Instant.now(); submission.payload = payload;
+        submission.mode = req.mode.name();
+        submission.assistance = req.answers.stream().anyMatch(c -> c.effective(req.assistance) == Assistance.HINT)
+                ? Assistance.HINT.name() : req.assistance.name();
+        submission.createdAt = Instant.now(); submission.payload = payload;
         submissions.saveAndFlush(submission);
         for (int i = 0; i < lesson.questions().size(); i++) {
             var q = lesson.questions().get(i); var a = new Answer();
             a.profileId = profileId; a.questionId = q.id(); a.version = q.version(); a.skill = lesson.skill(); a.level = lesson.level();
-            a.mode = req.mode.name(); a.assistance = req.assistance.name(); a.correct = feedback.get(i).correct;
+            a.mode = req.mode.name(); a.assistance = choices.get(q.id()).effective(req.assistance).name(); a.correct = feedback.get(i).correct;
             a.createdAt = submission.createdAt; a.submissionId = submission.id; answers.save(a);
         }
         var result = new SubmitResult(submission.id, submission.requestId, (int) feedback.stream().filter(Feedback::correct).count(), feedback.size(), true, feedback);
@@ -253,14 +272,23 @@ class LearningService {
                     ? 1 : stored.answers().get(0).version();
                 var key = new LessonVersion(s.lessonId, version);
                 if (!versions.containsKey(key)) {
-                    try { versions.put(key, catalog.edition(key.id(), key.version()).lesson()); }
+                    try {
+                        if (key.id().startsWith("practice-")) {
+                            var practice = practiceLessons.resolve(s.profileId, key.id());
+                            // Never attribute an earlier result to a different, edited version.
+                            versions.put(key, practice.questions().get(0).version() == version ? practice : null);
+                        } else {
+                            versions.put(key, catalog.edition(key.id(), key.version()).lesson());
+                        }
+                    }
                     catch (ResponseStatusException missing) {
                         if (missing.getStatusCode() != HttpStatus.NOT_FOUND) throw missing;
                         versions.put(key, null);
                     }
                 }
                 var l = versions.get(key);
-                list.add(new RecentSubmission(s.id, s.lessonId, l != null ? l.title() : s.lessonId,
+                String fallback = s.lessonId.startsWith("practice-") ? "Bài luyện (bản " + version + ")" : s.lessonId;
+                list.add(new RecentSubmission(s.id, s.lessonId, l != null ? l.title() : fallback,
                     l != null ? l.skill() : "DETAIL", l != null ? l.level() : "BASIC",
                     s.mode, s.assistance, r.correct(), r.total(), s.createdAt));
             } catch (Exception e) { throw new IllegalStateException(e); }

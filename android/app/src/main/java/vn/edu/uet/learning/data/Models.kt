@@ -30,7 +30,8 @@ data class RenameInput(val displayName: String)
 
 data class Question(
     val id: String, val version: Int, val prompt: String, val options: List<String>,
-    val correctIndex: Int? = null
+    val correctIndex: Int? = null,
+    val hints: List<String>? = null
 )
 
 enum class PracticeStatus(val label: String) {
@@ -42,7 +43,8 @@ data class Lesson(
     val level: String, val content: String, val questions: List<Question>,
     val source: String? = null,
     val status: PracticeStatus? = null, val focusTag: String? = null,
-    val assignedAt: String? = null, val updatedAt: String? = null
+    val assignedAt: String? = null, val updatedAt: String? = null,
+    val aiGenerated: Boolean = false
 )
 
 data class PracticeQuestionInput(val prompt: String, val options: List<String>, val correctIndex: Int)
@@ -62,7 +64,10 @@ data class PracticeLessonUpdate(
     val questions: List<PracticeQuestionInput>? = null, val status: PracticeStatus? = null,
     val focusTag: String? = null
 )
-data class Choice(val questionId: String, val version: Int, val selectedIndex: Int)
+data class Choice(
+    val questionId: String, val version: Int, val selectedIndex: Int,
+    val hintLevel: Int? = null, val firstSelectedIndex: Int? = null
+)
 data class SubmitRequest(val requestId: String, val lessonId: String, val mode: String,
     val assistance: String, val answers: List<Choice>)
 data class Feedback(val questionId: String, val correct: Boolean, val correctIndex: Int, val explanation: String)

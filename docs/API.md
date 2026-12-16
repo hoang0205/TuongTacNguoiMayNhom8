@@ -68,6 +68,25 @@ Invoke-RestMethod http://localhost:8081/api/profiles/new/progress -Headers $head
 
 Lỗi ứng dụng trả JSON `{"message":"..."}`: 400 dữ liệu không hợp lệ, 401 chưa đăng nhập/sai mật khẩu, 403 hồ sơ ngoài quyền, 404 không tồn tại, 409 mã gửi bị dùng cho nội dung khác. Lỗi hạ tầng không có cam kết cùng định dạng; Android có thông báo dự phòng theo mã HTTP.
 
-## Giới hạn hợp đồng hiện tại
+## AI cho phụ huynh và bài luyện
 
-Chưa có API xóa hồ sơ, sự kiện mở bài/tạm nghỉ, tạo/sửa lớp hoặc gán người chăm sóc, CRUD học liệu, ghi nhận lựa chọn gợi ý hoặc xuất dữ liệu; lớp và quan hệ hiện chỉ có từ dữ liệu mẫu. Học liệu dùng chung cho mọi tài khoản demo. API `/me` trả `username`, `displayName` và `role` (`PARENT` hoặc `TEACHER`) đọc từ bảng `accounts`.
+Các đường dẫn sau ghép sau `/api/profiles/{id}`. Tạo và duyệt bài yêu cầu quyền ghi của người chăm sóc. Giáo viên chỉ có quyền đọc trong lớp, không được gọi hai thao tác AI dành riêng cho gia đình.
+
+| Yêu cầu | Dữ liệu và phản hồi |
+| --- | --- |
+| GET `/ai/advice` | Nhận topic, focusTag, message, reason, source, yes, help, no, examples. Ba số đếm là tổng tuần. reason mô tả riêng nhóm được chọn. topic có thể null khi chưa có ví dụ được phân nhóm. |
+| POST `/ai/practice-drafts` | Thân JSON ví dụ `{"requestId":"862f8479-c369-4c1f-a652-f096b762ebe6","topic":"RHYME","questionCount":2}`. Chấp nhận TONE, ONSET, RHYME, SENTENCE, STORY và 1–3 câu. Trả 201 và bản cho người soạn, gồm aiGenerated, status, questions, correctIndex và hints. Cùng mã trong cùng hồ sơ và cùng tham số trả bài hiện có. Đổi tham số trả 409. |
+| GET `/practice-lessons?authoring=true` | Người soạn xem cả nháp. Bỏ authoring để lấy các bài đã giao hoặc hoàn thành mà không trả correctIndex. |
+| PUT `/practice-lessons/{lessonId}` | Với bài AI, sửa sẽ tạo phiên bản câu mới, sinh lại gợi ý, trả DRAFT và xóa xác nhận cũ. Không truyền ASSIGNED hay DONE qua đường sửa. |
+| POST `/practice-lessons/{lessonId}/assign?reviewedVersion=2` | reviewedVersion phải khớp phiên bản câu đang được duyệt của bài AI. Thiếu hoặc sai trả 409. Máy chủ lưu người duyệt, thời điểm và phiên bản. Bài thủ công dùng hợp đồng cũ. |
+| GET `/practice-lessons/{lessonId}/hints` | Trả lessonId và questions gồm id, version, hints. Nháp trả 404. Ứng dụng cũng nhận gợi ý trong bài đã giao và mở từng mức tại máy. |
+| POST `/submissions` | Mỗi phần tử answers có thể thêm hintLevel (0–3) và firstSelectedIndex (tính từ 0). Máy chủ kiểm tra giới hạn và lưu cùng payload. Mức gợi ý dương chuyển NONE hoặc UNKNOWN của câu đó thành HINT, giữ nguyên ADULT hoặc HINT do người lớn khai báo. |
+| GET `/submissions/{submissionId}` | Đối chiếu answers với feedback theo questionId. Trường vắng mặt ở bài cũ là chưa quan sát. Mức trợ giúp tổng của lượt không thay cho mức từng câu. |
+
+Ví dụ một lựa chọn sau khi xem mức gợi ý thứ ba
+
+```json
+{"questionId":"practice-example-q1","version":2,"selectedIndex":1,"hintLevel":3,"firstSelectedIndex":0}
+```
+
+Giới hạn hiện tại gồm việc ghi thời điểm từng lần mở gợi ý và trợ giúp riêng của người lớn cho từng câu. Dùng phiếu quan sát khi cần biết thứ tự hỗ trợ. [Cách xuất CSV từng lượt](EVALUATION_AI.md).

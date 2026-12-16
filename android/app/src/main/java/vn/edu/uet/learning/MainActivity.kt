@@ -304,6 +304,7 @@ private enum class Page(val label: String, val icon: Mark) {
                     else if(inLesson) LessonScreen(
                         vm,
                         onRead = ::read,
+                        onStopReading = { speech.stop() },
                         onPause = { speech.stop(); vm.togglePause() },
                         onExit = ::leaveLesson,
                         requireAdult = ::requireAdult,

@@ -50,7 +50,14 @@ interface LearningApi {
         @Path("id") id: String, @Path("lessonId") lessonId: String, @Body input: PracticeLessonUpdate
     ): Lesson
     @POST("profiles/{id}/practice-lessons/{lessonId}/assign")
-    suspend fun assignPracticeLesson(@Path("id") id: String, @Path("lessonId") lessonId: String): Lesson
+    suspend fun assignPracticeLesson(
+        @Path("id") id: String, @Path("lessonId") lessonId: String,
+        @Query("reviewedVersion") reviewedVersion: Int? = null
+    ): Lesson
+    @GET("profiles/{id}/ai/advice")
+    suspend fun weeklyAdvice(@Path("id") id: String): AiAdvice
+    @POST("profiles/{id}/ai/practice-drafts")
+    suspend fun generatePracticeDraft(@Path("id") id: String, @Body input: AiDraftRequest): Lesson
     @GET("profiles/{id}/progress") suspend fun progress(@Path("id") id: String): Progress
     @DELETE("profiles/{id}/progress") suspend fun resetProgress(@Path("id") id: String)
     @POST("profiles/{id}/submissions") suspend fun submit(@Path("id") id: String, @Body request: SubmitRequest): SubmitResult

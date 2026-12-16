@@ -46,7 +46,8 @@ internal fun PathProgressCard(
     results: Map<Int?, List<AdultResult>> = emptyMap(),
     onAssign: ((PracticeTopic) -> Unit)? = null,
     onDetail: ((Int) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    weeklyAdvice: (@Composable () -> Unit)? = null
 ) {
     val summary = report.summary
     val sessions = summary?.sessions.orEmpty()
@@ -111,6 +112,7 @@ internal fun PathProgressCard(
             if (selected == null && unplaced > 0) {
                 Text("$unplaced kết quả cũ chưa rõ buổi.", style = MaterialTheme.typography.bodySmall, color = Muted)
             }
+            if (scope == PathSummaryScope.WEEK && selected == null) weeklyAdvice?.invoke()
             val relevantResults = remember(selected, selectedResults, results) {
                 if (selected != null) selectedResults else results.values.flatten()
             }

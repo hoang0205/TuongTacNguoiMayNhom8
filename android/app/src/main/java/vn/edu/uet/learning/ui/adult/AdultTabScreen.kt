@@ -48,6 +48,7 @@ internal fun AdultTabScreen(
     val sessions = remember(pkg, state.inserted) { PathEngine.buildSessions(pkg, state) }
     var page by rememberSaveable(scope) { mutableStateOf(AdultDestination.OVERVIEW) }
     var topic by rememberSaveable(scope) { mutableStateOf<PracticeTopic?>(null) }
+    var startWithAi by rememberSaveable(scope) { mutableStateOf(false) }
     var editingDraftId by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var localDraftKey by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var viewingDetail by remember { mutableStateOf(false) }
@@ -106,9 +107,10 @@ internal fun AdultTabScreen(
                             onBack = onBack,
                             onSettings = { page = AdultDestination.SETTINGS },
                             onLock = vm::lockAdult,
-                            onAssign = {
+                            onAssign = { target, useAi ->
                                 vm.dismissError()
-                                topic = it
+                                topic = target
+                                startWithAi = useAi
                                 page = AdultDestination.ASSIGN
                             },
                             onOpenPracticeHistory = { page = AdultDestination.HISTORY },
@@ -116,7 +118,7 @@ internal fun AdultTabScreen(
                             assignedCount = vm.assignedPracticeLessons.size,
                             onDetailVisibilityChanged = { viewingDetail = it }
                         )
-                        AdultDestination.ASSIGN -> AssignPracticeScreen(vm, scope, topic, requireAdult,
+                        AdultDestination.ASSIGN -> AssignPracticeScreen(vm, scope, topic, requireAdult, startWithAi,
                             onBack = {
                                 pageState.removeState(AdultDestination.ASSIGN.name)
                                 showOverview()
@@ -133,6 +135,7 @@ internal fun AdultTabScreen(
                         AdultDestination.COMPOSE -> PracticeLessonEditor(
                             vm,
                             vm.practiceAuthoring.firstOrNull { it.id == editingDraftId },
+                            editingDraftId,
                             localDraftKey,
                             requireAdult,
                             onClose = {
